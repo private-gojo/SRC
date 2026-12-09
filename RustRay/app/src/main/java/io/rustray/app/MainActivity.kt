@@ -1,6 +1,7 @@
 package io.rustray.app
 
 import android.Manifest
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -64,6 +65,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var recycler: RecyclerView
     private lateinit var tvEmpty: TextView
     private lateinit var fabAdd: FloatingActionButton
+    private lateinit var fabLogs: FloatingActionButton
 
     private var selected: Profile? = null
     private var cachedProfiles: List<Profile> = emptyList()
@@ -140,11 +142,6 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
 
-                R.id.action_logs -> {
-                    showLogs()
-                    true
-                }
-
                 R.id.action_settings -> {
                     startActivity(Intent(this, SettingsActivity::class.java))
                     true
@@ -155,6 +152,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         fabAdd.setOnClickListener { openEditor(null) }
+        fabLogs.setOnClickListener { showLogs() }
         btnConnect.setOnClickListener { onConnectClicked() }
         btnImport.setOnClickListener { showImportChooser() }
     }
@@ -177,6 +175,7 @@ class MainActivity : AppCompatActivity() {
         recycler = findViewById(R.id.recyclerProfiles)
         tvEmpty = findViewById(R.id.tvEmpty)
         fabAdd = findViewById(R.id.fabAdd)
+        fabLogs = findViewById(R.id.fabLogs)
     }
 
     private fun applyInsets() {
@@ -516,21 +515,80 @@ class MainActivity : AppCompatActivity() {
     private fun showLogs() {
         val density = resources.displayMetrics.density
         val text = TextView(this).apply {
-            VpnState.syncFromDisk(this@MainActivity)
-            val sshStats = VpnState.sshStats.ifBlank { RustSshBridge.statsSummary() }
-            text = if (sshStats.isNotBlank()) "$sshStats\n\n${EventLog.dump()}" else EventLog.dump()
             typeface = android.graphics.Typeface.MONOSPACE
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setTextIsSelectable(true)
             setPadding((16 * density).toInt(), (8 * density).toInt(), (16 * density).toInt(), (8 * density).toInt())
             setTextColor(ContextCompat.getColor(context, R.color.text))
         }
-        val scroll = ScrollView(this).apply { addView(text) }
-        AlertDialog.Builder(this)
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(text)
+        }
+        val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.logs)
             .setView(scroll)
+            .setNegativeButton(R.string.clear, null)
+            .setNeutralButton(R.string.copy, null)
             .setPositiveButton(R.string.close, null)
-            .show()
+            .create()
+
+        val logHandler = Handler(Looper.getMainLooper())
+        val refreshLogs = object : Runnable {
+            override fun run() {
+                if (!dialog.isShowing) return
+                val wasAtBottom = scroll.childCount > 0 &&
+                    scroll.scrollY + scroll.height >= scroll.getChildAt(0).height - (16 * density).toInt()
+                val previousY = scroll.scrollY
+                text.text = buildLogsText()
+                scroll.post {
+                    if (wasAtBottom) {
+                        scroll.fullScroll(View.FOCUS_DOWN)
+                    } else {
+                        scroll.scrollTo(0, previousY)
+                    }
+                }
+                logHandler.postDelayed(this, 900L)
+            }
+        }
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+                EventLog.clear()
+                EventLog.info("LOGS", "Log history cleared")
+                text.text = buildLogsText()
+                scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+                toast(getString(R.string.logs_cleared))
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val content = buildLogsText()
+                getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                    ClipData.newPlainText("RustRay logs", content),
+                )
+                toast(getString(R.string.logs_copied))
+            }
+            logHandler.post(refreshLogs)
+        }
+        dialog.setOnDismissListener {
+            logHandler.removeCallbacks(refreshLogs)
+        }
+        text.text = buildLogsText()
+        dialog.show()
+    }
+
+    private fun buildLogsText(): String {
+        VpnState.syncFromDisk(this)
+        return buildString {
+            append("R U S T R A Y  /  D I A G N O S T I C S\n")
+            append("State: ${VpnState.phase}\n")
+            if (VpnState.profileName.isNotBlank()) append("Profile: ${VpnState.profileName}\n")
+            if (VpnState.server.isNotBlank()) append("Server: ${VpnState.server}\n")
+            VpnState.error?.takeIf { it.isNotBlank() }?.let { append("Error: $it\n") }
+            val sshStats = VpnState.sshStats.ifBlank { RustSshBridge.statsSummary() }
+            if (sshStats.isNotBlank()) append("\nSSH BRIDGE\n$sshStats\n")
+            append("\nEVENT HISTORY\n")
+            append(EventLog.dump())
+        }
     }
 
     private fun toast(message: String) {
