@@ -436,6 +436,7 @@ class AppVpnService : XrayVpnService() {
         connectGeneration.incrementAndGet()
         EventLog.warning("VPN", "VPN permission revoked by the system")
         runCatching { stopXrayTunnel() }
+            .onFailure { EventLog.exception("VPN", "Tunnel cleanup after revoke failed", it) }
         RustSshBridge.stop()
         ShizukuCaptivePortal.restoreOnVpnStopAsync(this)
         stopTrafficTicker()
@@ -465,8 +466,11 @@ class AppVpnService : XrayVpnService() {
     fun snapshot(): XrayVpnRuntimeSnapshot = xrayVpnRuntimeSnapshot()
 
     private fun logNetworkSnapshot() {
-        val manager = getSystemService(ConnectivityManager::class.java)
-        val network = manager?.activeNetwork
+        val manager = getSystemService(ConnectivityManager::class.java) ?: run {
+            EventLog.warning("NETWORK", "Connectivity manager unavailable")
+            return
+        }
+        val network = manager.activeNetwork
         if (network == null) {
             EventLog.warning("NETWORK", "No active underlying network")
             return
