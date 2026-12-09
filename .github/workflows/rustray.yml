@@ -1,0 +1,82 @@
+name: Build RustRay Baseline APK
+
+on:
+  push:
+    branches: [rustray]
+    paths:
+      - "RustRay/**"
+      - ".github/workflows/rustray.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rustray-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK and NDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: RustRay/rustray-ssh
+
+      - name: Install cargo-ndk
+        run: cargo install --locked cargo-ndk
+
+      - name: Build native SSH libraries
+        working-directory: RustRay/rustray-ssh
+        env:
+          RR_MASTER_SECRET: ${{ secrets.RR_MASTER_SECRET }}
+        run: |
+          cargo ndk -t arm64-v8a -t armeabi-v7a --platform 24 -o ../app/src/main/jniLibs build --release
+          test -f ../app/src/main/jniLibs/arm64-v8a/librustray_ssh.so
+          test -f ../app/src/main/jniLibs/armeabi-v7a/librustray_ssh.so
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build installable debug APKs
+        working-directory: RustRay
+        run: |
+          sed -i '/^android\.aapt2FromMavenOverride=/d' gradle.properties
+          ./gradlew --no-daemon :app:assembleDebug
+
+      - name: Verify APK outputs
+        run: |
+          find RustRay/app/build/outputs/apk/debug -type f -name "*.apk" -print -quit | grep -q .
+          ls -lh RustRay/app/build/outputs/apk/debug/*.apk
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: rustray-baseline-debug-apk
+          path: RustRay/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
