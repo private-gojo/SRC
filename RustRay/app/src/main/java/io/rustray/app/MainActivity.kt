@@ -69,6 +69,7 @@ class MainActivity : AppCompatActivity() {
     private var cachedProfiles: List<Profile> = emptyList()
     private var pendingStartId: String? = null
     private var notificationAsked = false
+    private var suppressClipboardImportUntil = 0L
     private var lastClipboardPrompt: String? = null
 
     private var lastUpTotal = -1L
@@ -299,6 +300,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun beginConnect(profile: Profile) {
         pendingStartId = profile.id
+        suppressClipboardImportUntil = SystemClock.elapsedRealtime() + 10_000L
         val consent = VpnService.prepare(this)
         if (consent != null) {
             consentLauncher.launch(consent)
@@ -458,6 +460,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun maybeOfferClipboardImport() {
+        if (pendingStartId != null || SystemClock.elapsedRealtime() < suppressClipboardImportUntil) return
         if (VpnState.phase == VpnPhase.CONNECTED || VpnState.phase == VpnPhase.CONNECTING) return
         val link = readClipboardLink() ?: return
         if (link == lastClipboardPrompt) return
