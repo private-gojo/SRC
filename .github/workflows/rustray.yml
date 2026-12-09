@@ -65,7 +65,7 @@ jobs:
       - name: Build installable debug APKs
         working-directory: RustRay
         run: |
-          sed -i '/^android\\.aapt2FromMavenOverride=/d' gradle.properties
+          sed -i '/^android[.]aapt2FromMavenOverride=/d' gradle.properties
           python3 - <<'PY'
           from pathlib import Path
 
