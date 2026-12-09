@@ -133,7 +133,7 @@ class AppVpnService : XrayVpnService() {
         EventLog.info("PROFILE", "Transport: $transport · Security: $security")
         if (profile.sni.isNotBlank()) EventLog.debug("PROFILE", "SNI: ${profile.sni}")
         if (profile.host.isNotBlank()) EventLog.debug("PROFILE", "Host: ${profile.host}")
-        if (profile.path.isNotBlank() && profile.network != Network.TCP) {
+        if (profile.path.isNotBlank() && profile.network != io.rustray.app.Network.TCP) {
             EventLog.debug("PROFILE", "Path: ${profile.path}")
         }
         if (profile.protocol == Protocol.SSH && profile.sshProxy.isNotBlank()) {
