@@ -60,9 +60,12 @@ class AppVpnService : XrayVpnService() {
         EventLog.init(this)
         instance = this
         createChannel()
+        EventLog.info("SERVICE", "VPN service created")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val action = intent?.action?.substringAfterLast('.') ?: "UNKNOWN"
+        EventLog.debug("SERVICE", "Command received: $action (startId=$startId)")
         when (intent?.action) {
             ACTION_CONNECT -> handleConnect(intent.getStringExtra(EXTRA_PROFILE_ID))
             ACTION_RECONNECT -> handleReconnect(intent.getStringExtra(EXTRA_PROFILE_ID))
@@ -76,7 +79,7 @@ class AppVpnService : XrayVpnService() {
         connectGeneration.incrementAndGet()
         stopTrafficTicker()
         val targetId = profileId ?: currentProfile?.id ?: ProfileStore(this).selectedId()
-        EventLog.add("Reconnecting tunnel…")
+        EventLog.warning("CONNECT", "Reconnect requested")
         runCatching { stopXrayTunnel() }
         RustSshBridge.stop()
         VpnState.stopped()
@@ -106,12 +109,15 @@ class AppVpnService : XrayVpnService() {
                 withDisconnect = true,
             ),
         )
+        EventLog.info("CONNECT", "Connect request accepted")
         val profile = ProfileStore(this).find(profileId)
         if (profile == null) {
+            EventLog.error("PROFILE", "Requested profile was not found")
             fail("Profile not found")
             return
         }
         if (profile.isExpired()) {
+            EventLog.warning("PROFILE", "Selected profile is expired")
             fail(getString(R.string.err_config_expired))
             return
         }
@@ -121,30 +127,36 @@ class AppVpnService : XrayVpnService() {
         currentProfile = profile
         VpnState.connecting(profile)
         syncExternalSurfaces()
-        val viaProxy = if ((profile.protocol == Protocol.SSH || profile.v2rayCustomPayload) &&
-            !profile.rrLockPayload &&
-            profile.sshProxy.isNotBlank()
-        ) {
-            " via ${profile.sshProxy}"
-        } else {
-            ""
+        EventLog.info("PROFILE", "Selected '${profile.name}' · ${profile.protocol.label} · ${profile.endpoint()}")
+        val transport = if (profile.protocol == Protocol.SSH) profile.sshTransport.label else profile.network.label
+        val security = if (profile.protocol == Protocol.SSH) "SSH transport" else profile.security.label
+        EventLog.info("PROFILE", "Transport: $transport · Security: $security")
+        if (profile.sni.isNotBlank()) EventLog.debug("PROFILE", "SNI: ${profile.sni}")
+        if (profile.host.isNotBlank()) EventLog.debug("PROFILE", "Host: ${profile.host}")
+        if (profile.path.isNotBlank() && profile.network != Network.TCP) {
+            EventLog.debug("PROFILE", "Path: ${profile.path}")
         }
-        EventLog.add("Starting ${profile.protocol.label} profile '${profile.name}' -> ${profile.endpoint()}$viaProxy")
-        EventLog.add(settingsSummary(settings))
+        if (profile.protocol == Protocol.SSH && profile.sshProxy.isNotBlank()) {
+            EventLog.info("SSH", "Remote proxy configured · authentication values masked")
+        }
+        EventLog.info("SETTINGS", settingsSummary(settings))
+        logNetworkSnapshot()
         if (settings.shizukuAutoCaptivePortal) {
             ShizukuCaptivePortal.applyOnVpnStartAsync(this)
         }
         startForegroundCompat(progressNotification("Connecting…", profile))
 
         if (profile.protocol == Protocol.SSH) {
+            EventLog.info("SSH", "Starting native SSH bridge · ${profile.sshTransport.label}")
             Thread({
+                EventLog.debug("SSH", "Initializing native SSH engine")
                 val socksPort = try {
                     RustSshBridge.start(profile, settings, this)
                 } catch (error: Throwable) {
                     if (connectGeneration.get() != attemptGen) {
                         return@Thread
                     }
-                    fail("SSH error: ${safeMessage(error)}")
+                    fail("SSH error: ${safeMessage(error)}", error)
                     return@Thread
                 }
                 if (connectGeneration.get() != attemptGen ||
@@ -154,20 +166,22 @@ class AppVpnService : XrayVpnService() {
                     RustSshBridge.stop()
                     return@Thread
                 }
-                EventLog.add("SSH ready on 127.0.0.1:$socksPort (UDPGW ${profile.sshUdpgwPort}, pool ${profile.sshPoolSize})")
+                EventLog.info("SSH", "Native bridge ready · SOCKS 127.0.0.1:$socksPort · UDPGW ${profile.sshUdpgwPort} · pool ${profile.sshPoolSize}")
                 val config = try {
                     ConfigBuilder.configForSsh(socksPort, settings)
                 } catch (error: Throwable) {
                     RustSshBridge.stop()
                     if (connectGeneration.get() == attemptGen) {
-                        fail("Cannot build SSH config: ${safeMessage(error)}")
+                        fail("Cannot build SSH config: ${safeMessage(error)}", error)
                     }
                     return@Thread
                 }
+                EventLog.debug("XRAY", "SSH tunnel configuration generated")
                 if (connectGeneration.get() != attemptGen) {
                     RustSshBridge.stop()
                     return@Thread
                 }
+                EventLog.info("XRAY", "Starting Xray core over local SSH SOCKS inbound")
                 try {
                     startXrayTunnel(
                         configJson = config,
@@ -177,7 +191,7 @@ class AppVpnService : XrayVpnService() {
                 } catch (error: Throwable) {
                     RustSshBridge.stop()
                     if (connectGeneration.get() == attemptGen) {
-                        fail("Cannot start tunnel: ${safeMessage(error)}")
+                        fail("Cannot start tunnel: ${safeMessage(error)}", error)
                     }
                 }
             }, "rustray-ssh-start").apply { isDaemon = true }.start()
@@ -187,11 +201,12 @@ class AppVpnService : XrayVpnService() {
         val resolved = try {
             RrConfigCodec.resolveForConnect(profile)
         } catch (error: Throwable) {
-            fail("Cannot resolve config: ${safeMessage(error)}")
+            fail("Cannot resolve config: ${safeMessage(error)}", error)
             return
         }
 
         if (resolved.network == io.rustray.app.Network.HTTPUPGRADE && resolved.v2rayCustomPayload) {
+            EventLog.info("PAYLOAD", "Starting HTTPUpgrade custom payload bridge")
             Thread({
                 val bridgePort = try {
                     RustSshBridge.startPayloadBridge(resolved, this)
@@ -199,7 +214,7 @@ class AppVpnService : XrayVpnService() {
                     if (connectGeneration.get() != attemptGen) {
                         return@Thread
                     }
-                    fail("Payload bridge error: ${safeMessage(error)}")
+                    fail("Payload bridge error: ${safeMessage(error)}", error)
                     return@Thread
                 }
                 if (connectGeneration.get() != attemptGen ||
@@ -209,13 +224,13 @@ class AppVpnService : XrayVpnService() {
                     RustSshBridge.stop()
                     return@Thread
                 }
-                EventLog.add("HTTPUpgrade custom payload bridge ready on 127.0.0.1:$bridgePort")
+                EventLog.info("PAYLOAD", "HTTPUpgrade bridge ready on 127.0.0.1:$bridgePort")
                 val config = try {
                     ConfigBuilder.configForV2rayPayload(resolved, bridgePort, settings)
                 } catch (error: Throwable) {
                     RustSshBridge.stop()
                     if (connectGeneration.get() == attemptGen) {
-                        fail("Cannot build config: ${safeMessage(error)}")
+                        fail("Cannot build config: ${safeMessage(error)}", error)
                     }
                     return@Thread
                 }
@@ -223,6 +238,7 @@ class AppVpnService : XrayVpnService() {
                     RustSshBridge.stop()
                     return@Thread
                 }
+                EventLog.info("XRAY", "Starting Xray core over HTTPUpgrade payload bridge")
                 try {
                     startXrayTunnel(
                         configJson = config,
@@ -232,7 +248,7 @@ class AppVpnService : XrayVpnService() {
                 } catch (error: Throwable) {
                     RustSshBridge.stop()
                     if (connectGeneration.get() == attemptGen) {
-                        fail("Cannot start tunnel: ${safeMessage(error)}")
+                        fail("Cannot start tunnel: ${safeMessage(error)}", error)
                     }
                 }
             }, "rustray-v2ray-payload").apply { isDaemon = true }.start()
@@ -242,10 +258,11 @@ class AppVpnService : XrayVpnService() {
         val config = try {
             ConfigBuilder.configFor(resolved, settings)
         } catch (error: Throwable) {
-            fail("Cannot build config: ${safeMessage(error)}")
+            fail("Cannot build config: ${safeMessage(error)}", error)
             return
         }
 
+        EventLog.info("XRAY", "Starting Xray core · ${profile.protocol.label} · ${profile.network.label} · ${profile.security.label}")
         try {
             startXrayTunnel(
                 configJson = config,
@@ -253,12 +270,19 @@ class AppVpnService : XrayVpnService() {
                 tunMtu = settings.tunMtu,
             )
         } catch (error: Throwable) {
-            fail("Cannot start tunnel: ${safeMessage(error)}")
+            fail("Cannot start tunnel: ${safeMessage(error)}", error)
         }
     }
 
     override fun buildTunnel(): Builder {
         val settings = activeSettings
+        EventLog.info(
+            "TUN",
+            "Building VPN interface · IPv4 ${XrayTunInterface.IPV4_ADDRESS}/${XrayTunInterface.IPV4_PREFIX_LENGTH} · MTU ${settings.tunMtu}",
+        )
+        if (settings.ipv6Route) {
+            EventLog.info("TUN", "IPv6 route enabled · ${XrayTunInterface.IPV6_ADDRESS}/${XrayTunInterface.IPV6_PREFIX_LENGTH}")
+        }
         val builder = Builder()
             .setSession("RustRay")
             .addAddress(XrayTunInterface.IPV4_ADDRESS, XrayTunInterface.IPV4_PREFIX_LENGTH)
@@ -302,6 +326,7 @@ class AppVpnService : XrayVpnService() {
     }
 
     private fun handleStop() {
+        EventLog.info("STOP", "Disconnect requested")
         connectGeneration.incrementAndGet()
         if (VpnState.phase == VpnPhase.STOPPED || VpnState.phase == VpnPhase.ERROR) {
             stopForegroundCompat()
@@ -311,9 +336,9 @@ class AppVpnService : XrayVpnService() {
         stopTrafficTicker()
         VpnState.stopping()
         syncExternalSurfaces()
-        EventLog.add("Stopping tunnel")
+        EventLog.info("STOP", "Stopping tunnel")
         runCatching { stopXrayTunnel() }
-            .onFailure { EventLog.add("Stop failed: ${safeMessage(it)}") }
+            .onFailure { EventLog.exception("STOP", "Xray stop failed", it) }
         RustSshBridge.stop()
         ShizukuCaptivePortal.restoreOnVpnStopAsync(this)
         VpnState.stopped()
@@ -331,7 +356,8 @@ class AppVpnService : XrayVpnService() {
         }
         val profile = currentProfile
         VpnState.connected()
-        EventLog.add("Tunnel started")
+        EventLog.info("XRAY", "Core started successfully")
+        EventLog.info("VPN", "VPN interface established · tunnel connected")
         syncExternalSurfaces()
         startTrafficTicker()
         val notification = buildNotification(
@@ -344,12 +370,12 @@ class AppVpnService : XrayVpnService() {
     }
 
     override fun onXrayTunnelStartFailed(error: Throwable) {
-        fail(startFailureMessage(error))
+        fail(startFailureMessage(error), error)
     }
 
     override fun onXrayTunnelStartCancelled() {
         if (VpnState.phase == VpnPhase.CONNECTING) {
-            EventLog.add("Start cancelled")
+            EventLog.warning("XRAY", "Tunnel startup cancelled")
             VpnState.stopped()
             stopForegroundCompat()
             stopSelf()
@@ -357,8 +383,7 @@ class AppVpnService : XrayVpnService() {
     }
 
     override fun onXrayTunnelFatalError(error: Throwable) {
-        EventLog.add("Fatal tunnel error: ${safeMessage(error)}")
-        fail("Tunnel stopped unexpectedly: ${safeMessage(error)}")
+        fail("Tunnel stopped unexpectedly: ${safeMessage(error)}", error)
     }
 
     override fun networkChangeRebindEnabled(): Boolean = activeSettings.networkRebind
@@ -399,17 +424,17 @@ class AppVpnService : XrayVpnService() {
     }
 
     override fun onXrayNetworkRebind(result: XrayNetworkRebindResult) {
-        EventLog.add("Network changed · tunnel rebind requested (generation ${result.sessionGeneration})")
+        EventLog.info("NETWORK", "Network changed · rebind requested (generation ${result.sessionGeneration})")
         if (currentProfile?.protocol == Protocol.SSH) RustSshBridge.rebind()
     }
 
     override fun onXrayNetworkChangeError(error: Exception) {
-        EventLog.add("Network change error: ${safeMessage(error)}")
+        EventLog.exception("NETWORK", "Network change error", error)
     }
 
     override fun onRevoke() {
         connectGeneration.incrementAndGet()
-        EventLog.add("VPN permission revoked by the system")
+        EventLog.warning("VPN", "VPN permission revoked by the system")
         runCatching { stopXrayTunnel() }
         RustSshBridge.stop()
         ShizukuCaptivePortal.restoreOnVpnStopAsync(this)
@@ -423,6 +448,7 @@ class AppVpnService : XrayVpnService() {
     }
 
     override fun onDestroy() {
+        EventLog.info("SERVICE", "VPN service destroyed")
         connectGeneration.incrementAndGet()
         stopTrafficTicker()
         RustSshBridge.stop()
@@ -438,6 +464,36 @@ class AppVpnService : XrayVpnService() {
 
     fun snapshot(): XrayVpnRuntimeSnapshot = xrayVpnRuntimeSnapshot()
 
+    private fun logNetworkSnapshot() {
+        val manager = getSystemService(ConnectivityManager::class.java)
+        val network = manager?.activeNetwork
+        if (network == null) {
+            EventLog.warning("NETWORK", "No active underlying network")
+            return
+        }
+        val capabilities = manager.getNetworkCapabilities(network)
+        if (capabilities == null) {
+            EventLog.warning("NETWORK", "Active network capabilities unavailable")
+            return
+        }
+        val transports = mutableListOf<String>()
+        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) transports.add("Wi-Fi")
+        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) transports.add("Cellular")
+        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) transports.add("Ethernet")
+        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)) transports.add("Bluetooth")
+        val hasInternet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        val validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        EventLog.info(
+            "NETWORK",
+            "Active: ${transports.joinToString("+").ifBlank { "Unknown" }} · Internet: $hasInternet · Validated: $validated",
+        )
+        val dns = manager.getLinkProperties(network)?.dnsServers
+            ?.mapNotNull { it.hostAddress }
+            ?.distinct()
+            .orEmpty()
+        if (dns.isNotEmpty()) EventLog.debug("NETWORK", "DNS servers: ${dns.joinToString(", ")}")
+    }
+
     private fun settingsSummary(settings: AppSettings): String {
         val split = when (settings.splitTunnelMode) {
             SplitTunnelMode.ALL -> "Split: All"
@@ -451,13 +507,17 @@ class AppVpnService : XrayVpnService() {
         return "Tuning: MTU ${settings.tunMtu} · ${settings.runtimeProfile.name} · $ipv6 · $bind · $sniff · $dns · $split"
     }
 
-    private fun fail(message: String) {
+    private fun fail(message: String, cause: Throwable? = null) {
         RustSshBridge.stop()
         ShizukuCaptivePortal.restoreOnVpnStopAsync(this)
         stopTrafficTicker()
         VpnState.failed(message)
         syncExternalSurfaces()
-        EventLog.add("Connection failed: $message")
+        if (cause != null) {
+            EventLog.exception("CONNECT", message, cause)
+        } else {
+            EventLog.error("CONNECT", message)
+        }
         // Leave a dismissible failure notification so a background start is visible.
         val notification = buildNotification(
             title = "RustRay · Connection failed",
