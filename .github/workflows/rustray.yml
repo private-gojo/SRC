@@ -73,7 +73,7 @@ jobs:
           content = settings.read_text()
           mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }'
           if "maven-central.storage-download.googleapis.com" not in content:
-              content = content.replace("mavenCentral()", mirror + "\\n        mavenCentral()")
+              content = content.replace("mavenCentral()", mirror + "\n        mavenCentral()")
           if content.count("maven-central.storage-download.googleapis.com") != 2:
               raise SystemExit("Expected Maven Central mirror in pluginManagement and dependencyResolutionManagement")
           settings.write_text(content)
