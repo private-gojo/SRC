@@ -12,6 +12,9 @@
     <string name="close">Close</string>
     <string name="apply">Apply</string>
     <string name="clear">Clear</string>
+    <string name="copy">Copy</string>
+    <string name="logs_copied">Logs copied to clipboard.</string>
+    <string name="logs_cleared">Logs cleared.</string>
     <string name="import_action">Import</string>
 
     <!-- Main screen -->
