@@ -1,0 +1,20 @@
+{
+  "allFiles": [
+    {
+      "file": "/storage/emulated/0/Download/RustRay-main/app/src/main/java/io/rustray/app/AppVpnService.kt",
+      "selection": {
+        "end": {
+          "column": 0,
+          "index": 25300,
+          "line": 667
+        },
+        "start": {
+          "column": 0,
+          "index": 25300,
+          "line": 667
+        }
+      }
+    }
+  ],
+  "selectedFile": "/storage/emulated/0/Download/RustRay-main/app/src/main/java/io/rustray/app/AppVpnService.kt"
+}
