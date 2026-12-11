@@ -120,6 +120,9 @@ class MainActivity : AppCompatActivity() {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(savedLang))
         }
         super.onCreate(savedInstanceState)
+        if (AppearancePrefs.accentIndex(this) == -1) {
+            com.google.android.material.color.DynamicColors.applyToActivityIfAvailable(this)
+        }
         VpnState.init(this)
         EventLog.init(this)
         VpnState.syncFromDisk(this)
@@ -412,7 +415,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshUi() {
         VpnState.syncFromDisk(this)
         val phase = VpnState.phase
-        val color = ContextCompat.getColor(
+        val color = if (phase == VpnPhase.CONNECTED) AppearancePrefs.accentColor(this) else ContextCompat.getColor(
             this,
             when (phase) {
                 VpnPhase.CONNECTED -> R.color.primary
