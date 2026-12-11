@@ -176,8 +176,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun appVersion(): String =
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"
+
     private fun setupDrawer() {
-        tvDrawerVersion.text = getString(R.string.drawer_version, BuildConfig.VERSION_NAME)
+        tvDrawerVersion.text = getString(R.string.drawer_version, appVersion())
         toolbar.setNavigationIcon(R.drawable.ic_nav_menu)
         toolbar.navigationIcon?.mutate()?.setTint(ContextCompat.getColor(this, R.color.text))
         toolbar.setNavigationContentDescription(R.string.open_navigation)
@@ -575,7 +578,7 @@ class MainActivity : AppCompatActivity() {
     private fun showAboutDialog() {
         AlertDialog.Builder(this)
             .setTitle(R.string.nav_about)
-            .setMessage(getString(R.string.about_message, BuildConfig.VERSION_NAME))
+            .setMessage(getString(R.string.about_message, appVersion()))
             .setPositiveButton(R.string.close, null)
             .show()
     }
