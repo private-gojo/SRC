@@ -114,6 +114,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppearancePrefs.applyMode(this)
         val savedLang = SettingsStore(this).load().language.tag
         if (AppCompatDelegate.getApplicationLocales().isEmpty) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(savedLang))
@@ -195,10 +196,12 @@ class MainActivity : AppCompatActivity() {
         bindDrawerItem(R.id.navHostChecker, R.string.nav_host_checker, R.drawable.ic_nav_globe, false)
         bindDrawerItem(R.id.navSpeedtest, R.string.nav_speedtest, R.drawable.ic_nav_speed, false)
         bindDrawerItem(R.id.navSettings, R.string.settings, R.drawable.ic_settings)
+        bindDrawerItem(R.id.navAppearance, R.string.nav_appearance, R.drawable.ic_nav_appearance)
         bindDrawerItem(R.id.navSplitTunneling, R.string.nav_split_tunneling, R.drawable.ic_nav_split)
         bindDrawerItem(R.id.navTelegram, R.string.nav_telegram_channel, R.drawable.ic_nav_send, false)
         bindDrawerItem(R.id.navUpdates, R.string.nav_check_updates, R.drawable.ic_check, false)
         bindDrawerItem(R.id.navAbout, R.string.nav_about, R.drawable.ic_nav_info)
+        bindDrawerItem(R.id.navShare, R.string.nav_share, R.drawable.ic_nav_share)
 
         findViewById<View>(R.id.navProfiles).setOnClickListener {
             runAfterDrawerClosed {
@@ -211,6 +214,18 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.navSettings).setOnClickListener {
             runAfterDrawerClosed {
                 startActivity(Intent(this, SettingsActivity::class.java))
+            }
+        }
+        findViewById<View>(R.id.navAppearance).setOnClickListener {
+            runAfterDrawerClosed { startActivity(Intent(this, AppearanceActivity::class.java)) }
+        }
+        findViewById<View>(R.id.navShare).setOnClickListener {
+            runAfterDrawerClosed {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, getString(R.string.share_text))
+                }
+                startActivity(Intent.createChooser(shareIntent, getString(R.string.nav_share)))
             }
         }
         findViewById<View>(R.id.navSplitTunneling).setOnClickListener {
