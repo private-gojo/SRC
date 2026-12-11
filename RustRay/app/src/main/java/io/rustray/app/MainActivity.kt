@@ -185,6 +185,18 @@ class MainActivity : AppCompatActivity() {
             drawerLayout.openDrawer(GravityCompat.START)
         }
 
+        bindDrawerItem(R.id.navProfiles, R.string.profiles, R.drawable.ic_list)
+        bindDrawerItem(R.id.navSubscriptions, R.string.nav_subscriptions, R.drawable.ic_download, false)
+        bindDrawerItem(R.id.navLogs, R.string.logs, R.drawable.ic_nav_logs)
+        bindDrawerItem(R.id.navVerifyIp, R.string.nav_verify_ip, R.drawable.ic_check_circle, false)
+        bindDrawerItem(R.id.navHostChecker, R.string.nav_host_checker, R.drawable.ic_nav_globe, false)
+        bindDrawerItem(R.id.navSpeedtest, R.string.nav_speedtest, R.drawable.ic_nav_speed, false)
+        bindDrawerItem(R.id.navSettings, R.string.settings, R.drawable.ic_settings)
+        bindDrawerItem(R.id.navSplitTunneling, R.string.nav_split_tunneling, R.drawable.ic_nav_split)
+        bindDrawerItem(R.id.navTelegram, R.string.nav_telegram_channel, R.drawable.ic_nav_send, false)
+        bindDrawerItem(R.id.navUpdates, R.string.nav_check_updates, R.drawable.ic_check, false)
+        bindDrawerItem(R.id.navAbout, R.string.nav_about, R.drawable.ic_nav_info)
+
         findViewById<View>(R.id.navProfiles).setOnClickListener {
             runAfterDrawerClosed {
                 if (adapter.itemCount > 0) recycler.smoothScrollToPosition(0)
@@ -206,6 +218,20 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.navAbout).setOnClickListener {
             runAfterDrawerClosed { showAboutDialog() }
         }
+    }
+
+    private fun bindDrawerItem(viewId: Int, titleRes: Int, iconRes: Int, enabled: Boolean = true) {
+        val item = findViewById<TextView>(viewId)
+        val icon = ContextCompat.getDrawable(this, iconRes)?.mutate()?.apply {
+            setTint(ContextCompat.getColor(this@MainActivity, R.color.text_dim))
+        }
+        item.setText(titleRes)
+        item.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
+        item.isEnabled = enabled
+        item.isClickable = enabled
+        item.isFocusable = enabled
+        item.alpha = if (enabled) 1f else 0.42f
+        if (!enabled) item.background = null
     }
 
     private fun runAfterDrawerClosed(action: () -> Unit) {

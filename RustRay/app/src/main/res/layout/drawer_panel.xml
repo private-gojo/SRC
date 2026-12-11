@@ -56,24 +56,15 @@
 
         <include
             layout="@layout/item_drawer_action"
-            android:id="@+id/navProfiles"
-            android:drawableStart="@drawable/ic_list"
-            android:text="@string/profiles" />
+            android:id="@+id/navProfiles" />
 
         <include
             layout="@layout/item_drawer_action"
-            android:id="@+id/navSubscriptions"
-            android:alpha="0.42"
-            android:background="@null"
-            android:drawableStart="@drawable/ic_download"
-            android:enabled="false"
-            android:text="@string/nav_subscriptions" />
+            android:id="@+id/navSubscriptions" />
 
         <include
             layout="@layout/item_drawer_action"
-            android:id="@+id/navLogs"
-            android:drawableStart="@drawable/ic_nav_logs"
-            android:text="@string/logs" />
+            android:id="@+id/navLogs" />
 
         <View
             android:layout_width="match_parent"
@@ -94,30 +85,15 @@
 
         <include
             layout="@layout/item_drawer_action"
-            android:id="@+id/navVerifyIp"
-            android:alpha="0.42"
-            android:background="@null"
-            android:drawableStart="@drawable/ic_check_circle"
-            android:enabled="false"
-            android:text="@string/nav_verify_ip" />
+            android:id="@+id/navVerifyIp" />
 
         <include
             layout="@layout/item_drawer_action"
-            android:id="@+id/navHostChecker"
-            android:alpha="0.42"
-            android:background="@null"
-            android:drawableStart="@drawable/ic_nav_globe"
-            android:enabled="false"
-            android:text="@string/nav_host_checker" />
+            android:id="@+id/navHostChecker" />
 
         <include
             layout="@layout/item_drawer_action"
-            android:id="@+id/navSpeedtest"
-            android:alpha="0.42"
-            android:background="@null"
-            android:drawableStart="@drawable/ic_nav_speed"
-            android:enabled="false"
-            android:text="@string/nav_speedtest" />
+            android:id="@+id/navSpeedtest" />
 
         <View
             android:layout_width="match_parent"
@@ -138,15 +114,11 @@
 
         <include
             layout="@layout/item_drawer_action"
-            android:id="@+id/navSettings"
-            android:drawableStart="@drawable/ic_settings"
-            android:text="@string/settings" />
+            android:id="@+id/navSettings" />
 
         <include
             layout="@layout/item_drawer_action"
-            android:id="@+id/navSplitTunneling"
-            android:drawableStart="@drawable/ic_nav_split"
-            android:text="@string/nav_split_tunneling" />
+            android:id="@+id/navSplitTunneling" />
 
         <View
             android:layout_width="match_parent"
@@ -167,26 +139,14 @@
 
         <include
             layout="@layout/item_drawer_action"
-            android:id="@+id/navTelegram"
-            android:alpha="0.42"
-            android:background="@null"
-            android:drawableStart="@drawable/ic_nav_send"
-            android:enabled="false"
-            android:text="@string/nav_telegram_channel" />
+            android:id="@+id/navTelegram" />
 
         <include
             layout="@layout/item_drawer_action"
-            android:id="@+id/navUpdates"
-            android:alpha="0.42"
-            android:background="@null"
-            android:drawableStart="@drawable/ic_check"
-            android:enabled="false"
-            android:text="@string/nav_check_updates" />
+            android:id="@+id/navUpdates" />
 
         <include
             layout="@layout/item_drawer_action"
-            android:id="@+id/navAbout"
-            android:drawableStart="@drawable/ic_nav_info"
-            android:text="@string/nav_about" />
+            android:id="@+id/navAbout" />
     </LinearLayout>
 </ScrollView>

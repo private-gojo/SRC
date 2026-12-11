@@ -5,7 +5,6 @@
     android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:drawablePadding="20dp"
-    android:drawableTint="@color/text_dim"
     android:focusable="true"
     android:fontFamily="sans-serif-medium"
     android:gravity="center_vertical"
