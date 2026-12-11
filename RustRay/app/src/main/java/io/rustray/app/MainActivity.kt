@@ -473,7 +473,7 @@ class MainActivity : AppCompatActivity() {
         }
         btnConnect.isEnabled = phase != VpnPhase.STOPPING
         btnConnect.backgroundTintList = ColorStateList.valueOf(
-            ContextCompat.getColor(this, if (active) R.color.error else R.color.primary),
+            if (active) ContextCompat.getColor(this, R.color.error) else AppearancePrefs.accentColor(this),
         )
         btnConnect.setTextColor(
             ContextCompat.getColor(this, if (active) android.R.color.white else R.color.on_primary),
