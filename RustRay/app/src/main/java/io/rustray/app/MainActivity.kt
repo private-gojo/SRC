@@ -35,20 +35,23 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.floatingactionbutton.FloatingActionButton
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var store: ProfileStore
     private lateinit var adapter: ProfileAdapter
 
+    private lateinit var drawerLayout: DrawerLayout
     private lateinit var toolbar: MaterialToolbar
+    private lateinit var tvDrawerVersion: TextView
     private lateinit var statusDot: View
     private lateinit var tvStatus: TextView
     private lateinit var tvDuration: TextView
@@ -61,11 +64,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvDownTotal: TextView
     private lateinit var tvConnections: TextView
     private lateinit var btnConnect: MaterialButton
-    private lateinit var btnImport: MaterialButton
+    private lateinit var btnAddProfile: MaterialButton
+    private lateinit var btnImportProfile: MaterialButton
     private lateinit var recycler: RecyclerView
     private lateinit var tvEmpty: TextView
-    private lateinit var fabAdd: FloatingActionButton
-    private lateinit var fabLogs: FloatingActionButton
 
     private var selected: Profile? = null
     private var cachedProfiles: List<Profile> = emptyList()
@@ -135,30 +137,16 @@ class MainActivity : AppCompatActivity() {
         recycler.layoutManager = LinearLayoutManager(this)
         recycler.adapter = adapter
 
-        toolbar.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                R.id.action_import -> {
-                    showImportChooser()
-                    true
-                }
-
-                R.id.action_settings -> {
-                    startActivity(Intent(this, SettingsActivity::class.java))
-                    true
-                }
-
-                else -> false
-            }
-        }
-
-        fabAdd.setOnClickListener { openEditor(null) }
-        fabLogs.setOnClickListener { showLogs() }
+        setupDrawer()
+        btnAddProfile.setOnClickListener { openEditor(null) }
+        btnImportProfile.setOnClickListener { showImportChooser() }
         btnConnect.setOnClickListener { onConnectClicked() }
-        btnImport.setOnClickListener { showImportChooser() }
     }
 
     private fun bindViews() {
+        drawerLayout = findViewById(R.id.root)
         toolbar = findViewById(R.id.toolbar)
+        tvDrawerVersion = findViewById(R.id.tvDrawerVersion)
         statusDot = findViewById(R.id.statusDot)
         tvStatus = findViewById(R.id.tvStatus)
         tvDuration = findViewById(R.id.tvDuration)
@@ -171,11 +159,10 @@ class MainActivity : AppCompatActivity() {
         tvDownTotal = findViewById(R.id.tvDownTotal)
         tvConnections = findViewById(R.id.tvConnections)
         btnConnect = findViewById(R.id.btnConnect)
-        btnImport = findViewById(R.id.btnImport)
+        btnAddProfile = findViewById(R.id.btnAddProfile)
+        btnImportProfile = findViewById(R.id.btnImportProfile)
         recycler = findViewById(R.id.recyclerProfiles)
         tvEmpty = findViewById(R.id.tvEmpty)
-        fabAdd = findViewById(R.id.fabAdd)
-        fabLogs = findViewById(R.id.fabLogs)
     }
 
     private fun applyInsets() {
@@ -187,6 +174,53 @@ class MainActivity : AppCompatActivity() {
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
+    }
+
+    private fun setupDrawer() {
+        tvDrawerVersion.text = getString(R.string.drawer_version, BuildConfig.VERSION_NAME)
+        toolbar.setNavigationIcon(R.drawable.ic_nav_menu)
+        toolbar.navigationIcon?.mutate()?.setTint(ContextCompat.getColor(this, R.color.text))
+        toolbar.setNavigationContentDescription(R.string.open_navigation)
+        toolbar.setNavigationOnClickListener {
+            drawerLayout.openDrawer(GravityCompat.START)
+        }
+
+        findViewById<View>(R.id.navProfiles).setOnClickListener {
+            runAfterDrawerClosed {
+                if (adapter.itemCount > 0) recycler.smoothScrollToPosition(0)
+            }
+        }
+        findViewById<View>(R.id.navLogs).setOnClickListener {
+            runAfterDrawerClosed { showLogs() }
+        }
+        findViewById<View>(R.id.navSettings).setOnClickListener {
+            runAfterDrawerClosed {
+                startActivity(Intent(this, SettingsActivity::class.java))
+            }
+        }
+        findViewById<View>(R.id.navSplitTunneling).setOnClickListener {
+            runAfterDrawerClosed {
+                startActivity(Intent(this, SettingsActivity::class.java))
+            }
+        }
+        findViewById<View>(R.id.navAbout).setOnClickListener {
+            runAfterDrawerClosed { showAboutDialog() }
+        }
+    }
+
+    private fun runAfterDrawerClosed(action: () -> Unit) {
+        if (!drawerLayout.isDrawerOpen(GravityCompat.START)) {
+            action()
+            return
+        }
+        val listener = object : DrawerLayout.SimpleDrawerListener() {
+            override fun onDrawerClosed(drawerView: View) {
+                drawerLayout.removeDrawerListener(this)
+                action()
+            }
+        }
+        drawerLayout.addDrawerListener(listener)
+        drawerLayout.closeDrawer(GravityCompat.START)
     }
 
     override fun onStart() {
@@ -511,6 +545,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildImportedProfile(link: String): Profile = ShareLinkParser.parse(link)
+
+    private fun showAboutDialog() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.nav_about)
+            .setMessage(getString(R.string.about_message, BuildConfig.VERSION_NAME))
+            .setPositiveButton(R.string.close, null)
+            .show()
+    }
 
     private fun showLogs() {
         val density = resources.displayMetrics.density
