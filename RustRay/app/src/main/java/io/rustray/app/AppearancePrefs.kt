@@ -37,8 +37,11 @@ object AppearancePrefs {
 
     fun accentColor(context: Context): Int {
         val index = accentIndex(context)
-        return if (index < 0) androidx.core.content.ContextCompat.getColor(context, R.color.primary)
-        else accents[index].hex.toInt()
+        return if (index < 0) com.google.android.material.color.MaterialColors.getColor(
+            context,
+            com.google.android.material.R.attr.colorPrimary,
+            androidx.core.content.ContextCompat.getColor(context, R.color.primary),
+        ) else accents[index].hex.toInt()
     }
 
     fun saveMode(context: Context, mode: String) {
