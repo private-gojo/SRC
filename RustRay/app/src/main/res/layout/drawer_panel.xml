@@ -118,6 +118,10 @@
 
         <include
             layout="@layout/item_drawer_action"
+            android:id="@+id/navAppearance" />
+
+        <include
+            layout="@layout/item_drawer_action"
             android:id="@+id/navSplitTunneling" />
 
         <View
@@ -148,5 +152,9 @@
         <include
             layout="@layout/item_drawer_action"
             android:id="@+id/navAbout" />
+
+        <include
+            layout="@layout/item_drawer_action"
+            android:id="@+id/navShare" />
     </LinearLayout>
 </ScrollView>
