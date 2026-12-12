@@ -117,6 +117,7 @@ class AppearanceActivity : AppCompatActivity() {
         }
         content.addView(grid)
         setContentView(root)
+        AppearanceStyler.apply(root, this)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
