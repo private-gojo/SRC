@@ -113,7 +113,7 @@ class AppearanceActivity : AppCompatActivity() {
                 width = 0; height = dp(60)
                 columnSpec = GridLayout.spec(position % 5, 1f)
                 rowSpec = GridLayout.spec(position / 5)
-                setMargins(dp(3), dp(6), dp(3), dp(6))
+                setMargins(dp(2), dp(2), dp(2), dp(2))
             })
         }
         content.addView(grid)
