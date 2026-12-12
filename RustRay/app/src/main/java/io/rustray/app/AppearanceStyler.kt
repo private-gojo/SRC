@@ -60,7 +60,7 @@ object AppearanceStyler {
                         intArrayOf(accent, ContextCompat.getColor(view.context, R.color.text_dim)),
                     ),
                 )
-                view.endIconTintList = ColorStateList.valueOf(accent)
+                view.setEndIconTintList(ColorStateList.valueOf(accent))
             }
             is CompoundButton -> {
                 CompoundButtonCompat.setButtonTintList(view, ColorStateList.valueOf(accent))
