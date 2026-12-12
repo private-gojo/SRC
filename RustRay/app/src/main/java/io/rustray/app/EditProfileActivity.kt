@@ -91,10 +91,8 @@ class EditProfileActivity : AppCompatActivity() {
     private val vmessSecurities = listOf("auto", "aes-128-gcm", "chacha20-poly1305")
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppearancePrefs.applySystemDynamicColors(this)
         super.onCreate(savedInstanceState)
-        if (AppearancePrefs.accentIndex(this) == -1) {
-            com.google.android.material.color.DynamicColors.applyToActivityIfAvailable(this)
-        }
         setContentView(R.layout.activity_edit_profile)
         AppearanceStyler.apply(findViewById(android.R.id.content), this)
         store = ProfileStore(this)
