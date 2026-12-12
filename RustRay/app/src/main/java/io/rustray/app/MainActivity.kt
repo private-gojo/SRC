@@ -116,7 +116,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        AppearancePrefs.applyMode(this)        val savedLang = SettingsStore(this).load().language.tag
+        AppearancePrefs.applyMode(this)
+        val savedLang = SettingsStore(this).load().language.tag
         if (AppCompatDelegate.getApplicationLocales().isEmpty) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(savedLang))
         }
@@ -227,7 +228,8 @@ class MainActivity : AppCompatActivity() {
         toolbar.setNavigationIcon(R.drawable.ic_nav_menu)
         val isLight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES
         toolbar.navigationIcon?.mutate()?.setTint(if (isLight) Color.WHITE else AppearancePrefs.accentColor(this))
-        toolbar.setNavigationContentDescription(R.string.open_navigation)        toolbar.setNavigationOnClickListener {
+        toolbar.setNavigationContentDescription(R.string.open_navigation)
+        toolbar.setNavigationOnClickListener {
             drawerLayout.openDrawer(GravityCompat.START)
         }
 
@@ -445,7 +447,8 @@ class MainActivity : AppCompatActivity() {
     private fun beginConnect(profile: Profile) {
         pendingStartId = profile.id
         suppressClipboardImportUntil = SystemClock.elapsedRealtime() + 10_000L
-        val consent = VpnService.prepare(this)        if (consent != null) {
+        val consent = VpnService.prepare(this)
+        if (consent != null) {
             consentLauncher.launch(consent)
         } else {
             requestNotificationThenStart(profile.id)
@@ -723,7 +726,8 @@ class MainActivity : AppCompatActivity() {
         dialog.setOnDismissListener {
             logHandler.removeCallbacks(refreshLogs)
         }
-        text.text = buildLogsText()        dialog.show()
+        text.text = buildLogsText()
+        dialog.show()
     }
 
     private fun buildLogsText(): String {
