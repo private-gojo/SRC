@@ -321,6 +321,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        AppearanceStyler.apply(findViewById(android.R.id.content), this)
+        applyMainAppearance()
         refreshProfiles()
         refreshUi()
         maybeHandleAutoConnect(intent)
