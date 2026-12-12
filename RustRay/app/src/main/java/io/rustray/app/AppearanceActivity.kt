@@ -84,7 +84,7 @@ class AppearanceActivity : AppCompatActivity() {
 
         heading("Accent color")
         content.addView(TextView(this).apply {
-            text = "Device uses your system palette when supported; otherwise RustRay default purple. System theme follows your device Light/Dark setting."
+            text = "Uses your device system color palette when supported; otherwise RustRay default purple. System theme follows your device Light/Dark setting."
             textSize = 12f
             setTextColor(ContextCompat.getColor(this@AppearanceActivity, R.color.text_dim))
         })
