@@ -22,10 +22,8 @@ class AppearanceActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AppearancePrefs.applyMode(this)
+        AppearancePrefs.applySystemDynamicColors(this)
         super.onCreate(savedInstanceState)
-        if (AppearancePrefs.accentIndex(this) == -1) {
-            com.google.android.material.color.DynamicColors.applyToActivityIfAvailable(this)
-        }
 
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
