@@ -76,6 +76,9 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (AppearancePrefs.accentIndex(this) == -1) {
+            com.google.android.material.color.DynamicColors.applyToActivityIfAvailable(this)
+        }
         setContentView(R.layout.activity_settings)
         AppearanceStyler.apply(findViewById(android.R.id.content), this)
         store = SettingsStore(this)
