@@ -66,6 +66,17 @@ object AppearancePrefs {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt(KEY_ACCENT, index).apply()
     }
 
+    fun applySystemDynamicColors(activity: androidx.appcompat.app.AppCompatActivity) {
+        if (accentIndex(activity) == -1 &&
+            com.google.android.material.color.DynamicColors.isDynamicColorAvailable()
+        ) {
+            activity.theme.applyStyle(
+                com.google.android.material.R.style.ThemeOverlay_Material3_DynamicColors_DayNight,
+                true,
+            )
+        }
+    }
+
     fun applyMode(context: Context) {
         AppCompatDelegate.setDefaultNightMode(when (mode(context)) {
             "light" -> AppCompatDelegate.MODE_NIGHT_NO
