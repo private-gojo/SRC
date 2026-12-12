@@ -82,6 +82,9 @@ class SettingsActivity : AppCompatActivity() {
         store = SettingsStore(this)
 
         bindViews()
+        for (index in 0 until toolbar.menu.size()) {
+            toolbar.menu.getItem(index).icon?.mutate()?.setTint(AppearancePrefs.accentColor(this))
+        }
         applyInsets()
         setupDropdowns()
         loadIntoUi(store.load())

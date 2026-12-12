@@ -97,6 +97,9 @@ class EditProfileActivity : AppCompatActivity() {
         AppearancePrefs.applySystemBars(this)
         store = ProfileStore(this)
         bindViews()
+        for (index in 0 until toolbar.menu.size()) {
+            toolbar.menu.getItem(index).icon?.mutate()?.setTint(AppearancePrefs.accentColor(this))
+        }
         applyInsets()
 
         editingId = intent.getStringExtra(EXTRA_PROFILE_ID)
