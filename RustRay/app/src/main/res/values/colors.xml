@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#F5F7FB</color>
-    <color name="surface">#FFFFFF</color>
-    <color name="surface_2">#EAF0F7</color>
-    <color name="surface_3">#DCE6F1</color>
+    <color name="bg">#F7F5F2</color>
+    <color name="surface">#FDFCFA</color>
+    <color name="surface_2">#F0EDE8</color>
+    <color name="surface_3">#E8E3DC</color>
     <color name="primary">#287A59</color>
     <color name="on_primary">#FFFFFF</color>
     <color name="accent">#5367D9</color>
@@ -11,6 +11,6 @@
     <color name="warning">#A96B12</color>
     <color name="text">#18212B</color>
     <color name="text_dim">#596775</color>
-    <color name="outline">#D4DDE7</color>
+    <color name="outline">#DED8CF</color>
     <color name="transparent">#00000000</color>
 </resources>
