@@ -187,7 +187,7 @@ class MainActivity : AppCompatActivity() {
         toolbar.setBackgroundColor(Color.TRANSPARENT)
         window.statusBarColor = accent
         androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars =
-            Color.luminance(onAccent) > 0.5f
+            Color.luminance(onAccent) < 0.5f
         toolbar.navigationIcon?.mutate()?.setTint(onAccent)
         findViewById<View>(R.id.cardStatus).elevation = 8f * resources.displayMetrics.density
         tvUpRate.setTextColor(accent)
