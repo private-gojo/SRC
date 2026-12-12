@@ -93,6 +93,7 @@ class EditProfileActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_edit_profile)
+        AppearanceStyler.apply(findViewById(android.R.id.content), this)
         store = ProfileStore(this)
         bindViews()
         applyInsets()
