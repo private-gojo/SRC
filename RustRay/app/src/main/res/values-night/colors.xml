@@ -4,8 +4,8 @@
     <color name="surface">#141A21</color>
     <color name="surface_2">#1C242E</color>
     <color name="surface_3">#232E3A</color>
-    <color name="primary">#3DDC97</color>
-    <color name="on_primary">#04140D</color>
+    <color name="primary">#B69AF0</color>
+    <color name="on_primary">#1A102B</color>
     <color name="accent">#7AA2F7</color>
     <color name="error">#FF6B6B</color>
     <color name="warning">#F5B74E</color>
