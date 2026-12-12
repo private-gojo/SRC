@@ -117,14 +117,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AppearancePrefs.applyMode(this)
+        AppearancePrefs.applySystemDynamicColors(this)
         val savedLang = SettingsStore(this).load().language.tag
         if (AppCompatDelegate.getApplicationLocales().isEmpty) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(savedLang))
         }
         super.onCreate(savedInstanceState)
-        if (AppearancePrefs.accentIndex(this) == -1) {
-            com.google.android.material.color.DynamicColors.applyToActivityIfAvailable(this)
-        }
         VpnState.init(this)
         EventLog.init(this)
         VpnState.syncFromDisk(this)
