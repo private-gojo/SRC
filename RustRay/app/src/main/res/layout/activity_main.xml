@@ -25,7 +25,6 @@
             android:layout_height="56dp"
             android:background="@android:color/transparent"
             android:title="@string/app_name"
-            android:titleTextColor="@android:color/white"
             android:titleTextColor="@color/text"
             app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge" />
     </com.google.android.material.appbar.AppBarLayout>
