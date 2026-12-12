@@ -332,7 +332,7 @@ class MainActivity : AppCompatActivity() {
             item.setTextColor(if (isSelected) accent else ContextCompat.getColor(this, R.color.text))
             item.background = if (isSelected) {
                 val shape = GradientDrawable().apply {
-                    setColor(AppearancePrefs.lightTint(this@MainActivity))
+                    setColor(AppearancePrefs.adaptiveTint(this@MainActivity))
                     cornerRadius = 12f * density
                 }
                 android.graphics.drawable.InsetDrawable(shape, (8 * density).toInt(), (2 * density).toInt(), (8 * density).toInt(), (2 * density).toInt())
