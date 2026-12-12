@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <style name="ThemeOverlay.RustRay" parent="" />
     <style name="ThemeOverlay.RustRay.SystemSurface" />
     <style name="ThemeOverlay.RustRay.Accent0">
         <item name="colorPrimary">#344B8E</item>
