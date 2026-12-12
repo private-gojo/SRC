@@ -76,7 +76,7 @@ class ProfileAdapter(
             selectedBar.backgroundTintList = android.content.res.ColorStateList.valueOf(AppearancePrefs.accentColor(context))
             card.strokeColor = if (isSelected) AppearancePrefs.accentColor(context) else ContextCompat.getColor(context, R.color.outline)
             card.setCardBackgroundColor(
-                ContextCompat.getColor(context, if (isSelected) R.color.surface_2 else R.color.surface),
+                if (isSelected) AppearancePrefs.lightTint(context) else ContextCompat.getColor(context, R.color.surface),
             )
 
             card.setOnClickListener { onSelect(profile) }
