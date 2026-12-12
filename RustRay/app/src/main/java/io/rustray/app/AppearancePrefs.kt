@@ -44,6 +44,16 @@ object AppearancePrefs {
         ) else accents[index].hex.toInt()
     }
 
+    fun lightTint(context: Context, fraction: Float = 0.90f): Int {
+        val color = accentColor(context)
+        val amount = fraction.coerceIn(0f, 1f)
+        val inverse = 1f - amount
+        val red = (android.graphics.Color.red(color) * inverse + 255f * amount).toInt()
+        val green = (android.graphics.Color.green(color) * inverse + 255f * amount).toInt()
+        val blue = (android.graphics.Color.blue(color) * inverse + 255f * amount).toInt()
+        return android.graphics.Color.rgb(red, green, blue)
+    }
+
     fun saveMode(context: Context, mode: String) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(KEY_MODE, mode).apply()
     }
