@@ -6,6 +6,8 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +16,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.View
+import android.view.WindowManager
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -131,6 +134,7 @@ class MainActivity : AppCompatActivity() {
         store = ProfileStore(this)
 
         bindViews()
+        applyMainAppearance()
         applyInsets()
 
         adapter = ProfileAdapter(
@@ -170,6 +174,41 @@ class MainActivity : AppCompatActivity() {
         tvEmpty = findViewById(R.id.tvEmpty)
     }
 
+    private fun applyMainAppearance() {
+        val accent = AppearancePrefs.accentColor(this)
+        val appBar = findViewById<com.google.android.material.appbar.AppBarLayout>(R.id.appbar)
+        val isLight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+        if (isLight) {
+            appBar.setBackgroundColor(Color.TRANSPARENT)
+            appBar.background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(accent, blendWithWhite(accent, 0.58f), Color.WHITE),
+            )
+            toolbar.setBackgroundColor(Color.TRANSPARENT)
+            window.statusBarColor = accent
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = window.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+        }
+
+        toolbar.navigationIcon?.mutate()?.setTint(if (isLight) Color.WHITE else accent)
+        findViewById<View>(R.id.cardStatus).elevation = 8f * resources.displayMetrics.density
+        tvUpRate.setTextColor(accent)
+        tvDownRate.setTextColor(accent)
+        btnAddProfile.backgroundTintList = ColorStateList.valueOf(AppearancePrefs.lightTint(this))
+        btnAddProfile.setTextColor(accent)
+        btnAddProfile.iconTint = ColorStateList.valueOf(accent)
+    }
+
+    private fun blendWithWhite(color: Int, fraction: Float): Int {
+        val inverse = 1f - fraction
+        return Color.rgb(
+            (Color.red(color) * inverse + 255f * fraction).toInt(),
+            (Color.green(color) * inverse + 255f * fraction).toInt(),
+            (Color.blue(color) * inverse + 255f * fraction).toInt(),
+        )
+    }
+
     private fun applyInsets() {
         val root = findViewById<View>(R.id.root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -187,7 +226,8 @@ class MainActivity : AppCompatActivity() {
     private fun setupDrawer() {
         tvDrawerVersion.text = getString(R.string.drawer_version, appVersion())
         toolbar.setNavigationIcon(R.drawable.ic_nav_menu)
-        toolbar.navigationIcon?.mutate()?.setTint(AppearancePrefs.accentColor(this))
+        val isLight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES
+        toolbar.navigationIcon?.mutate()?.setTint(if (isLight) Color.WHITE else AppearancePrefs.accentColor(this))
         toolbar.setNavigationContentDescription(R.string.open_navigation)
         toolbar.setNavigationOnClickListener {
             drawerLayout.openDrawer(GravityCompat.START)
