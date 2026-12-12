@@ -1,43 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="ThemeOverlay.RustRay.Accent0">
-        <item name="colorPrimary">#6879AB</item>
+        <item name="colorPrimary">#7C8BB6</item>
         <item name="colorOnPrimary">#000000</item>
-        <item name="colorSecondary">#6879AB</item>
+        <item name="colorSecondary">#7C8BB6</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#262F3F</item>
-        <item name="colorOnPrimaryContainer">#6879AB</item>
-        <item name="colorSecondaryContainer">#262F3F</item>
-        <item name="colorOnSecondaryContainer">#6879AB</item>
+        <item name="colorPrimaryContainer">#1E2530</item>
+        <item name="colorOnPrimaryContainer">#7C8BB6</item>
+        <item name="colorSecondaryContainer">#1E2530</item>
+        <item name="colorOnSecondaryContainer">#7C8BB6</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent1">
         <item name="colorPrimary">#E18A26</item>
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSecondary">#E18A26</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#413322</item>
+        <item name="colorPrimaryContainer">#292522</item>
         <item name="colorOnPrimaryContainer">#E18A26</item>
-        <item name="colorSecondaryContainer">#413322</item>
+        <item name="colorSecondaryContainer">#292522</item>
         <item name="colorOnSecondaryContainer">#E18A26</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent2">
-        <item name="colorPrimary">#D04C69</item>
+        <item name="colorPrimary">#D76981</item>
         <item name="colorOnPrimary">#000000</item>
-        <item name="colorSecondary">#D04C69</item>
+        <item name="colorSecondary">#D76981</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#3D2531</item>
-        <item name="colorOnPrimaryContainer">#D04C69</item>
-        <item name="colorSecondaryContainer">#3D2531</item>
-        <item name="colorOnSecondaryContainer">#D04C69</item>
+        <item name="colorPrimaryContainer">#28222B</item>
+        <item name="colorOnPrimaryContainer">#D76981</item>
+        <item name="colorSecondaryContainer">#28222B</item>
+        <item name="colorOnSecondaryContainer">#D76981</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent3">
         <item name="colorPrimary">#91B83E</item>
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSecondary">#91B83E</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#2F3D27</item>
+        <item name="colorPrimaryContainer">#212A24</item>
         <item name="colorOnPrimaryContainer">#91B83E</item>
-        <item name="colorSecondaryContainer">#2F3D27</item>
+        <item name="colorSecondaryContainer">#212A24</item>
         <item name="colorOnSecondaryContainer">#91B83E</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent4">
@@ -45,9 +45,9 @@
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSecondary">#E87832</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#432F25</item>
+        <item name="colorPrimaryContainer">#292323</item>
         <item name="colorOnPrimaryContainer">#E87832</item>
-        <item name="colorSecondaryContainer">#432F25</item>
+        <item name="colorSecondaryContainer">#292323</item>
         <item name="colorOnSecondaryContainer">#E87832</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent5">
@@ -55,59 +55,59 @@
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSecondary">#16A875</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#143933</item>
+        <item name="colorPrimaryContainer">#142829</item>
         <item name="colorOnPrimaryContainer">#16A875</item>
-        <item name="colorSecondaryContainer">#143933</item>
+        <item name="colorSecondaryContainer">#142829</item>
         <item name="colorOnSecondaryContainer">#16A875</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent6">
-        <item name="colorPrimary">#377AD5</item>
+        <item name="colorPrimary">#548DDB</item>
         <item name="colorOnPrimary">#000000</item>
-        <item name="colorSecondary">#377AD5</item>
+        <item name="colorSecondary">#548DDB</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#1C2F49</item>
-        <item name="colorOnPrimaryContainer">#377AD5</item>
-        <item name="colorSecondaryContainer">#1C2F49</item>
-        <item name="colorOnSecondaryContainer">#377AD5</item>
+        <item name="colorPrimaryContainer">#1A2634</item>
+        <item name="colorOnPrimaryContainer">#548DDB</item>
+        <item name="colorSecondaryContainer">#1A2634</item>
+        <item name="colorOnSecondaryContainer">#548DDB</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent7">
         <item name="colorPrimary">#36A9E8</item>
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSecondary">#36A9E8</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#1B394D</item>
+        <item name="colorPrimaryContainer">#172835</item>
         <item name="colorOnPrimaryContainer">#36A9E8</item>
-        <item name="colorSecondaryContainer">#1B394D</item>
+        <item name="colorSecondaryContainer">#172835</item>
         <item name="colorOnSecondaryContainer">#36A9E8</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent8">
-        <item name="colorPrimary">#168AAD</item>
+        <item name="colorPrimary">#3097B6</item>
         <item name="colorOnPrimary">#000000</item>
-        <item name="colorSecondary">#168AAD</item>
+        <item name="colorSecondary">#3097B6</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#143340</item>
-        <item name="colorOnPrimaryContainer">#168AAD</item>
-        <item name="colorSecondaryContainer">#143340</item>
-        <item name="colorOnSecondaryContainer">#168AAD</item>
+        <item name="colorPrimaryContainer">#172730</item>
+        <item name="colorOnPrimaryContainer">#3097B6</item>
+        <item name="colorSecondaryContainer">#172730</item>
+        <item name="colorOnSecondaryContainer">#3097B6</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent9">
-        <item name="colorPrimary">#258FC5</item>
+        <item name="colorPrimary">#3095C8</item>
         <item name="colorOnPrimary">#000000</item>
-        <item name="colorSecondary">#258FC5</item>
+        <item name="colorSecondary">#3095C8</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#183445</item>
-        <item name="colorOnPrimaryContainer">#258FC5</item>
-        <item name="colorSecondaryContainer">#183445</item>
-        <item name="colorOnSecondaryContainer">#258FC5</item>
+        <item name="colorPrimaryContainer">#172632</item>
+        <item name="colorOnPrimaryContainer">#3095C8</item>
+        <item name="colorSecondaryContainer">#172632</item>
+        <item name="colorOnSecondaryContainer">#3095C8</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent10">
         <item name="colorPrimary">#16AFC0</item>
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSecondary">#16AFC0</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#143B44</item>
+        <item name="colorPrimaryContainer">#142931</item>
         <item name="colorOnPrimaryContainer">#16AFC0</item>
-        <item name="colorSecondaryContainer">#143B44</item>
+        <item name="colorSecondaryContainer">#142931</item>
         <item name="colorOnSecondaryContainer">#16AFC0</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent11">
@@ -115,9 +115,9 @@
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSecondary">#16A995</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#14393B</item>
+        <item name="colorPrimaryContainer">#14282D</item>
         <item name="colorOnPrimaryContainer">#16A995</item>
-        <item name="colorSecondaryContainer">#14393B</item>
+        <item name="colorSecondaryContainer">#14282D</item>
         <item name="colorOnSecondaryContainer">#16A995</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent12">
@@ -125,89 +125,89 @@
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSecondary">#43A85D</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#1E392E</item>
+        <item name="colorPrimaryContainer">#192827</item>
         <item name="colorOnPrimaryContainer">#43A85D</item>
-        <item name="colorSecondaryContainer">#1E392E</item>
+        <item name="colorSecondaryContainer">#192827</item>
         <item name="colorOnSecondaryContainer">#43A85D</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent13">
-        <item name="colorPrimary">#D64F72</item>
+        <item name="colorPrimary">#DB6684</item>
         <item name="colorOnPrimary">#000000</item>
-        <item name="colorSecondary">#D64F72</item>
+        <item name="colorSecondary">#DB6684</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#3F2633</item>
-        <item name="colorOnPrimaryContainer">#D64F72</item>
-        <item name="colorSecondaryContainer">#3F2633</item>
-        <item name="colorOnSecondaryContainer">#D64F72</item>
+        <item name="colorPrimaryContainer">#28222B</item>
+        <item name="colorOnPrimaryContainer">#DB6684</item>
+        <item name="colorSecondaryContainer">#28222B</item>
+        <item name="colorOnSecondaryContainer">#DB6684</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent14">
         <item name="colorPrimary">#E36B91</item>
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSecondary">#E36B91</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#422C3A</item>
+        <item name="colorPrimaryContainer">#29222C</item>
         <item name="colorOnPrimaryContainer">#E36B91</item>
-        <item name="colorSecondaryContainer">#422C3A</item>
+        <item name="colorSecondaryContainer">#29222C</item>
         <item name="colorOnSecondaryContainer">#E36B91</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent15">
-        <item name="colorPrimary">#C44DBB</item>
+        <item name="colorPrimary">#CC65C4</item>
         <item name="colorOnPrimary">#000000</item>
-        <item name="colorSecondary">#C44DBB</item>
+        <item name="colorSecondary">#CC65C4</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#3B2543</item>
-        <item name="colorOnPrimaryContainer">#C44DBB</item>
-        <item name="colorSecondaryContainer">#3B2543</item>
-        <item name="colorOnSecondaryContainer">#C44DBB</item>
+        <item name="colorPrimaryContainer">#262231</item>
+        <item name="colorOnPrimaryContainer">#CC65C4</item>
+        <item name="colorSecondaryContainer">#262231</item>
+        <item name="colorOnSecondaryContainer">#CC65C4</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent16">
         <item name="colorPrimary">#F06FA9</item>
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSecondary">#F06FA9</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#442D3F</item>
+        <item name="colorPrimaryContainer">#2A232F</item>
         <item name="colorOnPrimaryContainer">#F06FA9</item>
-        <item name="colorSecondaryContainer">#442D3F</item>
+        <item name="colorSecondaryContainer">#2A232F</item>
         <item name="colorOnSecondaryContainer">#F06FA9</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent17">
-        <item name="colorPrimary">#925CFF</item>
+        <item name="colorPrimary">#9F70FF</item>
         <item name="colorOnPrimary">#000000</item>
-        <item name="colorSecondary">#925CFF</item>
+        <item name="colorSecondary">#9F70FF</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#302952</item>
-        <item name="colorOnPrimaryContainer">#925CFF</item>
-        <item name="colorSecondaryContainer">#302952</item>
-        <item name="colorOnSecondaryContainer">#925CFF</item>
+        <item name="colorPrimaryContainer">#222337</item>
+        <item name="colorOnPrimaryContainer">#9F70FF</item>
+        <item name="colorSecondaryContainer">#222337</item>
+        <item name="colorOnSecondaryContainer">#9F70FF</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent18">
-        <item name="colorPrimary">#9564C5</item>
+        <item name="colorPrimary">#A47ACD</item>
         <item name="colorOnPrimary">#000000</item>
-        <item name="colorSecondary">#9564C5</item>
+        <item name="colorSecondary">#A47ACD</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#302A45</item>
-        <item name="colorOnPrimaryContainer">#9564C5</item>
-        <item name="colorSecondaryContainer">#302A45</item>
-        <item name="colorOnSecondaryContainer">#9564C5</item>
+        <item name="colorPrimaryContainer">#222432</item>
+        <item name="colorOnPrimaryContainer">#A47ACD</item>
+        <item name="colorSecondaryContainer">#222432</item>
+        <item name="colorOnSecondaryContainer">#A47ACD</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent19">
-        <item name="colorPrimary">#8865DA</item>
+        <item name="colorPrimary">#997BE0</item>
         <item name="colorOnPrimary">#000000</item>
-        <item name="colorSecondary">#8865DA</item>
+        <item name="colorSecondary">#997BE0</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#2D2A4A</item>
-        <item name="colorOnPrimaryContainer">#8865DA</item>
-        <item name="colorSecondaryContainer">#2D2A4A</item>
-        <item name="colorOnSecondaryContainer">#8865DA</item>
+        <item name="colorPrimaryContainer">#212434</item>
+        <item name="colorOnPrimaryContainer">#997BE0</item>
+        <item name="colorSecondaryContainer">#212434</item>
+        <item name="colorOnSecondaryContainer">#997BE0</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent20">
         <item name="colorPrimary">#E36D55</item>
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSecondary">#E36D55</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#422C2C</item>
+        <item name="colorPrimaryContainer">#292226</item>
         <item name="colorOnPrimaryContainer">#E36D55</item>
-        <item name="colorSecondaryContainer">#422C2C</item>
+        <item name="colorSecondaryContainer">#292226</item>
         <item name="colorOnSecondaryContainer">#E36D55</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent21">
@@ -215,9 +215,9 @@
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSecondary">#D6A12D</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#3F3824</item>
+        <item name="colorPrimaryContainer">#272822</item>
         <item name="colorOnPrimaryContainer">#D6A12D</item>
-        <item name="colorSecondaryContainer">#3F3824</item>
+        <item name="colorSecondaryContainer">#272822</item>
         <item name="colorOnSecondaryContainer">#D6A12D</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent22">
@@ -225,9 +225,9 @@
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSecondary">#F2A078</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#453734</item>
+        <item name="colorPrimaryContainer">#2A272A</item>
         <item name="colorOnPrimaryContainer">#F2A078</item>
-        <item name="colorSecondaryContainer">#453734</item>
+        <item name="colorSecondaryContainer">#2A272A</item>
         <item name="colorOnSecondaryContainer">#F2A078</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent23">
@@ -235,69 +235,69 @@
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSecondary">#52B788</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#223D38</item>
+        <item name="colorPrimaryContainer">#1A2A2B</item>
         <item name="colorOnPrimaryContainer">#52B788</item>
-        <item name="colorSecondaryContainer">#223D38</item>
+        <item name="colorSecondaryContainer">#1A2A2B</item>
         <item name="colorOnSecondaryContainer">#52B788</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent24">
-        <item name="colorPrimary">#5F72DC</item>
+        <item name="colorPrimary">#7686E1</item>
         <item name="colorOnPrimary">#000000</item>
-        <item name="colorSecondary">#5F72DC</item>
+        <item name="colorSecondary">#7686E1</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#252D4A</item>
-        <item name="colorOnPrimaryContainer">#5F72DC</item>
-        <item name="colorSecondaryContainer">#252D4A</item>
-        <item name="colorOnSecondaryContainer">#5F72DC</item>
+        <item name="colorPrimaryContainer">#1E2534</item>
+        <item name="colorOnPrimaryContainer">#7686E1</item>
+        <item name="colorSecondaryContainer">#1E2534</item>
+        <item name="colorOnSecondaryContainer">#7686E1</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent25">
-        <item name="colorPrimary">#3A8961</item>
+        <item name="colorPrimary">#569977</item>
         <item name="colorOnPrimary">#000000</item>
-        <item name="colorSecondary">#3A8961</item>
+        <item name="colorSecondary">#569977</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#1C322F</item>
-        <item name="colorOnPrimaryContainer">#3A8961</item>
-        <item name="colorSecondaryContainer">#1C322F</item>
-        <item name="colorOnSecondaryContainer">#3A8961</item>
+        <item name="colorPrimaryContainer">#1B272A</item>
+        <item name="colorOnPrimaryContainer">#569977</item>
+        <item name="colorSecondaryContainer">#1B272A</item>
+        <item name="colorOnSecondaryContainer">#569977</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent26">
-        <item name="colorPrimary">#B45C95</item>
+        <item name="colorPrimary">#BF74A4</item>
         <item name="colorOnPrimary">#000000</item>
-        <item name="colorSecondary">#B45C95</item>
+        <item name="colorSecondary">#BF74A4</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#37293B</item>
-        <item name="colorOnPrimaryContainer">#B45C95</item>
-        <item name="colorSecondaryContainer">#37293B</item>
-        <item name="colorOnSecondaryContainer">#B45C95</item>
+        <item name="colorPrimaryContainer">#25232E</item>
+        <item name="colorOnPrimaryContainer">#BF74A4</item>
+        <item name="colorSecondaryContainer">#25232E</item>
+        <item name="colorOnSecondaryContainer">#BF74A4</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent27">
         <item name="colorPrimary">#A47BE8</item>
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSecondary">#A47BE8</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#342F4D</item>
+        <item name="colorPrimaryContainer">#222435</item>
         <item name="colorOnPrimaryContainer">#A47BE8</item>
-        <item name="colorSecondaryContainer">#342F4D</item>
+        <item name="colorSecondaryContainer">#222435</item>
         <item name="colorOnSecondaryContainer">#A47BE8</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent28">
-        <item name="colorPrimary">#A860A8</item>
+        <item name="colorPrimary">#B477B4</item>
         <item name="colorOnPrimary">#000000</item>
-        <item name="colorSecondary">#A860A8</item>
+        <item name="colorSecondary">#B477B4</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#35293F</item>
-        <item name="colorOnPrimaryContainer">#A860A8</item>
-        <item name="colorSecondaryContainer">#35293F</item>
-        <item name="colorOnSecondaryContainer">#A860A8</item>
+        <item name="colorPrimaryContainer">#242330</item>
+        <item name="colorOnPrimaryContainer">#B477B4</item>
+        <item name="colorSecondaryContainer">#242330</item>
+        <item name="colorOnSecondaryContainer">#B477B4</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent29">
         <item name="colorPrimary">#A6A832</item>
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSecondary">#A6A832</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#343925</item>
+        <item name="colorPrimaryContainer">#232823</item>
         <item name="colorOnPrimaryContainer">#A6A832</item>
-        <item name="colorSecondaryContainer">#343925</item>
+        <item name="colorSecondaryContainer">#232823</item>
         <item name="colorOnSecondaryContainer">#A6A832</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent30">
@@ -305,19 +305,19 @@
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSecondary">#E6C84F</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#42402B</item>
+        <item name="colorPrimaryContainer">#292B26</item>
         <item name="colorOnPrimaryContainer">#E6C84F</item>
-        <item name="colorSecondaryContainer">#42402B</item>
+        <item name="colorSecondaryContainer">#292B26</item>
         <item name="colorOnSecondaryContainer">#E6C84F</item>
     </style>
     <style name="ThemeOverlay.RustRay.Accent31">
-        <item name="colorPrimary">#7D8F32</item>
+        <item name="colorPrimary">#82943B</item>
         <item name="colorOnPrimary">#000000</item>
-        <item name="colorSecondary">#7D8F32</item>
+        <item name="colorSecondary">#82943B</item>
         <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimaryContainer">#2B3425</item>
-        <item name="colorOnPrimaryContainer">#7D8F32</item>
-        <item name="colorSecondaryContainer">#2B3425</item>
-        <item name="colorOnSecondaryContainer">#7D8F32</item>
+        <item name="colorPrimaryContainer">#1F2624</item>
+        <item name="colorOnPrimaryContainer">#82943B</item>
+        <item name="colorSecondaryContainer">#1F2624</item>
+        <item name="colorOnSecondaryContainer">#82943B</item>
     </style>
 </resources>

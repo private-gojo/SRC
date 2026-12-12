@@ -120,16 +120,12 @@ object AppearancePrefs {
     fun rawAccentColor(context: Context, index: Int): Int =
         if (index < 0) systemAccentColor(context) else accents[index].hex.toInt()
 
-    fun adaptiveTint(context: Context, fraction: Float = 0.90f): Int {
-        val accent = accentColor(context)
-        val surface = color(context, com.google.android.material.R.attr.colorSurface, R.color.surface)
-        val amount = fraction.coerceIn(0f, 1f)
-        return Color.rgb(
-            (Color.red(accent) * (1f - amount) + Color.red(surface) * amount).toInt(),
-            (Color.green(accent) * (1f - amount) + Color.green(surface) * amount).toInt(),
-            (Color.blue(accent) * (1f - amount) + Color.blue(surface) * amount).toInt(),
+    fun adaptiveTint(context: Context): Int =
+        color(
+            context,
+            com.google.android.material.R.attr.colorPrimaryContainer,
+            R.color.surface_3,
         )
-    }
 
     fun saveMode(context: Context, mode: String) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(KEY_MODE, mode).apply()
@@ -188,8 +184,8 @@ object AppearancePrefs {
     private fun adjustedAccent(context: Context, index: Int): Int {
         val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        val background = if (dark) Color.rgb(11, 15, 20) else Color.rgb(247, 245, 242)
-        return ensureContrast(accents[index].hex.toInt(), background, 4.5f, dark)
+        val background = if (dark) Color.rgb(20, 26, 33) else Color.rgb(253, 252, 250)
+        return ensureContrast(accents[index].hex.toInt(), background, 5.2f, dark)
     }
 
     private fun ensureContrast(color: Int, background: Int, target: Float, lighten: Boolean): Int {

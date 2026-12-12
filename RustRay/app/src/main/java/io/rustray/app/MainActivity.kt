@@ -192,8 +192,13 @@ class MainActivity : AppCompatActivity() {
         tvUpRate.setTextColor(accent)
         tvDownRate.setTextColor(accent)
         btnAddProfile.backgroundTintList = ColorStateList.valueOf(AppearancePrefs.adaptiveTint(this))
-        btnAddProfile.setTextColor(accent)
-        btnAddProfile.iconTint = ColorStateList.valueOf(accent)
+        val onAccentContainer = AppearancePrefs.color(
+            this,
+            com.google.android.material.R.attr.colorOnPrimaryContainer,
+            R.color.primary,
+        )
+        btnAddProfile.setTextColor(onAccentContainer)
+        btnAddProfile.iconTint = ColorStateList.valueOf(onAccentContainer)
     }
 
     private fun blendWithBackground(color: Int, background: Int, fraction: Float): Int {

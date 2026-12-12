@@ -54,7 +54,10 @@ class ProfileAdapter(
 
             name.text = profile.name
             protocol.text = profile.protocol.label
-            protocol.setTextColor(AppearancePrefs.accentColor(context))
+            protocol.setTextColor(
+                if (isSelected) AppearancePrefs.color(context, com.google.android.material.R.attr.colorOnPrimaryContainer, R.color.primary)
+                else AppearancePrefs.accentColor(context),
+            )
 
             subtitle.text = when {
                 expired -> context.getString(R.string.badge_expired)
