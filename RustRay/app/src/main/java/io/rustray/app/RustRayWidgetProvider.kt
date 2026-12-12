@@ -5,6 +5,9 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.os.Build
 import android.content.Intent
 import android.net.VpnService
 import android.widget.RemoteViews
@@ -106,17 +109,17 @@ class RustRayWidgetProvider : AppWidgetProvider() {
                 VpnPhase.ERROR -> context.getString(R.string.status_failed)
                 VpnPhase.STOPPED -> context.getString(R.string.status_disconnected)
             }
-            val statusColor = ContextCompat.getColor(
-                context,
-                when (phase) {
-                    VpnPhase.CONNECTED -> R.color.primary
-                    VpnPhase.CONNECTING, VpnPhase.STOPPING -> R.color.warning
-                    VpnPhase.ERROR -> R.color.error
-                    VpnPhase.STOPPED -> R.color.text_dim
-                },
-            )
+            val statusColor = when (phase) {
+                VpnPhase.CONNECTED -> AppearancePrefs.widgetAccentColor(context)
+                VpnPhase.CONNECTING, VpnPhase.STOPPING -> Color.rgb(245, 183, 78)
+                VpnPhase.ERROR -> Color.rgb(255, 107, 107)
+                VpnPhase.STOPPED -> Color.rgb(139, 152, 165)
+            }
+            val buttonColor = if (active) Color.rgb(248, 81, 73) else AppearancePrefs.widgetAccentColor(context)
+            val buttonTextColor = if (active) Color.WHITE else AppearancePrefs.widgetOnAccentColor(context)
 
             views.setTextViewText(R.id.tvWidgetProfile, name)
+            views.setTextColor(R.id.tvWidgetProfile, Color.rgb(230, 237, 243))
             views.setTextViewText(R.id.tvWidgetStatus, statusText)
             views.setTextColor(R.id.tvWidgetStatus, statusColor)
 
@@ -129,10 +132,14 @@ class RustRayWidgetProvider : AppWidgetProvider() {
                 "setBackgroundResource",
                 if (active) R.drawable.bg_widget_btn_danger else R.drawable.bg_widget_btn_primary,
             )
-            views.setTextColor(
-                R.id.btnWidgetToggle,
-                ContextCompat.getColor(context, if (active) android.R.color.white else R.color.on_primary),
-            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                views.setColorStateList(
+                    R.id.btnWidgetToggle,
+                    "setBackgroundTintList",
+                    ColorStateList.valueOf(buttonColor),
+                )
+            }
+            views.setTextColor(R.id.btnWidgetToggle, buttonTextColor)
 
             val toggleIntent = Intent(context, RustRayWidgetProvider::class.java).setAction(ACTION_TOGGLE)
             val togglePi = PendingIntent.getBroadcast(

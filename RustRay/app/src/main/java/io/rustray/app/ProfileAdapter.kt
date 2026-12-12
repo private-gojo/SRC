@@ -66,17 +66,17 @@ class ProfileAdapter(
                 }
             }
             subtitle.setTextColor(
-                ContextCompat.getColor(
-                    context,
-                    if (expired) R.color.error else R.color.text_dim,
-                ),
+                if (expired) AppearancePrefs.color(context, com.google.android.material.R.attr.colorError, R.color.error)
+                else AppearancePrefs.color(context, com.google.android.material.R.attr.colorOnSurfaceVariant, R.color.text_dim),
             )
 
             selectedBar.visibility = if (isSelected) View.VISIBLE else View.INVISIBLE
             selectedBar.backgroundTintList = android.content.res.ColorStateList.valueOf(AppearancePrefs.accentColor(context))
-            card.strokeColor = if (isSelected) AppearancePrefs.accentColor(context) else ContextCompat.getColor(context, R.color.outline)
+            card.strokeColor = if (isSelected) AppearancePrefs.accentColor(context)
+                else AppearancePrefs.color(context, com.google.android.material.R.attr.colorOutline, R.color.outline)
             card.setCardBackgroundColor(
-                if (isSelected) AppearancePrefs.adaptiveTint(context) else ContextCompat.getColor(context, R.color.surface),
+                if (isSelected) AppearancePrefs.adaptiveTint(context)
+                else AppearancePrefs.color(context, com.google.android.material.R.attr.colorSurface, R.color.surface),
             )
 
             card.setOnClickListener { onSelect(profile) }

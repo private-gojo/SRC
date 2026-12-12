@@ -10,10 +10,10 @@
     android:layout_marginBottom="5dp"
     android:clickable="true"
     android:focusable="true"
-    app:cardBackgroundColor="@color/surface"
+    app:cardBackgroundColor="?attr/colorSurface"
     app:cardCornerRadius="14dp"
     app:cardElevation="0dp"
-    app:strokeColor="@color/outline"
+    app:strokeColor="?attr/colorOutline"
     app:strokeWidth="1dp">
 
     <LinearLayout
@@ -25,7 +25,7 @@
             android:id="@+id/viewSelectedBar"
             android:layout_width="4dp"
             android:layout_height="match_parent"
-            android:background="@color/primary"
+            android:background="?attr/colorPrimary"
             android:visibility="invisible" />
 
         <LinearLayout
@@ -53,7 +53,7 @@
                     android:maxLines="1"
                     android:paddingEnd="6dp"
                     android:text="Profile"
-                    android:textColor="@color/text"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="15sp"
                     android:textStyle="bold" />
 
@@ -64,7 +64,7 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/title_edit_profile"
                     android:src="@drawable/ic_edit"
-                    app:tint="@color/text_dim" />
+                    app:tint="?attr/colorOnSurfaceVariant" />
 
                 <ImageButton
                     android:id="@+id/btnShare"
@@ -73,7 +73,7 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/export_rr_title"
                     android:src="@drawable/ic_share"
-                    app:tint="@color/text_dim" />
+                    app:tint="?attr/colorOnSurfaceVariant" />
 
                 <ImageButton
                     android:id="@+id/btnDelete"
@@ -82,7 +82,7 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/delete"
                     android:src="@drawable/ic_delete"
-                    app:tint="@color/text_dim" />
+                    app:tint="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
 
             <LinearLayout
@@ -98,7 +98,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="VLESS"
-                    android:textColor="@color/accent"
+                    android:textColor="?attr/colorPrimary"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
@@ -112,7 +112,7 @@
                     android:maxLines="1"
                     android:paddingStart="12dp"
                     android:text="example.com:443"
-                    android:textColor="@color/text_dim"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>

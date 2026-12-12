@@ -82,6 +82,7 @@ class MainActivity : AppCompatActivity() {
     private var lastDownTotal = -1L
     private var lastSampleAt = 0L
     private var lastPhase = VpnPhase.STOPPED
+    private var appliedAppearanceKey: String = ""
 
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
@@ -117,17 +118,18 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AppearancePrefs.applyMode(this)
-        AppearancePrefs.applySystemDynamicColors(this)
+        AppearancePrefs.applyTheme(this)
         val savedLang = SettingsStore(this).load().language.tag
         if (AppCompatDelegate.getApplicationLocales().isEmpty) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(savedLang))
         }
         super.onCreate(savedInstanceState)
+        appliedAppearanceKey = AppearancePrefs.appearanceKey(this)
         VpnState.init(this)
         EventLog.init(this)
         VpnState.syncFromDisk(this)
         setContentView(R.layout.activity_main)
-        AppearanceStyler.apply(findViewById(android.R.id.content), this)
+        AppearancePrefs.applySystemBars(this)
         store = ProfileStore(this)
 
         bindViews()
@@ -173,23 +175,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyMainAppearance() {
         val accent = AppearancePrefs.accentColor(this)
+        val onAccent = AppearancePrefs.color(this, com.google.android.material.R.attr.colorOnPrimary, R.color.on_primary)
         val appBar = findViewById<com.google.android.material.appbar.AppBarLayout>(R.id.appbar)
-        val isLight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES
-
-        val headerBackground = ContextCompat.getColor(this, R.color.bg)
+        val headerBackground = AppearancePrefs.color(this, android.R.attr.colorBackground, R.color.bg)
         val headerMiddle = blendWithBackground(accent, headerBackground, 0.58f)
-        val headerEnd = headerBackground
         appBar.setBackgroundColor(Color.TRANSPARENT)
         appBar.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(accent, headerMiddle, headerEnd),
+            intArrayOf(accent, headerMiddle, headerBackground),
         )
         toolbar.setBackgroundColor(Color.TRANSPARENT)
         window.statusBarColor = accent
-        @Suppress("DEPRECATION")
-        window.decorView.systemUiVisibility = window.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
-
-        toolbar.navigationIcon?.mutate()?.setTint(Color.WHITE)
+        androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars =
+            Color.luminance(onAccent) > 0.5f
+        toolbar.navigationIcon?.mutate()?.setTint(onAccent)
         findViewById<View>(R.id.cardStatus).elevation = 8f * resources.displayMetrics.density
         tvUpRate.setTextColor(accent)
         tvDownRate.setTextColor(accent)
@@ -224,8 +223,7 @@ class MainActivity : AppCompatActivity() {
     private fun setupDrawer() {
         tvDrawerVersion.text = getString(R.string.drawer_version, appVersion())
         toolbar.setNavigationIcon(R.drawable.ic_nav_menu)
-        val isLight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES
-        toolbar.navigationIcon?.mutate()?.setTint(if (isLight) Color.WHITE else AppearancePrefs.accentColor(this))
+        toolbar.navigationIcon?.mutate()?.setTint(AppearancePrefs.color(this, com.google.android.material.R.attr.colorOnPrimary, R.color.on_primary))
         toolbar.setNavigationContentDescription(R.string.open_navigation)
         toolbar.setNavigationOnClickListener {
             drawerLayout.openDrawer(GravityCompat.START)
@@ -304,7 +302,7 @@ class MainActivity : AppCompatActivity() {
             val item = findViewById<TextView>(viewId)
             val icon = item.compoundDrawablesRelative[0]?.mutate()?.apply { setTint(accent) }
             item.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
-            item.setTextColor(ContextCompat.getColor(this, R.color.text))
+            item.setTextColor(AppearancePrefs.color(this, com.google.android.material.R.attr.colorOnSurface, R.color.text))
             item.background = if (item.isEnabled) {
                 android.util.TypedValue().let { value ->
                     theme.resolveAttribute(android.R.attr.selectableItemBackground, value, true)
@@ -343,7 +341,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        AppearanceStyler.apply(findViewById(android.R.id.content), this)
+        val currentAppearanceKey = AppearancePrefs.appearanceKey(this)
+        if (currentAppearanceKey != appliedAppearanceKey) {
+            appliedAppearanceKey = currentAppearanceKey
+            recreate()
+            return
+        }
         applyMainAppearance()
         applyDrawerAppearance()
         refreshProfiles()
@@ -479,15 +482,12 @@ class MainActivity : AppCompatActivity() {
     private fun refreshUi() {
         VpnState.syncFromDisk(this)
         val phase = VpnState.phase
-        val color = if (phase == VpnPhase.CONNECTED) AppearancePrefs.accentColor(this) else ContextCompat.getColor(
-            this,
-            when (phase) {
-                VpnPhase.CONNECTED -> R.color.primary
-                VpnPhase.CONNECTING, VpnPhase.STOPPING -> R.color.warning
-                VpnPhase.ERROR -> R.color.error
-                VpnPhase.STOPPED -> R.color.text_dim
-            },
-        )
+        val color = when (phase) {
+            VpnPhase.CONNECTED -> AppearancePrefs.accentColor(this)
+            VpnPhase.CONNECTING, VpnPhase.STOPPING -> ContextCompat.getColor(this, R.color.warning)
+            VpnPhase.ERROR -> AppearancePrefs.color(this, com.google.android.material.R.attr.colorError, R.color.error)
+            VpnPhase.STOPPED -> AppearancePrefs.color(this, com.google.android.material.R.attr.colorOnSurfaceVariant, R.color.text_dim)
+        }
         statusDot.backgroundTintList = ColorStateList.valueOf(color)
         tvStatus.text = when (phase) {
             VpnPhase.STOPPED -> getString(R.string.status_disconnected)
@@ -540,10 +540,12 @@ class MainActivity : AppCompatActivity() {
         }
         btnConnect.isEnabled = phase != VpnPhase.STOPPING
         btnConnect.backgroundTintList = ColorStateList.valueOf(
-            if (active) ContextCompat.getColor(this, R.color.error) else AppearancePrefs.accentColor(this),
+            if (active) AppearancePrefs.color(this, com.google.android.material.R.attr.colorError, R.color.error)
+            else AppearancePrefs.accentColor(this),
         )
         btnConnect.setTextColor(
-            ContextCompat.getColor(this, if (active) android.R.color.white else R.color.on_primary),
+            if (active) AppearancePrefs.color(this, com.google.android.material.R.attr.colorOnError, android.R.color.white)
+            else AppearancePrefs.color(this, com.google.android.material.R.attr.colorOnPrimary, R.color.on_primary),
         )
 
         if (phase != lastPhase) {
@@ -671,7 +673,7 @@ class MainActivity : AppCompatActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setTextIsSelectable(true)
             setPadding((16 * density).toInt(), (8 * density).toInt(), (16 * density).toInt(), (8 * density).toInt())
-            setTextColor(ContextCompat.getColor(context, R.color.text))
+            setTextColor(AppearancePrefs.color(context, com.google.android.material.R.attr.colorOnSurface, R.color.text))
         }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -840,8 +842,8 @@ class MainActivity : AppCompatActivity() {
         val tv = TextView(this).apply {
             text = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT)
             movementMethod = LinkMovementMethod.getInstance()
-            setTextColor(ContextCompat.getColor(context, R.color.text))
-            setLinkTextColor(ContextCompat.getColor(context, R.color.accent))
+            setTextColor(AppearancePrefs.color(context, com.google.android.material.R.attr.colorOnSurface, R.color.text))
+            setLinkTextColor(AppearancePrefs.color(context, com.google.android.material.R.attr.colorPrimary, R.color.primary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setPadding(padH, padV, padH, padV)
         }

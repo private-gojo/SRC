@@ -33,7 +33,7 @@
             android:checked="true"
             android:minHeight="48dp"
             android:text="@string/export_lock_server"
-            android:textColor="@color/text" />
+            android:textColor="?attr/colorOnSurface" />
 
         <CheckBox
             android:id="@+id/cbLockPayload"
@@ -42,7 +42,7 @@
             android:checked="true"
             android:minHeight="48dp"
             android:text="@string/export_lock_payload"
-            android:textColor="@color/text" />
+            android:textColor="?attr/colorOnSurface" />
 
         <LinearLayout
             android:layout_width="match_parent"

@@ -75,10 +75,10 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        AppearancePrefs.applySystemDynamicColors(this)
+        AppearancePrefs.applyTheme(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
-        AppearanceStyler.apply(findViewById(android.R.id.content), this)
+        AppearancePrefs.applySystemBars(this)
         store = SettingsStore(this)
 
         bindViews()
