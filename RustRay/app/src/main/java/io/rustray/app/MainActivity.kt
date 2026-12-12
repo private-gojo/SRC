@@ -72,7 +72,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvEmpty: TextView
 
     private var selected: Profile? = null
-    private var selectedDrawerItemId: Int? = null
     private var cachedProfiles: List<Profile> = emptyList()
     private var pendingStartId: String? = null
     private var notificationAsked = false
@@ -117,8 +116,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        AppearancePrefs.applyMode(this)
-        val savedLang = SettingsStore(this).load().language.tag
+        AppearancePrefs.applyMode(this)        val savedLang = SettingsStore(this).load().language.tag
         if (AppCompatDelegate.getApplicationLocales().isEmpty) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(savedLang))
         }
@@ -179,8 +177,9 @@ class MainActivity : AppCompatActivity() {
         val appBar = findViewById<com.google.android.material.appbar.AppBarLayout>(R.id.appbar)
         val isLight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES
 
-        val headerMiddle = if (isLight) blendWithWhite(accent, 0.58f) else blendWithBackground(accent, ContextCompat.getColor(this, R.color.bg), 0.58f)
-        val headerEnd = if (isLight) Color.WHITE else ContextCompat.getColor(this, R.color.bg)
+        val headerBackground = ContextCompat.getColor(this, R.color.bg)
+        val headerMiddle = blendWithBackground(accent, headerBackground, 0.58f)
+        val headerEnd = headerBackground
         appBar.setBackgroundColor(Color.TRANSPARENT)
         appBar.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
@@ -198,15 +197,6 @@ class MainActivity : AppCompatActivity() {
         btnAddProfile.backgroundTintList = ColorStateList.valueOf(AppearancePrefs.adaptiveTint(this))
         btnAddProfile.setTextColor(accent)
         btnAddProfile.iconTint = ColorStateList.valueOf(accent)
-    }
-
-    private fun blendWithWhite(color: Int, fraction: Float): Int {
-        val inverse = 1f - fraction
-        return Color.rgb(
-            (Color.red(color) * inverse + 255f * fraction).toInt(),
-            (Color.green(color) * inverse + 255f * fraction).toInt(),
-            (Color.blue(color) * inverse + 255f * fraction).toInt(),
-        )
     }
 
     private fun blendWithBackground(color: Int, background: Int, fraction: Float): Int {
@@ -237,8 +227,7 @@ class MainActivity : AppCompatActivity() {
         toolbar.setNavigationIcon(R.drawable.ic_nav_menu)
         val isLight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES
         toolbar.navigationIcon?.mutate()?.setTint(if (isLight) Color.WHITE else AppearancePrefs.accentColor(this))
-        toolbar.setNavigationContentDescription(R.string.open_navigation)
-        toolbar.setNavigationOnClickListener {
+        toolbar.setNavigationContentDescription(R.string.open_navigation)        toolbar.setNavigationOnClickListener {
             drawerLayout.openDrawer(GravityCompat.START)
         }
 
@@ -257,27 +246,22 @@ class MainActivity : AppCompatActivity() {
         applyDrawerAppearance()
 
         findViewById<View>(R.id.navProfiles).setOnClickListener {
-            selectDrawerItem(R.id.navProfiles)
             runAfterDrawerClosed {
                 if (adapter.itemCount > 0) recycler.smoothScrollToPosition(0)
             }
         }
         findViewById<View>(R.id.navLogs).setOnClickListener {
-            selectDrawerItem(R.id.navLogs)
             runAfterDrawerClosed { showLogs() }
         }
         findViewById<View>(R.id.navSettings).setOnClickListener {
-            selectDrawerItem(R.id.navSettings)
             runAfterDrawerClosed {
                 startActivity(Intent(this, SettingsActivity::class.java))
             }
         }
         findViewById<View>(R.id.navAppearance).setOnClickListener {
-            selectDrawerItem(R.id.navAppearance)
             runAfterDrawerClosed { startActivity(Intent(this, AppearanceActivity::class.java)) }
         }
         findViewById<View>(R.id.navShare).setOnClickListener {
-            selectDrawerItem(R.id.navShare)
             runAfterDrawerClosed {
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
@@ -287,13 +271,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
         findViewById<View>(R.id.navSplitTunneling).setOnClickListener {
-            selectDrawerItem(R.id.navSplitTunneling)
             runAfterDrawerClosed {
                 startActivity(Intent(this, SettingsActivity::class.java))
             }
         }
         findViewById<View>(R.id.navAbout).setOnClickListener {
-            selectDrawerItem(R.id.navAbout)
             runAfterDrawerClosed { showAboutDialog() }
         }
     }
@@ -310,14 +292,8 @@ class MainActivity : AppCompatActivity() {
         if (!enabled) item.background = null
     }
 
-    private fun selectDrawerItem(viewId: Int) {
-        selectedDrawerItemId = viewId
-        applyDrawerAppearance()
-    }
-
     private fun applyDrawerAppearance() {
         val accent = AppearancePrefs.accentColor(this)
-        val density = resources.displayMetrics.density
         val itemIds = intArrayOf(
             R.id.navProfiles, R.id.navSubscriptions, R.id.navLogs,
             R.id.navVerifyIp, R.id.navHostChecker, R.id.navSettings,
@@ -326,17 +302,10 @@ class MainActivity : AppCompatActivity() {
         )
         itemIds.forEach { viewId ->
             val item = findViewById<TextView>(viewId)
-            val isSelected = viewId == selectedDrawerItemId
             val icon = item.compoundDrawablesRelative[0]?.mutate()?.apply { setTint(accent) }
             item.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
-            item.setTextColor(if (isSelected) accent else ContextCompat.getColor(this, R.color.text))
-            item.background = if (isSelected) {
-                val shape = GradientDrawable().apply {
-                    setColor(AppearancePrefs.adaptiveTint(this@MainActivity))
-                    cornerRadius = 12f * density
-                }
-                android.graphics.drawable.InsetDrawable(shape, (8 * density).toInt(), (2 * density).toInt(), (8 * density).toInt(), (2 * density).toInt())
-            } else if (item.isEnabled) {
+            item.setTextColor(ContextCompat.getColor(this, R.color.text))
+            item.background = if (item.isEnabled) {
                 android.util.TypedValue().let { value ->
                     theme.resolveAttribute(android.R.attr.selectableItemBackground, value, true)
                     ContextCompat.getDrawable(this, value.resourceId)
@@ -344,7 +313,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 null
             }
-            item.elevation = if (isSelected) 2f * density else 0f
+            item.elevation = 0f
         }
     }
 
@@ -357,8 +326,7 @@ class MainActivity : AppCompatActivity() {
             override fun onDrawerClosed(drawerView: View) {
                 drawerLayout.removeDrawerListener(this)
                 action()
-            }
-        }
+            }        }
         drawerLayout.addDrawerListener(listener)
         drawerLayout.closeDrawer(GravityCompat.START)
     }
@@ -477,8 +445,7 @@ class MainActivity : AppCompatActivity() {
     private fun beginConnect(profile: Profile) {
         pendingStartId = profile.id
         suppressClipboardImportUntil = SystemClock.elapsedRealtime() + 10_000L
-        val consent = VpnService.prepare(this)
-        if (consent != null) {
+        val consent = VpnService.prepare(this)        if (consent != null) {
             consentLauncher.launch(consent)
         } else {
             requestNotificationThenStart(profile.id)
@@ -597,8 +564,7 @@ class MainActivity : AppCompatActivity() {
         val now = SystemClock.elapsedRealtime()
         if (lastUpTotal < 0 || lastDownTotal < 0 || now - lastSampleAt > 5000) {
             tvUpRate.text = formatRate(0)
-            tvDownRate.text = formatRate(0)
-        } else if (lastSampleAt > 0) {
+            tvDownRate.text = formatRate(0)        } else if (lastSampleAt > 0) {
             val elapsedMs = (now - lastSampleAt).coerceAtLeast(1)
             val upRate = ((up - lastUpTotal).coerceAtLeast(0) * 1000) / elapsedMs
             val downRate = ((down - lastDownTotal).coerceAtLeast(0) * 1000) / elapsedMs
@@ -757,8 +723,7 @@ class MainActivity : AppCompatActivity() {
         dialog.setOnDismissListener {
             logHandler.removeCallbacks(refreshLogs)
         }
-        text.text = buildLogsText()
-        dialog.show()
+        text.text = buildLogsText()        dialog.show()
     }
 
     private fun buildLogsText(): String {
@@ -898,7 +863,6 @@ class MainActivity : AppCompatActivity() {
         val etExpiry = view.findViewById<TextInputEditText>(R.id.etExportExpiry)
         val btnClearExpiry = view.findViewById<View>(R.id.btnClearExpiry)
         val etNotes = view.findViewById<TextInputEditText>(R.id.etExportNotes)
-
         etName.setText(profile.name)
         var expiryEpochMs = 0L
         val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
