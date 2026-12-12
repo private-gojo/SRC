@@ -179,23 +179,23 @@ class MainActivity : AppCompatActivity() {
         val appBar = findViewById<com.google.android.material.appbar.AppBarLayout>(R.id.appbar)
         val isLight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES
 
-        if (isLight) {
-            appBar.setBackgroundColor(Color.TRANSPARENT)
-            appBar.background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(accent, blendWithWhite(accent, 0.58f), Color.WHITE),
-            )
-            toolbar.setBackgroundColor(Color.TRANSPARENT)
-            window.statusBarColor = accent
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = window.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
-        }
+        val headerMiddle = if (isLight) blendWithWhite(accent, 0.58f) else blendWithBackground(accent, ContextCompat.getColor(this, R.color.bg), 0.58f)
+        val headerEnd = if (isLight) Color.WHITE else ContextCompat.getColor(this, R.color.bg)
+        appBar.setBackgroundColor(Color.TRANSPARENT)
+        appBar.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(accent, headerMiddle, headerEnd),
+        )
+        toolbar.setBackgroundColor(Color.TRANSPARENT)
+        window.statusBarColor = accent
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = window.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
 
-        toolbar.navigationIcon?.mutate()?.setTint(if (isLight) Color.WHITE else accent)
+        toolbar.navigationIcon?.mutate()?.setTint(Color.WHITE)
         findViewById<View>(R.id.cardStatus).elevation = 8f * resources.displayMetrics.density
         tvUpRate.setTextColor(accent)
         tvDownRate.setTextColor(accent)
-        btnAddProfile.backgroundTintList = ColorStateList.valueOf(AppearancePrefs.lightTint(this))
+        btnAddProfile.backgroundTintList = ColorStateList.valueOf(AppearancePrefs.adaptiveTint(this))
         btnAddProfile.setTextColor(accent)
         btnAddProfile.iconTint = ColorStateList.valueOf(accent)
     }
@@ -206,6 +206,15 @@ class MainActivity : AppCompatActivity() {
             (Color.red(color) * inverse + 255f * fraction).toInt(),
             (Color.green(color) * inverse + 255f * fraction).toInt(),
             (Color.blue(color) * inverse + 255f * fraction).toInt(),
+        )
+    }
+
+    private fun blendWithBackground(color: Int, background: Int, fraction: Float): Int {
+        val inverse = 1f - fraction
+        return Color.rgb(
+            (Color.red(color) * inverse + Color.red(background) * fraction).toInt(),
+            (Color.green(color) * inverse + Color.green(background) * fraction).toInt(),
+            (Color.blue(color) * inverse + Color.blue(background) * fraction).toInt(),
         )
     }
 
