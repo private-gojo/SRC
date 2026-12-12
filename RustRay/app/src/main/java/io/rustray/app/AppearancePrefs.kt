@@ -47,7 +47,7 @@ object AppearancePrefs {
     fun adaptiveTint(context: Context, fraction: Float = 0.90f): Int {
         val color = accentColor(context)
         val isDark = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val background = androidx.core.content.ContextCompat.getColor(context, if (isDark) R.color.bg else android.R.color.white)
+        val background = androidx.core.content.ContextCompat.getColor(context, R.color.bg)
         val amount = fraction.coerceIn(0f, 1f)
         val inverse = 1f - amount
         return android.graphics.Color.rgb(
