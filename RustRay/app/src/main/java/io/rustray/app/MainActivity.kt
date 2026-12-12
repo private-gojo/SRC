@@ -197,7 +197,6 @@ class MainActivity : AppCompatActivity() {
         bindDrawerItem(R.id.navLogs, R.string.logs, R.drawable.ic_nav_logs)
         bindDrawerItem(R.id.navVerifyIp, R.string.nav_verify_ip, R.drawable.ic_check_circle, false)
         bindDrawerItem(R.id.navHostChecker, R.string.nav_host_checker, R.drawable.ic_nav_globe, false)
-        bindDrawerItem(R.id.navSpeedtest, R.string.nav_speedtest, R.drawable.ic_nav_speed, false)
         bindDrawerItem(R.id.navSettings, R.string.settings, R.drawable.ic_settings)
         bindDrawerItem(R.id.navAppearance, R.string.nav_appearance, R.drawable.ic_nav_appearance)
         bindDrawerItem(R.id.navSplitTunneling, R.string.nav_split_tunneling, R.drawable.ic_nav_split)
