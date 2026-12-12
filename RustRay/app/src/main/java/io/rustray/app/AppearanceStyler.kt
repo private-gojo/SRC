@@ -17,10 +17,11 @@ object AppearanceStyler {
         val accent = AppearancePrefs.accentColor(context)
         val outline = ContextCompat.getColor(context, R.color.outline)
         val surface3 = ContextCompat.getColor(context, R.color.surface_3)
-        styleTree(root, accent, outline, surface3)
+        val isDark = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        styleTree(root, accent, outline, surface3, isDark)
     }
 
-    private fun styleTree(view: View, accent: Int, outline: Int, surface3: Int) {
+    private fun styleTree(view: View, accent: Int, outline: Int, surface3: Int, isDark: Boolean) {
         when (view) {
             is MaterialToolbar -> {
                 view.navigationIcon?.mutate()?.setTint(accent)
@@ -35,7 +36,7 @@ object AppearanceStyler {
                     view.setTextColor(accent)
                     view.iconTint = ColorStateList.valueOf(accent)
                 } else if (current != null && current == surface3) {
-                    view.backgroundTintList = ColorStateList.valueOf((accent and 0x00FFFFFF) or 0x26000000)
+                    view.backgroundTintList = ColorStateList.valueOf(AppearancePrefs.adaptiveTint(view.context, if (isDark) 0.82f else 0.90f))
                     view.setTextColor(accent)
                     view.iconTint = ColorStateList.valueOf(accent)
                 } else if (current != null && Color.alpha(current) > 0x20) {
@@ -68,7 +69,7 @@ object AppearanceStyler {
         }
         if (view is ViewGroup) {
             for (index in 0 until view.childCount) {
-                styleTree(view.getChildAt(index), accent, outline, surface3)
+                styleTree(view.getChildAt(index), accent, outline, surface3, isDark)
             }
         }
     }
