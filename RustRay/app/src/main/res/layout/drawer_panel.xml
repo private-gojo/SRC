@@ -91,9 +91,6 @@
             layout="@layout/item_drawer_action"
             android:id="@+id/navHostChecker" />
 
-        <include
-            layout="@layout/item_drawer_action"
-            android:id="@+id/navSpeedtest" />
 
         <View
             android:layout_width="match_parent"
