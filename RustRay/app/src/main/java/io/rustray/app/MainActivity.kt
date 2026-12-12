@@ -122,9 +122,6 @@ class MainActivity : AppCompatActivity() {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(savedLang))
         }
         super.onCreate(savedInstanceState)
-        if (AppearancePrefs.accentIndex(this) == -1) {
-            com.google.android.material.color.DynamicColors.applyToActivityIfAvailable(this)
-        }
         VpnState.init(this)
         EventLog.init(this)
         VpnState.syncFromDisk(this)
