@@ -23,9 +23,6 @@ class AppearanceActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         AppearancePrefs.applyMode(this)
         super.onCreate(savedInstanceState)
-        if (AppearancePrefs.accentIndex(this) == -1) {
-            com.google.android.material.color.DynamicColors.applyToActivityIfAvailable(this)
-        }
 
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
@@ -94,21 +91,13 @@ class AppearanceActivity : AppCompatActivity() {
             useDefaultMargins = false
         }
         val selected = AppearancePrefs.accentIndex(this)
-        val systemCell = makeSwatch("Device", null, selected == -1, dp(60)) {
-            AppearancePrefs.saveAccent(this, -1)
-            recreate()
-        }
-        grid.addView(systemCell, GridLayout.LayoutParams().apply {
-            width = 0; height = dp(60); columnSpec = GridLayout.spec(0, 1f)
-            setMargins(dp(2), dp(2), dp(2), dp(2))
-        })
         AppearancePrefs.accents.forEachIndexed { index, accent ->
             val cell = makeSwatch(accent.name, accent.hex.toInt(), selected == index, dp(60)) {
                 AppearancePrefs.saveAccent(this, index)
                 Toast.makeText(this, accent.name, Toast.LENGTH_SHORT).show()
                 recreate()
             }
-            val position = index + 1
+            val position = index
             grid.addView(cell, GridLayout.LayoutParams().apply {
                 width = 0; height = dp(60)
                 columnSpec = GridLayout.spec(position % 5, 1f)
