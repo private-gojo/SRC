@@ -54,12 +54,7 @@ class ProfileAdapter(
 
             name.text = profile.name
             protocol.text = profile.protocol.label
-            protocol.setTextColor(
-                ContextCompat.getColor(
-                    context,
-                    if (profile.protocol == Protocol.SSH) R.color.primary else R.color.accent,
-                ),
-            )
+            protocol.setTextColor(AppearancePrefs.accentColor(context))
 
             subtitle.text = when {
                 expired -> context.getString(R.string.badge_expired)
@@ -78,10 +73,8 @@ class ProfileAdapter(
             )
 
             selectedBar.visibility = if (isSelected) View.VISIBLE else View.INVISIBLE
-            card.strokeColor = ContextCompat.getColor(
-                context,
-                if (isSelected) R.color.primary else R.color.outline,
-            )
+            selectedBar.backgroundTintList = android.content.res.ColorStateList.valueOf(AppearancePrefs.accentColor(context))
+            card.strokeColor = if (isSelected) AppearancePrefs.accentColor(context) else ContextCompat.getColor(context, R.color.outline)
             card.setCardBackgroundColor(
                 ContextCompat.getColor(context, if (isSelected) R.color.surface_2 else R.color.surface),
             )
