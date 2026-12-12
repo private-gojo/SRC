@@ -116,7 +116,7 @@ class RustRayWidgetProvider : AppWidgetProvider() {
                 VpnPhase.STOPPED -> Color.rgb(139, 152, 165)
             }
             val buttonColor = if (active) Color.rgb(248, 81, 73) else AppearancePrefs.widgetAccentColor(context)
-            val buttonTextColor = if (active) Color.WHITE else AppearancePrefs.widgetOnAccentColor(context)
+            val buttonTextColor = if (active) Color.BLACK else AppearancePrefs.widgetOnAccentColor(context)
 
             views.setTextViewText(R.id.tvWidgetProfile, name)
             views.setTextColor(R.id.tvWidgetProfile, Color.rgb(230, 237, 243))

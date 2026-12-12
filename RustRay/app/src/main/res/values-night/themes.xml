@@ -9,6 +9,7 @@
         <item name="colorSecondary">@color/primary</item>
         <item name="colorOnSecondary">@color/on_primary</item>
         <item name="colorError">@color/error</item>
+        <item name="colorOnError">@color/on_error</item>
         <item name="colorSurface">@color/surface</item>
         <item name="colorOnSurface">@color/text</item>
         <item name="colorSurfaceVariant">@color/surface_2</item>
