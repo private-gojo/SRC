@@ -16,7 +16,7 @@
         android:titleTextColor="?attr/colorOnSurface"
         app:menu="@menu/edit"
         app:navigationIcon="@drawable/ic_back"
-        app:navigationIconTint="?attr/colorOnSurface" />
+        app:navigationIconTint="?attr/colorPrimary" />
 
     <ScrollView
         android:id="@+id/scrollEdit"
@@ -256,7 +256,9 @@
                 android:layout_marginTop="12dp"
                 android:minHeight="48dp"
                 android:text="@string/ssh_enhanced"
-                android:textColor="?attr/colorOnSurface" />
+                android:textColor="?attr/colorOnSurface"
+                        app:thumbTint="@color/switch_thumb"
+                        app:trackTint="@color/switch_track" />
 
             <TextView
                 android:id="@+id/tvSshEnhancedDesc"
@@ -319,7 +321,9 @@
                 android:layout_marginTop="12dp"
                 android:minHeight="48dp"
                 android:text="@string/v2ray_custom_payload"
-                android:textColor="?attr/colorOnSurface" />
+                android:textColor="?attr/colorOnSurface"
+                        app:thumbTint="@color/switch_thumb"
+                        app:trackTint="@color/switch_track" />
 
             <TextView
                 android:id="@+id/tvV2rayCustomPayloadDesc"

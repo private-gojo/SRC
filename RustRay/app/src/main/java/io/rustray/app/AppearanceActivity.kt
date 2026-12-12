@@ -34,7 +34,7 @@ class AppearanceActivity : AppCompatActivity() {
             title = "Appearance"
             setTitleTextColor(AppearancePrefs.color(this@AppearanceActivity, com.google.android.material.R.attr.colorOnSurface, R.color.text))
             setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
-            navigationIcon?.setTint(AppearancePrefs.color(this@AppearanceActivity, com.google.android.material.R.attr.colorOnSurface, R.color.text))
+            navigationIcon?.setTint(AppearancePrefs.color(this@AppearanceActivity, com.google.android.material.R.attr.colorPrimary, R.color.primary))
             setNavigationOnClickListener { finish() }
         }
         root.addView(toolbar, LinearLayout.LayoutParams(-1, dp(56)))

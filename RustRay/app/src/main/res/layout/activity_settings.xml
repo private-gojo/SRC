@@ -16,7 +16,7 @@
         android:titleTextColor="?attr/colorOnSurface"
         app:menu="@menu/edit"
         app:navigationIcon="@drawable/ic_back"
-        app:navigationIconTint="?attr/colorOnSurface" />
+        app:navigationIconTint="?attr/colorPrimary" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -73,7 +73,8 @@
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
                             android:text="@string/btn_game_mode"
-                            android:textColor="?attr/colorPrimary" />
+                            android:textColor="?attr/colorOnPrimary"
+                            app:backgroundTint="?attr/colorPrimary" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnPresetDefault"
@@ -166,7 +167,9 @@
                         android:layout_marginTop="10dp"
                         android:minHeight="48dp"
                         android:text="@string/sw_ipv6"
-                        android:textColor="?attr/colorOnSurface" />
+                        android:textColor="?attr/colorOnSurface"
+                        app:thumbTint="@color/switch_thumb"
+                        app:trackTint="@color/switch_track" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -182,7 +185,9 @@
                         android:layout_marginTop="10dp"
                         android:minHeight="48dp"
                         android:text="@string/sw_rebind"
-                        android:textColor="?attr/colorOnSurface" />
+                        android:textColor="?attr/colorOnSurface"
+                        app:thumbTint="@color/switch_thumb"
+                        app:trackTint="@color/switch_track" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -198,7 +203,9 @@
                         android:layout_marginTop="10dp"
                         android:minHeight="48dp"
                         android:text="@string/sw_bind_underlying"
-                        android:textColor="?attr/colorOnSurface" />
+                        android:textColor="?attr/colorOnSurface"
+                        app:thumbTint="@color/switch_thumb"
+                        app:trackTint="@color/switch_track" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -213,7 +220,9 @@
                         android:layout_marginTop="10dp"
                         android:minHeight="48dp"
                         android:text="@string/sw_notif_traffic"
-                        android:textColor="?attr/colorOnSurface" />
+                        android:textColor="?attr/colorOnSurface"
+                        app:thumbTint="@color/switch_thumb"
+                        app:trackTint="@color/switch_track" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -249,7 +258,9 @@
                         android:layout_marginTop="8dp"
                         android:minHeight="48dp"
                         android:text="@string/sw_sniffing"
-                        android:textColor="?attr/colorOnSurface" />
+                        android:textColor="?attr/colorOnSurface"
+                        app:thumbTint="@color/switch_thumb"
+                        app:trackTint="@color/switch_track" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -265,7 +276,9 @@
                         android:layout_marginTop="8dp"
                         android:minHeight="48dp"
                         android:text="@string/sw_sniffing_metadata"
-                        android:textColor="?attr/colorOnSurface" />
+                        android:textColor="?attr/colorOnSurface"
+                        app:thumbTint="@color/switch_thumb"
+                        app:trackTint="@color/switch_track" />
 
                     <View
                         android:layout_width="match_parent"
@@ -280,7 +293,9 @@
                         android:layout_marginTop="8dp"
                         android:minHeight="48dp"
                         android:text="@string/sw_fake_ip"
-                        android:textColor="?attr/colorOnSurface" />
+                        android:textColor="?attr/colorOnSurface"
+                        app:thumbTint="@color/switch_thumb"
+                        app:trackTint="@color/switch_track" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -419,7 +434,8 @@
                         android:layout_height="48dp"
                         android:layout_marginTop="12dp"
                         android:text="@string/btn_allow_shizuku"
-                        android:textColor="?attr/colorPrimary" />
+                        android:textColor="?attr/colorOnPrimary"
+                        app:backgroundTint="?attr/colorPrimary" />
 
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/swShizukuAuto"
@@ -428,7 +444,9 @@
                         android:layout_marginTop="10dp"
                         android:minHeight="48dp"
                         android:text="@string/sw_shizuku_auto"
-                        android:textColor="?attr/colorOnSurface" />
+                        android:textColor="?attr/colorOnSurface"
+                        app:thumbTint="@color/switch_thumb"
+                        app:trackTint="@color/switch_track" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -451,7 +469,8 @@
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
                             android:text="@string/btn_disable"
-                            android:textColor="?attr/colorPrimary" />
+                            android:textColor="?attr/colorOnPrimary"
+                            app:backgroundTint="?attr/colorPrimary" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnCaptiveOn"
