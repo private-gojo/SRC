@@ -127,6 +127,7 @@ class MainActivity : AppCompatActivity() {
         EventLog.init(this)
         VpnState.syncFromDisk(this)
         setContentView(R.layout.activity_main)
+        AppearanceStyler.apply(findViewById(android.R.id.content), this)
         store = ProfileStore(this)
 
         bindViews()
@@ -186,7 +187,7 @@ class MainActivity : AppCompatActivity() {
     private fun setupDrawer() {
         tvDrawerVersion.text = getString(R.string.drawer_version, appVersion())
         toolbar.setNavigationIcon(R.drawable.ic_nav_menu)
-        toolbar.navigationIcon?.mutate()?.setTint(ContextCompat.getColor(this, R.color.text))
+        toolbar.navigationIcon?.mutate()?.setTint(AppearancePrefs.accentColor(this))
         toolbar.setNavigationContentDescription(R.string.open_navigation)
         toolbar.setNavigationOnClickListener {
             drawerLayout.openDrawer(GravityCompat.START)
