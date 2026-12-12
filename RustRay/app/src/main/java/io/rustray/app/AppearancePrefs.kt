@@ -44,14 +44,17 @@ object AppearancePrefs {
         ) else accents[index].hex.toInt()
     }
 
-    fun lightTint(context: Context, fraction: Float = 0.90f): Int {
+    fun adaptiveTint(context: Context, fraction: Float = 0.90f): Int {
         val color = accentColor(context)
+        val isDark = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val background = androidx.core.content.ContextCompat.getColor(context, if (isDark) R.color.bg else android.R.color.white)
         val amount = fraction.coerceIn(0f, 1f)
         val inverse = 1f - amount
-        val red = (android.graphics.Color.red(color) * inverse + 255f * amount).toInt()
-        val green = (android.graphics.Color.green(color) * inverse + 255f * amount).toInt()
-        val blue = (android.graphics.Color.blue(color) * inverse + 255f * amount).toInt()
-        return android.graphics.Color.rgb(red, green, blue)
+        return android.graphics.Color.rgb(
+            (android.graphics.Color.red(color) * inverse + android.graphics.Color.red(background) * amount).toInt(),
+            (android.graphics.Color.green(color) * inverse + android.graphics.Color.green(background) * amount).toInt(),
+            (android.graphics.Color.blue(color) * inverse + android.graphics.Color.blue(background) * amount).toInt(),
+        )
     }
 
     fun saveMode(context: Context, mode: String) {
