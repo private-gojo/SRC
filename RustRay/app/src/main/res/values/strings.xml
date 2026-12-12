@@ -15,7 +15,6 @@
     <string name="nav_subscriptions">Subscriptions</string>
     <string name="nav_verify_ip">Verify IP</string>
     <string name="nav_host_checker">Host Checker</string>
-    <string name="nav_speedtest">Speedtest</string>
     <string name="nav_split_tunneling">Split Tunneling</string>
     <string name="nav_telegram_channel">Telegram Channel</string>
     <string name="nav_check_updates">Check for Updates</string>
