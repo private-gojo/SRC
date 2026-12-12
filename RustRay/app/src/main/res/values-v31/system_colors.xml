@@ -7,6 +7,6 @@
         <item name="colorSurfaceVariant">@android:color/system_neutral2_10</item>
         <item name="colorOnSurface">@android:color/system_neutral1_900</item>
         <item name="colorOnSurfaceVariant">@android:color/system_neutral2_700</item>
-        <item name="colorOutline">@android:color/system_neutral2_300</item>
+        <item name="colorOutline">@android:color/system_neutral2_500</item>
     </style>
 </resources>
