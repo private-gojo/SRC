@@ -90,7 +90,7 @@ class AppearanceActivity : AppCompatActivity() {
 
         val grid = GridLayout(this).apply { columnCount = 5; useDefaultMargins = false }
         val selected = AppearancePrefs.accentIndex(this)
-        val system = makeSwatch("System", AppearancePrefs.accentColor(this), selected < 0) {
+        val system = makeSwatch("System", AppearancePrefs.systemAccentColor(this), selected < 0) {
             AppearancePrefs.saveAccent(this, -1)
             Toast.makeText(this, "System", Toast.LENGTH_SHORT).show()
             recreate()

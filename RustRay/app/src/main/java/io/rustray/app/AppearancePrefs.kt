@@ -105,8 +105,20 @@ object AppearancePrefs {
         else ContextCompat.getColor(context, R.color.primary),
     )
 
+    fun systemAccentColor(context: Context): Int {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            com.google.android.material.color.DynamicColors.isDynamicColorAvailable()
+        ) {
+            val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+            val resource = if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_600
+            return context.resources.getColor(resource, null)
+        }
+        return ContextCompat.getColor(context, R.color.primary)
+    }
+
     fun rawAccentColor(context: Context, index: Int): Int =
-        if (index < 0) accentColor(context) else accents[index].hex.toInt()
+        if (index < 0) systemAccentColor(context) else accents[index].hex.toInt()
 
     fun adaptiveTint(context: Context, fraction: Float = 0.90f): Int {
         val accent = accentColor(context)
@@ -216,7 +228,7 @@ object AppearancePrefs {
         return ((values[0] + 0.05) / (values[1] + 0.05)).toFloat()
     }
 
-    private fun applyMode(context: Context) {
+    fun applyMode(context: Context) {
         AppCompatDelegate.setDefaultNightMode(when (mode(context)) {
             "light" -> AppCompatDelegate.MODE_NIGHT_NO
             "dark" -> AppCompatDelegate.MODE_NIGHT_YES
