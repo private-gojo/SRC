@@ -45,7 +45,7 @@ class AppearanceActivity : AppCompatActivity() {
         val scroll = ScrollView(this)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(28))
+            setPadding(dp(16), dp(12), dp(16), dp(20))
         }
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -57,13 +57,13 @@ class AppearanceActivity : AppCompatActivity() {
                 letterSpacing = .08f
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(ContextCompat.getColor(this@AppearanceActivity, R.color.text_dim))
-                setPadding(0, dp(16), 0, dp(10))
+                setPadding(0, dp(10), 0, dp(6))
             })
         }
 
         heading("Theme mode")
         val currentMode = AppearancePrefs.mode(this)
-        val radioGroup = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val radioGroup = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         modes.forEach { (value, label) ->
             val radio = RadioButton(this).apply {
                 text = label
@@ -71,47 +71,48 @@ class AppearanceActivity : AppCompatActivity() {
                 setTextColor(ContextCompat.getColor(this@AppearanceActivity, R.color.text))
                 isChecked = currentMode == value
                 buttonTintList = android.content.res.ColorStateList.valueOf(AppearancePrefs.accentColor(this@AppearanceActivity))
-                setPadding(dp(4), dp(7), dp(4), dp(7))
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 0, 0, 0)
                 setOnClickListener {
                     AppearancePrefs.saveMode(this@AppearanceActivity, value)
                     AppearancePrefs.applyMode(this@AppearanceActivity)
                 }
             }
-            radioGroup.addView(radio)
+            radioGroup.addView(radio, LinearLayout.LayoutParams(0, dp(44), 1f))
         }
         content.addView(radioGroup)
 
         heading("Accent color")
         content.addView(TextView(this).apply {
-            text = "System color follows the device palette. Choose a preset to use a RustRay accent."
-            textSize = 13f
+            text = "Device uses your system palette when supported; otherwise RustRay default purple. System theme follows your device Light/Dark setting."
+            textSize = 12f
             setTextColor(ContextCompat.getColor(this@AppearanceActivity, R.color.text_dim))
         })
 
         val grid = GridLayout(this).apply {
-            columnCount = 4
+            columnCount = 5
             useDefaultMargins = false
         }
         val selected = AppearancePrefs.accentIndex(this)
-        val systemCell = makeSwatch("System", null, selected == -1, dp(76)) {
+        val systemCell = makeSwatch("Device", null, selected == -1, dp(60)) {
             AppearancePrefs.saveAccent(this, -1)
             recreate()
         }
         grid.addView(systemCell, GridLayout.LayoutParams().apply {
-            width = 0; height = dp(84); columnSpec = GridLayout.spec(0, 1f)
-            setMargins(dp(3), dp(6), dp(3), dp(6))
+            width = 0; height = dp(60); columnSpec = GridLayout.spec(0, 1f)
+            setMargins(dp(2), dp(2), dp(2), dp(2))
         })
         AppearancePrefs.accents.forEachIndexed { index, accent ->
-            val cell = makeSwatch(accent.name, accent.hex.toInt(), selected == index, dp(76)) {
+            val cell = makeSwatch(accent.name, accent.hex.toInt(), selected == index, dp(60)) {
                 AppearancePrefs.saveAccent(this, index)
                 Toast.makeText(this, accent.name, Toast.LENGTH_SHORT).show()
                 recreate()
             }
             val position = index + 1
             grid.addView(cell, GridLayout.LayoutParams().apply {
-                width = 0; height = dp(84)
-                columnSpec = GridLayout.spec(position % 4, 1f)
-                rowSpec = GridLayout.spec(position / 4)
+                width = 0; height = dp(60)
+                columnSpec = GridLayout.spec(position % 5, 1f)
+                rowSpec = GridLayout.spec(position / 5)
                 setMargins(dp(3), dp(6), dp(3), dp(6))
             })
         }
@@ -142,18 +143,18 @@ class AppearanceActivity : AppCompatActivity() {
                 setTextColor(Color.WHITE)
                 background = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(color ?: ContextCompat.getColor(this@AppearanceActivity, R.color.primary))
+                    setColor(color ?: AppearancePrefs.accentColor(this@AppearanceActivity))
                     setStroke(dp(if (selected) 3 else 1), if (selected) ContextCompat.getColor(this@AppearanceActivity, R.color.text) else ContextCompat.getColor(this@AppearanceActivity, R.color.outline))
                 }
             }
-            addView(swatch, LinearLayout.LayoutParams(dp(38), dp(38)))
+            addView(swatch, LinearLayout.LayoutParams(dp(30), dp(30)))
             addView(TextView(this@AppearanceActivity).apply {
                 text = label
-                textSize = 10f
+                textSize = 9.5f
                 gravity = Gravity.CENTER
                 maxLines = 2
                 setTextColor(ContextCompat.getColor(this@AppearanceActivity, R.color.text))
-            }, LinearLayout.LayoutParams(-1, dp(32)))
+            }, LinearLayout.LayoutParams(-1, dp(24)))
         }
     }
 }
