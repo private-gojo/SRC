@@ -72,6 +72,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvEmpty: TextView
 
     private var selected: Profile? = null
+    private var selectedDrawerItemId: Int? = null
     private var cachedProfiles: List<Profile> = emptyList()
     private var pendingStartId: String? = null
     private var notificationAsked = false
@@ -244,24 +245,30 @@ class MainActivity : AppCompatActivity() {
         bindDrawerItem(R.id.navUpdates, R.string.nav_check_updates, R.drawable.ic_check, false)
         bindDrawerItem(R.id.navAbout, R.string.nav_about, R.drawable.ic_nav_info)
         bindDrawerItem(R.id.navShare, R.string.nav_share, R.drawable.ic_nav_share)
+        applyDrawerAppearance()
 
         findViewById<View>(R.id.navProfiles).setOnClickListener {
+            selectDrawerItem(R.id.navProfiles)
             runAfterDrawerClosed {
                 if (adapter.itemCount > 0) recycler.smoothScrollToPosition(0)
             }
         }
         findViewById<View>(R.id.navLogs).setOnClickListener {
+            selectDrawerItem(R.id.navLogs)
             runAfterDrawerClosed { showLogs() }
         }
         findViewById<View>(R.id.navSettings).setOnClickListener {
+            selectDrawerItem(R.id.navSettings)
             runAfterDrawerClosed {
                 startActivity(Intent(this, SettingsActivity::class.java))
             }
         }
         findViewById<View>(R.id.navAppearance).setOnClickListener {
+            selectDrawerItem(R.id.navAppearance)
             runAfterDrawerClosed { startActivity(Intent(this, AppearanceActivity::class.java)) }
         }
         findViewById<View>(R.id.navShare).setOnClickListener {
+            selectDrawerItem(R.id.navShare)
             runAfterDrawerClosed {
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
@@ -271,20 +278,20 @@ class MainActivity : AppCompatActivity() {
             }
         }
         findViewById<View>(R.id.navSplitTunneling).setOnClickListener {
+            selectDrawerItem(R.id.navSplitTunneling)
             runAfterDrawerClosed {
                 startActivity(Intent(this, SettingsActivity::class.java))
             }
         }
         findViewById<View>(R.id.navAbout).setOnClickListener {
+            selectDrawerItem(R.id.navAbout)
             runAfterDrawerClosed { showAboutDialog() }
         }
     }
 
     private fun bindDrawerItem(viewId: Int, titleRes: Int, iconRes: Int, enabled: Boolean = true) {
         val item = findViewById<TextView>(viewId)
-        val icon = ContextCompat.getDrawable(this, iconRes)?.mutate()?.apply {
-            setTint(ContextCompat.getColor(this@MainActivity, R.color.text_dim))
-        }
+        val icon = ContextCompat.getDrawable(this, iconRes)?.mutate()
         item.setText(titleRes)
         item.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
         item.isEnabled = enabled
@@ -292,6 +299,44 @@ class MainActivity : AppCompatActivity() {
         item.isFocusable = enabled
         item.alpha = if (enabled) 1f else 0.42f
         if (!enabled) item.background = null
+    }
+
+    private fun selectDrawerItem(viewId: Int) {
+        selectedDrawerItemId = viewId
+        applyDrawerAppearance()
+    }
+
+    private fun applyDrawerAppearance() {
+        val accent = AppearancePrefs.accentColor(this)
+        val density = resources.displayMetrics.density
+        val itemIds = intArrayOf(
+            R.id.navProfiles, R.id.navSubscriptions, R.id.navLogs,
+            R.id.navVerifyIp, R.id.navHostChecker, R.id.navSettings,
+            R.id.navAppearance, R.id.navSplitTunneling, R.id.navTelegram,
+            R.id.navUpdates, R.id.navAbout, R.id.navShare,
+        )
+        itemIds.forEach { viewId ->
+            val item = findViewById<TextView>(viewId)
+            val isSelected = viewId == selectedDrawerItemId
+            val icon = item.compoundDrawablesRelative[0]?.mutate()?.apply { setTint(accent) }
+            item.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
+            item.setTextColor(if (isSelected) accent else ContextCompat.getColor(this, R.color.text))
+            item.background = if (isSelected) {
+                val shape = GradientDrawable().apply {
+                    setColor(AppearancePrefs.lightTint(this@MainActivity))
+                    cornerRadius = 12f * density
+                }
+                android.graphics.drawable.InsetDrawable(shape, (8 * density).toInt(), (2 * density).toInt(), (8 * density).toInt(), (2 * density).toInt())
+            } else if (item.isEnabled) {
+                android.util.TypedValue().let { value ->
+                    theme.resolveAttribute(android.R.attr.selectableItemBackground, value, true)
+                    ContextCompat.getDrawable(this, value.resourceId)
+                }
+            } else {
+                null
+            }
+            item.elevation = if (isSelected) 2f * density else 0f
+        }
     }
 
     private fun runAfterDrawerClosed(action: () -> Unit) {
@@ -323,6 +368,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         AppearanceStyler.apply(findViewById(android.R.id.content), this)
         applyMainAppearance()
+        applyDrawerAppearance()
         refreshProfiles()
         refreshUi()
         maybeHandleAutoConnect(intent)
