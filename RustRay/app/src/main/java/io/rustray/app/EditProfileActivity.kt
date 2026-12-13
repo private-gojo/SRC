@@ -91,6 +91,7 @@ class EditProfileActivity : AppCompatActivity() {
     private val vmessSecurities = listOf("auto", "aes-128-gcm", "chacha20-poly1305")
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppearancePrefs.applyMode(this)
         AppearancePrefs.applySystemDynamicColors(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_edit_profile)
