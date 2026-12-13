@@ -66,10 +66,19 @@ class ProfileAdapter(
                 }
             }
             subtitle.setTextColor(
-                ContextCompat.getColor(
-                    context,
-                    if (expired) R.color.error else R.color.text_dim,
-                ),
+                if (expired) {
+                    com.google.android.material.color.MaterialColors.getColor(
+                        context,
+                        com.google.android.material.R.attr.colorError,
+                        ContextCompat.getColor(context, R.color.error),
+                    )
+                } else {
+                    com.google.android.material.color.MaterialColors.getColor(
+                        context,
+                        com.google.android.material.R.attr.colorOnSurfaceVariant,
+                        ContextCompat.getColor(context, R.color.text_dim),
+                    )
+                },
             )
 
             selectedBar.visibility = if (isSelected) View.VISIBLE else View.INVISIBLE
