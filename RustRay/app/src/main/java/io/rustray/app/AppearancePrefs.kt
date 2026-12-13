@@ -74,6 +74,10 @@ object AppearancePrefs {
                 com.google.android.material.R.style.ThemeOverlay_Material3_DynamicColors_DayNight,
                 true,
             )
+            activity.theme.applyStyle(
+                R.style.ThemeOverlay_RustRay_System,
+                true,
+            )
         }
     }
 
