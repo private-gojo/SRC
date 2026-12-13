@@ -12,5 +12,10 @@
     <color name="text">#18212B</color>
     <color name="text_dim">#596775</color>
     <color name="outline">#DED8CF</color>
+    <color name="widget_status_connected">#3FB950</color>
+    <color name="widget_status_transition">#F5B74E</color>
+    <color name="widget_status_error">#FF6B6B</color>
+    <color name="widget_status_stopped">#8B949E</color>
+    <color name="widget_button_text">#0B0F14</color>
     <color name="transparent">#00000000</color>
 </resources>
