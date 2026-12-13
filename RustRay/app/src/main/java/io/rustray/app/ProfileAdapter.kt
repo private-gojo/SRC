@@ -74,9 +74,17 @@ class ProfileAdapter(
 
             selectedBar.visibility = if (isSelected) View.VISIBLE else View.INVISIBLE
             selectedBar.backgroundTintList = android.content.res.ColorStateList.valueOf(AppearancePrefs.accentColor(context))
-            card.strokeColor = if (isSelected) AppearancePrefs.accentColor(context) else ContextCompat.getColor(context, R.color.outline)
+            card.strokeColor = if (isSelected) AppearancePrefs.accentColor(context) else com.google.android.material.color.MaterialColors.getColor(
+                context,
+                com.google.android.material.R.attr.colorOutline,
+                ContextCompat.getColor(context, R.color.outline),
+            )
             card.setCardBackgroundColor(
-                if (isSelected) AppearancePrefs.adaptiveTint(context) else ContextCompat.getColor(context, R.color.surface),
+                if (isSelected) AppearancePrefs.adaptiveTint(context) else com.google.android.material.color.MaterialColors.getColor(
+                    context,
+                    com.google.android.material.R.attr.colorSurface,
+                    ContextCompat.getColor(context, R.color.surface),
+                ),
             )
 
             card.setOnClickListener { onSelect(profile) }
