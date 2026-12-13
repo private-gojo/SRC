@@ -18,7 +18,12 @@ import com.google.android.material.textfield.TextInputLayout
 
 object AppearanceStyler {
     fun applyDialog(dialog: AlertDialog, context: Context) {
-        val accent = AppearancePrefs.accentColor(context)
+        val surface = com.google.android.material.color.MaterialColors.getColor(
+            context,
+            com.google.android.material.R.attr.colorSurface,
+            ContextCompat.getColor(context, R.color.surface),
+        )
+        val accent = AppearancePrefs.accessibleAccent(context, surface)
         val onSurface = com.google.android.material.color.MaterialColors.getColor(
             context,
             com.google.android.material.R.attr.colorOnSurface,
@@ -61,12 +66,16 @@ object AppearanceStyler {
     fun apply(root: View, context: Context) {
         val accent = AppearancePrefs.accentColor(context)
         val outline = ContextCompat.getColor(context, R.color.outline)
-        val surface3 = ContextCompat.getColor(context, R.color.surface_3)
+        val surface = com.google.android.material.color.MaterialColors.getColor(
+            context,
+            com.google.android.material.R.attr.colorSurface,
+            ContextCompat.getColor(context, R.color.surface),
+        )
         val isDark = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        styleTree(root, accent, outline, surface3, isDark)
+        styleTree(root, accent, outline, surface, isDark)
     }
 
-    private fun styleTree(view: View, accent: Int, outline: Int, surface3: Int, isDark: Boolean) {
+    private fun styleTree(view: View, accent: Int, outline: Int, surface: Int, isDark: Boolean) {
         when (view) {
             is MaterialToolbar -> {
                 view.navigationIcon?.mutate()?.setTint(accent)
@@ -76,37 +85,48 @@ object AppearanceStyler {
             }
             is MaterialButton -> {
                 val current = view.backgroundTintList?.defaultColor
+                val buttonSurface = com.google.android.material.color.MaterialColors.getColor(
+                    view,
+                    com.google.android.material.R.attr.colorSurface,
+                    surface,
+                )
                 if (view.strokeWidth > 0) {
+                    val readableAccent = AppearancePrefs.accessibleAccent(view.context, buttonSurface)
                     view.strokeColor = ColorStateList.valueOf(accent)
-                    view.setTextColor(accent)
-                    view.iconTint = ColorStateList.valueOf(accent)
-                } else if (current != null && current == surface3) {
-                    view.backgroundTintList = ColorStateList.valueOf(AppearancePrefs.adaptiveTint(view.context, if (isDark) 0.82f else 0.90f))
-                    view.setTextColor(accent)
-                    view.iconTint = ColorStateList.valueOf(accent)
+                    view.setTextColor(readableAccent)
+                    view.iconTint = ColorStateList.valueOf(readableAccent)
+                } else if (view.id == R.id.btnAddProfile) {
+                    val tonalBackground = AppearancePrefs.adaptiveTint(view.context, if (isDark) 0.82f else 0.90f)
+                    val readableAccent = AppearancePrefs.accessibleAccent(view.context, tonalBackground)
+                    view.backgroundTintList = ColorStateList.valueOf(tonalBackground)
+                    view.setTextColor(readableAccent)
+                    view.iconTint = ColorStateList.valueOf(readableAccent)
                 } else if (current != null && Color.alpha(current) > 0x20) {
+                    val onAccent = AppearancePrefs.contrastForeground(accent)
                     view.backgroundTintList = ColorStateList.valueOf(accent)
-                    view.setTextColor(Color.WHITE)
-                    view.iconTint = ColorStateList.valueOf(Color.WHITE)
+                    view.setTextColor(onAccent)
+                    view.iconTint = ColorStateList.valueOf(onAccent)
                 } else {
-                    view.setTextColor(accent)
-                    view.iconTint = ColorStateList.valueOf(accent)
+                    val readableAccent = AppearancePrefs.accessibleAccent(view.context, buttonSurface)
+                    view.setTextColor(readableAccent)
+                    view.iconTint = ColorStateList.valueOf(readableAccent)
                 }
             }
             is TextInputLayout -> {
+                val readableAccent = AppearancePrefs.accessibleAccent(view.context, surface)
                 view.setBoxStrokeColorStateList(
                     ColorStateList(
                         arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
-                        intArrayOf(accent, outline),
+                        intArrayOf(readableAccent, outline),
                     ),
                 )
                 view.setDefaultHintTextColor(
                     ColorStateList(
                         arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
-                        intArrayOf(accent, ContextCompat.getColor(view.context, R.color.text_dim)),
+                        intArrayOf(readableAccent, ContextCompat.getColor(view.context, R.color.text_dim)),
                     ),
                 )
-                view.setEndIconTintList(ColorStateList.valueOf(accent))
+                view.setEndIconTintList(ColorStateList.valueOf(readableAccent))
             }
             is MaterialSwitch -> {
                 val checked = intArrayOf(android.R.attr.state_checked)
@@ -140,7 +160,7 @@ object AppearanceStyler {
         }
         if (view is ViewGroup) {
             for (index in 0 until view.childCount) {
-                styleTree(view.getChildAt(index), accent, outline, surface3, isDark)
+                styleTree(view.getChildAt(index), accent, outline, surface, isDark)
             }
         }
     }
