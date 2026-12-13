@@ -79,7 +79,15 @@ jobs:
           settings.write_text(content)
           PY
           chmod +x ./gradlew
+          set +e
           ./gradlew --no-daemon :app:lintDebug :app:assembleDebug
+          build_status=$?
+          if [ -f app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt ]; then
+            echo "::group::Full Android lint report"
+            cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+            echo "::endgroup::"
+          fi
+          exit "$build_status"
 
       - name: Verify APK outputs
         run: |
