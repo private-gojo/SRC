@@ -95,6 +95,7 @@ class EditProfileActivity : AppCompatActivity() {
         AppearancePrefs.applySystemDynamicColors(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_edit_profile)
+        AppearancePrefs.applySystemBars(this)
         AppearanceStyler.apply(findViewById(android.R.id.content), this)
         store = ProfileStore(this)
         bindViews()
