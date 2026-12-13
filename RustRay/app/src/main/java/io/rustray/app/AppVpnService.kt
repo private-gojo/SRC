@@ -578,7 +578,7 @@ class AppVpnService : XrayVpnService() {
             .setSmallIcon(R.drawable.ic_stat_shield)
             .setContentTitle(title)
             .setContentText(text)
-            .setColor(ContextCompat.getColor(this, R.color.primary))
+            .setColor(AppearancePrefs.accentColor(this))
             .setContentIntent(contentIntent())
             .setOngoing(ongoing)
             .setAutoCancel(!ongoing)
