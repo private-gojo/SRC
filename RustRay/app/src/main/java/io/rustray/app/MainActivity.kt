@@ -178,7 +178,11 @@ class MainActivity : AppCompatActivity() {
         val appBar = findViewById<com.google.android.material.appbar.AppBarLayout>(R.id.appbar)
         val isLight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES
 
-        val headerBackground = ContextCompat.getColor(this, R.color.bg)
+        val headerBackground = com.google.android.material.color.MaterialColors.getColor(
+            this,
+            android.R.attr.colorBackground,
+            ContextCompat.getColor(this, R.color.bg),
+        )
         val headerMiddle = blendWithBackground(accent, headerBackground, 0.58f)
         val headerEnd = headerBackground
         appBar.setBackgroundColor(Color.TRANSPARENT)
@@ -306,7 +310,11 @@ class MainActivity : AppCompatActivity() {
             val item = findViewById<TextView>(viewId)
             val icon = item.compoundDrawablesRelative[0]?.mutate()?.apply { setTint(accent) }
             item.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
-            item.setTextColor(ContextCompat.getColor(this, R.color.text))
+            item.setTextColor(com.google.android.material.color.MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorOnSurface,
+                ContextCompat.getColor(this, R.color.text),
+            ))
             item.background = if (item.isEnabled) {
                 android.util.TypedValue().let { value ->
                     theme.resolveAttribute(android.R.attr.selectableItemBackground, value, true)
@@ -679,7 +687,11 @@ class MainActivity : AppCompatActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setTextIsSelectable(true)
             setPadding((16 * density).toInt(), (8 * density).toInt(), (16 * density).toInt(), (8 * density).toInt())
-            setTextColor(ContextCompat.getColor(context, R.color.text))
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(
+                context,
+                com.google.android.material.R.attr.colorOnSurface,
+                ContextCompat.getColor(context, R.color.text),
+            ))
         }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -848,8 +860,16 @@ class MainActivity : AppCompatActivity() {
         val tv = TextView(this).apply {
             text = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT)
             movementMethod = LinkMovementMethod.getInstance()
-            setTextColor(ContextCompat.getColor(context, R.color.text))
-            setLinkTextColor(ContextCompat.getColor(context, R.color.accent))
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(
+                context,
+                com.google.android.material.R.attr.colorOnSurface,
+                ContextCompat.getColor(context, R.color.text),
+            ))
+            setLinkTextColor(com.google.android.material.color.MaterialColors.getColor(
+                context,
+                com.google.android.material.R.attr.colorPrimary,
+                ContextCompat.getColor(context, R.color.accent),
+            ))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setPadding(padH, padV, padH, padV)
         }
