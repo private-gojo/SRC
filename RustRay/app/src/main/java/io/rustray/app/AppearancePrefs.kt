@@ -137,7 +137,6 @@ object AppearancePrefs {
     }
 
     fun applyTheme(activity: androidx.appcompat.app.AppCompatActivity) {
-        applyMode(activity)
         val index = accentIndex(activity)
         if (index >= 0) {
             activity.theme.applyStyle(accentStyles[index], true)
