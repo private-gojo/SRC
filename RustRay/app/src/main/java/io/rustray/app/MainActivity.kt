@@ -117,12 +117,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        AppearancePrefs.applyTheme(this)
+        AppearancePrefs.applyMode(this)
         val savedLang = SettingsStore(this).load().language.tag
         if (AppCompatDelegate.getApplicationLocales().isEmpty) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(savedLang))
         }
         super.onCreate(savedInstanceState)
+        AppearancePrefs.applyTheme(this)
         appliedAppearanceKey = AppearancePrefs.appearanceKey(this)
         VpnState.init(this)
         EventLog.init(this)
