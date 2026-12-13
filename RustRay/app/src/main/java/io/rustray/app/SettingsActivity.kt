@@ -79,6 +79,7 @@ class SettingsActivity : AppCompatActivity() {
         AppearancePrefs.applySystemDynamicColors(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
+        AppearancePrefs.applySystemBars(this)
         AppearanceStyler.apply(findViewById(android.R.id.content), this)
         store = SettingsStore(this)
 
