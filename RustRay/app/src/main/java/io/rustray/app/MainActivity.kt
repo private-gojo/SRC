@@ -146,6 +146,7 @@ class MainActivity : AppCompatActivity() {
         recycler.adapter = adapter
 
         setupDrawer()
+        AppearancePrefs.applySystemBars(this)
         btnAddProfile.setOnClickListener { openEditor(null) }
         btnImportProfile.setOnClickListener { showImportChooser() }
         btnConnect.setOnClickListener { onConnectClicked() }
