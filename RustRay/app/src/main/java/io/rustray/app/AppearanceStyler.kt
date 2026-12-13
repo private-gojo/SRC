@@ -34,15 +34,26 @@ object AppearanceStyler {
         }
 
         dialog.window?.decorView?.let { apply(it, context) }
-        dialog.listView?.post {
-            val list = dialog.listView ?: return@post
-            for (index in 0 until list.childCount) {
-                when (val item = list.getChildAt(index)) {
+        dialog.listView?.let { list ->
+            fun styleItem(item: View) {
+                when (item) {
                     is CheckedTextView -> {
                         item.setTextColor(onSurface)
                         item.checkMarkTintList = ColorStateList.valueOf(accent)
                     }
                     is TextView -> item.setTextColor(onSurface)
+                }
+            }
+            list.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+                override fun onChildViewAdded(parent: View?, child: View?) {
+                    child?.let(::styleItem)
+                }
+
+                override fun onChildViewRemoved(parent: View?, child: View?) = Unit
+            })
+            list.post {
+                for (index in 0 until list.childCount) {
+                    styleItem(list.getChildAt(index))
                 }
             }
         }
