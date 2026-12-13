@@ -6,6 +6,9 @@ import android.graphics.Color
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CompoundButton
+import android.widget.CheckedTextView
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.widget.CompoundButtonCompat
 import com.google.android.material.appbar.MaterialToolbar
@@ -14,6 +17,36 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputLayout
 
 object AppearanceStyler {
+    fun applyDialog(dialog: AlertDialog, context: Context) {
+        val accent = AppearancePrefs.accentColor(context)
+        val onSurface = com.google.android.material.color.MaterialColors.getColor(
+            context,
+            com.google.android.material.R.attr.colorOnSurface,
+            ContextCompat.getColor(context, R.color.text),
+        )
+
+        listOf(
+            AlertDialog.BUTTON_POSITIVE,
+            AlertDialog.BUTTON_NEGATIVE,
+            AlertDialog.BUTTON_NEUTRAL,
+        ).forEach { which ->
+            dialog.getButton(which)?.setTextColor(accent)
+        }
+
+        dialog.window?.decorView?.let { apply(it, context) }
+        dialog.listView?.post {
+            val list = dialog.listView ?: return@post
+            for (index in 0 until list.childCount) {
+                when (val item = list.getChildAt(index)) {
+                    is CheckedTextView -> {
+                        item.setTextColor(onSurface)
+                        item.checkMarkTintList = ColorStateList.valueOf(accent)
+                    }
+                    is TextView -> item.setTextColor(onSurface)
+                }
+            }
+        }
+    }
     fun apply(root: View, context: Context) {
         val accent = AppearancePrefs.accentColor(context)
         val outline = ContextCompat.getColor(context, R.color.outline)
