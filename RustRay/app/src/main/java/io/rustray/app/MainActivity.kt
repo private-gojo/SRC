@@ -432,7 +432,7 @@ class MainActivity : AppCompatActivity() {
                 refreshProfiles()
                 refreshUi()
             }
-            .show()
+            .show().also { AppearanceStyler.applyDialog(it, this) }
     }
 
     private fun onConnectClicked() {
@@ -648,7 +648,7 @@ class MainActivity : AppCompatActivity() {
             .setMessage("$details\n\n${getString(R.string.dialog_import_supported)}")
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.import_action) { _, _ -> importLink(link) }
-            .show()
+            .show().also { AppearanceStyler.applyDialog(it, this) }
     }
 
     private fun readClipboardLink(): String? {
@@ -694,7 +694,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle(R.string.nav_about)
             .setMessage(getString(R.string.about_message, appVersion()))
             .setPositiveButton(R.string.close, null)
-            .show()
+            .show().also { AppearanceStyler.applyDialog(it, this) }
     }
 
     private fun showLogs() {
@@ -763,6 +763,7 @@ class MainActivity : AppCompatActivity() {
         }
         text.text = buildLogsText()
         dialog.show()
+        AppearanceStyler.applyDialog(dialog, this)
     }
 
     private fun buildLogsText(): String {
@@ -817,7 +818,7 @@ class MainActivity : AppCompatActivity() {
                     openRrLauncher.launch(arrayOf("*/*"))
                 }
             }
-            .show()
+            .show().also { AppearanceStyler.applyDialog(it, this) }
     }
 
     private fun maybeHandleIncomingRr(intent: Intent?) {
@@ -895,7 +896,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle(title.ifBlank { getString(R.string.notes_dialog_title) })
             .setView(scroll)
             .setPositiveButton(R.string.close, null)
-            .show()
+            .show().also { AppearanceStyler.applyDialog(it, this) }
     }
 
     private fun showExportRrDialog(profile: Profile) {
@@ -904,6 +905,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val view = layoutInflater.inflate(R.layout.dialog_export_rr, null)
+        AppearanceStyler.apply(view, this)
         val etName = view.findViewById<TextInputEditText>(R.id.etExportName)
         val cbLockServer = view.findViewById<CheckBox>(R.id.cbLockServer)
         val cbLockPayload = view.findViewById<CheckBox>(R.id.cbLockPayload)
@@ -972,7 +974,7 @@ class MainActivity : AppCompatActivity() {
                     toast(getString(R.string.export_failed, detail))
                 }
             }
-            .show()
+            .show().also { AppearanceStyler.applyDialog(it, this) }
     }
 
     companion object {
