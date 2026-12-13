@@ -185,4 +185,27 @@
     <string name="locked_placeholder">Terkunci</string>
     <string name="v2ray_custom_payload">Gunakan payload kustom</string>
     <string name="v2ray_custom_payload_desc">Suntikkan payload HTTP kustom sebelum HTTPUpgrade via bridge lokal</string>
+
+    <string name="add_profile">Tambah Profil</string>
+    <string name="import_config">Impor Konfigurasi</string>
+    <string name="drawer_version">v%1$s</string>
+    <string name="open_navigation">Buka menu navigasi</string>
+    <string name="nav_section_connection">KONEKSI</string>
+    <string name="nav_section_tools">ALAT</string>
+    <string name="nav_section_preferences">PREFERENSI</string>
+    <string name="nav_section_support">DUKUNGAN</string>
+    <string name="nav_subscriptions">Langganan</string>
+    <string name="nav_verify_ip">Periksa IP</string>
+    <string name="nav_host_checker">Pemeriksa Host</string>
+    <string name="nav_split_tunneling">Split Tunneling</string>
+    <string name="nav_telegram_channel">Kanal Telegram</string>
+    <string name="nav_check_updates">Periksa Pembaruan</string>
+    <string name="nav_about">Tentang</string>
+    <string name="nav_appearance">Tampilan</string>
+    <string name="nav_share">Bagikan</string>
+    <string name="share_text">RustRay</string>
+    <string name="about_message">RustRay\nVersi %1$s</string>
+    <string name="copy">Salin</string>
+    <string name="logs_copied">Log disalin ke papan klip.</string>
+    <string name="logs_cleared">Log dihapus.</string>
 </resources>
