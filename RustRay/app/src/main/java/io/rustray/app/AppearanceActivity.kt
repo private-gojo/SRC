@@ -141,10 +141,11 @@ class AppearanceActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER
                 textSize = 18f
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.WHITE)
+                val swatchColor = color ?: AppearancePrefs.accentColor(this@AppearanceActivity)
+                setTextColor(AppearancePrefs.contrastForeground(swatchColor))
                 background = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(color ?: AppearancePrefs.accentColor(this@AppearanceActivity))
+                    setColor(swatchColor)
                     setStroke(dp(if (selected) 3 else 1), if (selected) ContextCompat.getColor(this@AppearanceActivity, R.color.text) else ContextCompat.getColor(this@AppearanceActivity, R.color.outline))
                 }
             }
