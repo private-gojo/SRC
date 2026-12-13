@@ -91,8 +91,9 @@ class EditProfileActivity : AppCompatActivity() {
     private val vmessSecurities = listOf("auto", "aes-128-gcm", "chacha20-poly1305")
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        AppearancePrefs.applyTheme(this)
+        AppearancePrefs.applyMode(this)
         super.onCreate(savedInstanceState)
+        AppearancePrefs.applyTheme(this)
         setContentView(R.layout.activity_edit_profile)
         AppearancePrefs.applySystemBars(this)
         store = ProfileStore(this)
