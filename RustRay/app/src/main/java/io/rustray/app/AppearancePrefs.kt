@@ -45,6 +45,49 @@ object AppearancePrefs {
         ) else accents[index].hex.toInt()
     }
 
+
+    fun contrastForeground(background: Int): Int {
+        val blackContrast = contrastRatio(android.graphics.Color.BLACK, background)
+        val whiteContrast = contrastRatio(android.graphics.Color.WHITE, background)
+        return if (blackContrast >= whiteContrast) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+    }
+
+    fun accessibleAccent(context: Context, background: Int): Int {
+        val accent = accentColor(context)
+        if (contrastRatio(accent, background) >= 4.5f) return accent
+
+        val target = contrastForeground(background)
+        var low = 0f
+        var high = 1f
+        repeat(16) {
+            val middle = (low + high) / 2f
+            val candidate = blend(accent, target, middle)
+            if (contrastRatio(candidate, background) >= 4.5f) {
+                high = middle
+            } else {
+                low = middle
+            }
+        }
+        return blend(accent, target, high)
+    }
+
+    private fun contrastRatio(first: Int, second: Int): Float {
+        val firstLuminance = android.graphics.Color.luminance(first)
+        val secondLuminance = android.graphics.Color.luminance(second)
+        val lighter = maxOf(firstLuminance, secondLuminance)
+        val darker = minOf(firstLuminance, secondLuminance)
+        return (lighter + 0.05f) / (darker + 0.05f)
+    }
+
+    private fun blend(start: Int, end: Int, fraction: Float): Int {
+        val inverse = 1f - fraction
+        return android.graphics.Color.rgb(
+            (android.graphics.Color.red(start) * inverse + android.graphics.Color.red(end) * fraction).toInt(),
+            (android.graphics.Color.green(start) * inverse + android.graphics.Color.green(end) * fraction).toInt(),
+            (android.graphics.Color.blue(start) * inverse + android.graphics.Color.blue(end) * fraction).toInt(),
+        )
+    }
+
     fun adaptiveTint(context: Context, fraction: Float = 0.90f): Int {
         val color = accentColor(context)
         val isDark = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
