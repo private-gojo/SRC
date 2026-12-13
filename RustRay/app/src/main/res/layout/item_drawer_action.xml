@@ -11,5 +11,5 @@
     android:includeFontPadding="false"
     android:paddingStart="20dp"
     android:paddingEnd="16dp"
-    android:textColor="@color/text"
+    android:textColor="?attr/colorOnSurface"
     android:textSize="13sp" />
