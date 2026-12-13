@@ -3,7 +3,7 @@
     android:layout_width="264dp"
     android:layout_height="match_parent"
     android:layout_gravity="start"
-    android:background="@color/surface"
+    android:background="?attr/colorSurface"
     android:elevation="16dp"
     android:fillViewport="true"
     android:scrollbars="none">
