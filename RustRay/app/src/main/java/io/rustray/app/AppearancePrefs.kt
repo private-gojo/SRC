@@ -128,6 +128,26 @@ object AppearancePrefs {
         }
     }
 
+    fun applySystemBars(activity: androidx.appcompat.app.AppCompatActivity) {
+        val window = activity.window
+        val background = com.google.android.material.color.MaterialColors.getColor(
+            activity,
+            android.R.attr.colorBackground,
+            androidx.core.content.ContextCompat.getColor(activity, R.color.bg),
+        )
+        val lightBackground = android.graphics.Color.luminance(background) > 0.179f
+
+        window.navigationBarColor = if (
+            lightBackground && android.os.Build.VERSION.SDK_INT < 26
+        ) {
+            android.graphics.Color.BLACK
+        } else {
+            background
+        }
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            .isAppearanceLightNavigationBars = lightBackground
+    }
+
     fun applyMode(context: Context) {
         AppCompatDelegate.setDefaultNightMode(when (mode(context)) {
             "light" -> AppCompatDelegate.MODE_NIGHT_NO
