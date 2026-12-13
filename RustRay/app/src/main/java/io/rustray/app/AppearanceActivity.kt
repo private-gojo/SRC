@@ -21,8 +21,9 @@ class AppearanceActivity : AppCompatActivity() {
     private val modes = listOf("system" to "System", "light" to "Light", "dark" to "Dark")
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        AppearancePrefs.applyTheme(this)
+        AppearancePrefs.applyMode(this)
         super.onCreate(savedInstanceState)
+        AppearancePrefs.applyTheme(this)
 
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
