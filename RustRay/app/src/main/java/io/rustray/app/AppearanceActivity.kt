@@ -87,6 +87,33 @@ class AppearanceActivity : AppCompatActivity() {
             setTextColor(ContextCompat.getColor(this@AppearanceActivity, R.color.text_dim))
         })
 
+        val removeColor = TextView(this).apply {
+            text = "×  Remove Color"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(ContextCompat.getColor(this@AppearanceActivity, R.color.text))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = dp(10).toFloat()
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(1), ContextCompat.getColor(this@AppearanceActivity, R.color.outline))
+            }
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Remove custom accent color and use System colors"
+            setOnClickListener {
+                AppearancePrefs.saveAccent(this@AppearanceActivity, -1)
+                Toast.makeText(this@AppearanceActivity, "Custom color removed", Toast.LENGTH_SHORT).show()
+                recreate()
+            }
+        }
+        content.addView(removeColor, LinearLayout.LayoutParams(-2, -2).apply {
+            topMargin = dp(10)
+            bottomMargin = dp(4)
+        })
+
         val grid = GridLayout(this).apply {
             columnCount = 5
             useDefaultMargins = false
