@@ -195,7 +195,7 @@ class MainActivity : AppCompatActivity() {
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = window.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
 
-        toolbar.navigationIcon?.mutate()?.setTint(Color.WHITE)
+        toolbar.navigationIcon?.mutate()?.setTint(if (Color.luminance(accent) > 0.179f) Color.BLACK else Color.WHITE)
         findViewById<View>(R.id.cardStatus).elevation = 8f * resources.displayMetrics.density
         tvUpRate.setTextColor(accent)
         tvDownRate.setTextColor(accent)
@@ -230,8 +230,8 @@ class MainActivity : AppCompatActivity() {
     private fun setupDrawer() {
         tvDrawerVersion.text = getString(R.string.drawer_version, appVersion())
         toolbar.setNavigationIcon(R.drawable.ic_nav_menu)
-        val isLight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES
-        toolbar.navigationIcon?.mutate()?.setTint(if (isLight) Color.WHITE else AppearancePrefs.accentColor(this))
+        val accent = AppearancePrefs.accentColor(this)
+        toolbar.navigationIcon?.mutate()?.setTint(if (Color.luminance(accent) > 0.179f) Color.BLACK else Color.WHITE)
         toolbar.setNavigationContentDescription(R.string.open_navigation)
         toolbar.setNavigationOnClickListener {
             drawerLayout.openDrawer(GravityCompat.START)
