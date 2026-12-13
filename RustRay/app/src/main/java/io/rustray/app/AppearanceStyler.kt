@@ -9,6 +9,7 @@ import android.widget.CompoundButton
 import androidx.core.content.ContextCompat
 import androidx.core.widget.CompoundButtonCompat
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputLayout
 
@@ -62,6 +63,32 @@ object AppearanceStyler {
                     ),
                 )
                 view.setEndIconTintList(ColorStateList.valueOf(accent))
+            }
+            is MaterialSwitch -> {
+                val checked = intArrayOf(android.R.attr.state_checked)
+                val unchecked = intArrayOf()
+                val onAccent = com.google.android.material.color.MaterialColors.getColor(
+                    view,
+                    com.google.android.material.R.attr.colorOnPrimary,
+                    Color.WHITE,
+                )
+                val surfaceVariant = com.google.android.material.color.MaterialColors.getColor(
+                    view,
+                    com.google.android.material.R.attr.colorSurfaceVariant,
+                    outline,
+                )
+                view.setThumbTintList(
+                    ColorStateList(
+                        arrayOf(checked, unchecked),
+                        intArrayOf(onAccent, outline),
+                    ),
+                )
+                view.setTrackTintList(
+                    ColorStateList(
+                        arrayOf(checked, unchecked),
+                        intArrayOf(accent, surfaceVariant),
+                    ),
+                )
             }
             is CompoundButton -> {
                 CompoundButtonCompat.setButtonTintList(view, ColorStateList.valueOf(accent))
