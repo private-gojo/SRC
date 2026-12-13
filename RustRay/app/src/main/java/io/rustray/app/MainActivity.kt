@@ -197,11 +197,19 @@ class MainActivity : AppCompatActivity() {
 
         toolbar.navigationIcon?.mutate()?.setTint(if (Color.luminance(accent) > 0.179f) Color.BLACK else Color.WHITE)
         findViewById<View>(R.id.cardStatus).elevation = 8f * resources.displayMetrics.density
-        tvUpRate.setTextColor(accent)
-        tvDownRate.setTextColor(accent)
-        btnAddProfile.backgroundTintList = ColorStateList.valueOf(AppearancePrefs.adaptiveTint(this))
-        btnAddProfile.setTextColor(accent)
-        btnAddProfile.iconTint = ColorStateList.valueOf(accent)
+        val surface = com.google.android.material.color.MaterialColors.getColor(
+            this,
+            com.google.android.material.R.attr.colorSurface,
+            ContextCompat.getColor(this, R.color.surface),
+        )
+        val readableAccent = AppearancePrefs.accessibleAccent(this, surface)
+        tvUpRate.setTextColor(readableAccent)
+        tvDownRate.setTextColor(readableAccent)
+        val addBackground = AppearancePrefs.adaptiveTint(this)
+        val addTextColor = AppearancePrefs.accessibleAccent(this, addBackground)
+        btnAddProfile.backgroundTintList = ColorStateList.valueOf(addBackground)
+        btnAddProfile.setTextColor(addTextColor)
+        btnAddProfile.iconTint = ColorStateList.valueOf(addTextColor)
     }
 
     private fun blendWithBackground(color: Int, background: Int, fraction: Float): Int {
