@@ -4,9 +4,9 @@
     <color name="surface">#141A21</color>
     <color name="surface_2">#1C242E</color>
     <color name="surface_3">#232E3A</color>
-    <color name="primary">#B69AF0</color>
-    <color name="on_primary">#1A102B</color>
-    <color name="accent">#7AA2F7</color>
+    <color name="primary">#E6EDF3</color>
+    <color name="on_primary">#0B0F14</color>
+    <color name="accent">#E6EDF3</color>
     <color name="error">#FF6B6B</color>
     <color name="warning">#F5B74E</color>
     <color name="text">#E6EDF3</color>

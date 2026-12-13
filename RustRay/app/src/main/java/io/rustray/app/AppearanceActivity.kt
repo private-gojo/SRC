@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.materialswitch.MaterialSwitch
 
 class AppearanceActivity : AppCompatActivity() {
     private val modes = listOf("system" to "System", "light" to "Light", "dark" to "Dark")
@@ -79,67 +80,42 @@ class AppearanceActivity : AppCompatActivity() {
         }
         content.addView(radioGroup)
 
-        heading("Accent color")
+        heading("Custom accent color")
         content.addView(TextView(this).apply {
-            text = "System theme follows your device Light/Dark setting and uses RustRay's built-in colors. Choose an accent below to customize it."
+            text = "Off uses RustRay's neutral colors. Turn it on to choose and apply a custom accent."
             textSize = 12f
             setTextColor(ContextCompat.getColor(this@AppearanceActivity, R.color.text_dim))
         })
 
-        val removeColor = TextView(this).apply {
-            text = "×  Remove Color"
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
+        val accentSwitch = MaterialSwitch(this).apply {
+            text = "Custom accent color"
+            textSize = 14f
             setTextColor(ContextCompat.getColor(this@AppearanceActivity, R.color.text))
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                cornerRadius = dp(10).toFloat()
-                setColor(Color.TRANSPARENT)
-                setStroke(dp(1), ContextCompat.getColor(this@AppearanceActivity, R.color.outline))
-            }
-            isClickable = true
-            isFocusable = true
-            contentDescription = "Remove custom accent color and use System colors"
-            setOnClickListener {
-                AppearancePrefs.saveAccent(this@AppearanceActivity, -1)
-                Toast.makeText(this@AppearanceActivity, "Custom color removed", Toast.LENGTH_SHORT).show()
+            isChecked = AppearancePrefs.accentEnabled(this@AppearanceActivity)
+            setOnCheckedChangeListener { _, checked ->
+                AppearancePrefs.setAccentEnabled(this@AppearanceActivity, checked)
                 recreate()
             }
         }
-        content.addView(removeColor, LinearLayout.LayoutParams(-2, -2).apply {
-            topMargin = dp(10)
-            bottomMargin = dp(4)
-        })
+        content.addView(accentSwitch, LinearLayout.LayoutParams(-1, dp(52)))
 
         val grid = GridLayout(this).apply {
             columnCount = 5
             useDefaultMargins = false
+            visibility = if (AppearancePrefs.accentEnabled(this@AppearanceActivity)) View.VISIBLE else View.GONE
         }
         val selected = AppearancePrefs.accentIndex(this)
-        val systemCell = makeSwatch("System", null, selected == -1, dp(60)) {
-            AppearancePrefs.saveAccent(this, -1)
-            Toast.makeText(this, "System", Toast.LENGTH_SHORT).show()
-            recreate()
-        }
-        grid.addView(systemCell, GridLayout.LayoutParams().apply {
-            width = 0; height = -2
-            columnSpec = GridLayout.spec(0, 1f)
-            rowSpec = GridLayout.spec(0)
-            setMargins(dp(2), dp(2), dp(2), dp(2))
-        })
         AppearancePrefs.accents.forEachIndexed { index, accent ->
             val cell = makeSwatch(accent.name, accent.hex.toInt(), selected == index, dp(60)) {
                 AppearancePrefs.saveAccent(this, index)
+                AppearancePrefs.setAccentEnabled(this, true)
                 Toast.makeText(this, accent.name, Toast.LENGTH_SHORT).show()
                 recreate()
             }
-            val position = index + 1
             grid.addView(cell, GridLayout.LayoutParams().apply {
                 width = 0; height = -2
-                columnSpec = GridLayout.spec(position % 5, 1f)
-                rowSpec = GridLayout.spec(position / 5)
+                columnSpec = GridLayout.spec(index % 5, 1f)
+                rowSpec = GridLayout.spec(index / 5)
                 setMargins(dp(2), dp(2), dp(2), dp(2))
             })
         }

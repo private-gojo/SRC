@@ -83,6 +83,7 @@ class MainActivity : AppCompatActivity() {
     private var lastSampleAt = 0L
     private var lastPhase = VpnPhase.STOPPED
     private var appliedAccentIndex = -2
+    private var appliedAccentEnabled = false
 
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
@@ -118,7 +119,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AppearancePrefs.applyMode(this)
-        appliedAccentIndex = AppearancePrefs.accentIndex(this)
+        appliedAccentIndex = AppearancePrefs.storedAccentIndex(this)
+        appliedAccentEnabled = AppearancePrefs.accentEnabled(this)
         val savedLang = SettingsStore(this).load().language.tag
         if (AppCompatDelegate.getApplicationLocales().isEmpty) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(savedLang))
@@ -175,27 +177,43 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyMainAppearance() {
         val accent = AppearancePrefs.accentColor(this)
+        val hasAccent = AppearancePrefs.hasActiveAccent(this)
         val appBar = findViewById<com.google.android.material.appbar.AppBarLayout>(R.id.appbar)
-        val isLight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES
-
         val headerBackground = com.google.android.material.color.MaterialColors.getColor(
             this,
             android.R.attr.colorBackground,
             ContextCompat.getColor(this, R.color.bg),
         )
-        val headerMiddle = blendWithBackground(accent, headerBackground, 0.58f)
-        val headerEnd = headerBackground
-        appBar.setBackgroundColor(Color.TRANSPARENT)
-        appBar.background = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(accent, headerMiddle, headerEnd),
-        )
-        toolbar.setBackgroundColor(Color.TRANSPARENT)
-        window.statusBarColor = accent
-        @Suppress("DEPRECATION")
-        window.decorView.systemUiVisibility = window.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
 
-        toolbar.navigationIcon?.mutate()?.setTint(if (Color.luminance(accent) > 0.179f) Color.BLACK else Color.WHITE)
+        appBar.setBackgroundColor(Color.TRANSPARENT)
+        appBar.background = if (hasAccent) {
+            val headerMiddle = blendWithBackground(accent, headerBackground, 0.58f)
+            GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(accent, headerMiddle, headerBackground),
+            )
+        } else {
+            android.graphics.drawable.ColorDrawable(headerBackground)
+        }
+        toolbar.setBackgroundColor(Color.TRANSPARENT)
+
+        val statusBarBackground = if (hasAccent) accent else headerBackground
+        window.statusBarColor = statusBarBackground
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = if (
+            !hasAccent && Color.luminance(statusBarBackground) > 0.179f
+        ) {
+            window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        } else {
+            window.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+        }
+
+        val toolbarIconColor = if (hasAccent) {
+            AppearancePrefs.contrastForeground(accent)
+        } else {
+            ContextCompat.getColor(this, R.color.text)
+        }
+        toolbar.navigationIcon?.mutate()?.setTint(toolbarIconColor)
         findViewById<View>(R.id.cardStatus).elevation = 8f * resources.displayMetrics.density
         val surface = com.google.android.material.color.MaterialColors.getColor(
             this,
@@ -361,9 +379,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        val currentAccentIndex = AppearancePrefs.accentIndex(this)
-        if (currentAccentIndex != appliedAccentIndex) {
+        val currentAccentIndex = AppearancePrefs.storedAccentIndex(this)
+        val currentAccentEnabled = AppearancePrefs.accentEnabled(this)
+        if (currentAccentIndex != appliedAccentIndex || currentAccentEnabled != appliedAccentEnabled) {
             appliedAccentIndex = currentAccentIndex
+            appliedAccentEnabled = currentAccentEnabled
             recreate()
             return
         }

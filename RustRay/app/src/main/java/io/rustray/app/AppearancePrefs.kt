@@ -7,6 +7,7 @@ object AppearancePrefs {
     private const val FILE = "rustray.appearance"
     private const val KEY_MODE = "theme_mode"
     private const val KEY_ACCENT = "accent_color"
+    private const val KEY_ACCENT_ENABLED = "accent_enabled"
 
     data class Accent(val name: String, val hex: Long)
 
@@ -33,8 +34,19 @@ object AppearancePrefs {
     fun mode(context: Context): String =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY_MODE, "system") ?: "system"
 
+    fun storedAccentIndex(context: Context): Int =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getInt(KEY_ACCENT, -1).coerceIn(-1, accents.lastIndex)
+
+    fun accentEnabled(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ACCENT_ENABLED, false)
+
+    fun hasActiveAccent(context: Context): Boolean =
+        accentEnabled(context) && storedAccentIndex(context) >= 0
+
     fun accentIndex(context: Context): Int =
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(KEY_ACCENT, -1).coerceIn(-1, accents.lastIndex)
+        if (hasActiveAccent(context)) storedAccentIndex(context) else -1
 
     fun accentColor(context: Context): Int {
         val index = accentIndex(context)
@@ -111,6 +123,11 @@ object AppearancePrefs {
 
     fun saveAccent(context: Context, index: Int) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt(KEY_ACCENT, index).apply()
+    }
+
+    fun setAccentEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_ACCENT_ENABLED, enabled).apply()
     }
 
     fun applySystemBars(activity: androidx.appcompat.app.AppCompatActivity) {
