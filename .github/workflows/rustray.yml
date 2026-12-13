@@ -1,0 +1,103 @@
+name: Build RustRay Baseline APK
+
+on:
+  push:
+    branches: [rustray]
+    paths:
+      - "RustRay/**"
+      - ".github/workflows/rustray.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rustray-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK and NDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "platform-tools" "platforms;android-33" "build-tools;33.0.2" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: RustRay/rustray-ssh
+
+      - name: Install cargo-ndk
+        run: cargo install --locked cargo-ndk
+
+      - name: Build native SSH libraries
+        working-directory: RustRay/rustray-ssh
+        env:
+          RR_MASTER_SECRET: ${{ secrets.RR_MASTER_SECRET }}
+        run: |
+          cargo ndk -t arm64-v8a -t armeabi-v7a --platform 24 -o ../app/src/main/jniLibs build --release
+          test -f ../app/src/main/jniLibs/arm64-v8a/librustray_ssh.so
+          test -f ../app/src/main/jniLibs/armeabi-v7a/librustray_ssh.so
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build installable debug APKs
+        working-directory: RustRay
+        run: |
+          sed -i '/^android[.]aapt2FromMavenOverride=/d' gradle.properties
+          python3 - <<'PY'
+          from pathlib import Path
+
+          settings = Path("settings.gradle.kts")
+          content = settings.read_text()
+          mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }'
+          if "maven-central.storage-download.googleapis.com" not in content:
+              content = content.replace("mavenCentral()", mirror + "\n        mavenCentral()")
+          if content.count("maven-central.storage-download.googleapis.com") != 2:
+              raise SystemExit("Expected Maven Central mirror in pluginManagement and dependencyResolutionManagement")
+          settings.write_text(content)
+          PY
+          chmod +x ./gradlew
+          set +e
+          ./gradlew --no-daemon :app:lintDebug :app:assembleDebug
+          build_status=$?
+          if [ -f app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt ]; then
+            echo "::group::Full Android lint report"
+            cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+            echo "::endgroup::"
+          fi
+          exit "$build_status"
+
+      - name: Verify APK outputs
+        run: |
+          find RustRay/app/build/outputs/apk/debug -type f -name "*.apk" -print -quit | grep -q .
+          ls -lh RustRay/app/build/outputs/apk/debug/*.apk
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: rustray-baseline-debug-apk
+          path: RustRay/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
