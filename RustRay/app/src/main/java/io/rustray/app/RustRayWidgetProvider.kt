@@ -109,10 +109,10 @@ class RustRayWidgetProvider : AppWidgetProvider() {
             val statusColor = ContextCompat.getColor(
                 context,
                 when (phase) {
-                    VpnPhase.CONNECTED -> R.color.primary
-                    VpnPhase.CONNECTING, VpnPhase.STOPPING -> R.color.warning
-                    VpnPhase.ERROR -> R.color.error
-                    VpnPhase.STOPPED -> R.color.text_dim
+                    VpnPhase.CONNECTED -> R.color.widget_status_connected
+                    VpnPhase.CONNECTING, VpnPhase.STOPPING -> R.color.widget_status_transition
+                    VpnPhase.ERROR -> R.color.widget_status_error
+                    VpnPhase.STOPPED -> R.color.widget_status_stopped
                 },
             )
 
@@ -131,7 +131,7 @@ class RustRayWidgetProvider : AppWidgetProvider() {
             )
             views.setTextColor(
                 R.id.btnWidgetToggle,
-                ContextCompat.getColor(context, if (active) android.R.color.white else R.color.on_primary),
+                ContextCompat.getColor(context, R.color.widget_button_text),
             )
 
             val toggleIntent = Intent(context, RustRayWidgetProvider::class.java).setAction(ACTION_TOGGLE)
