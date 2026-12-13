@@ -98,7 +98,7 @@ class AppearanceActivity : AppCompatActivity() {
             recreate()
         }
         grid.addView(systemCell, GridLayout.LayoutParams().apply {
-            width = 0; height = dp(60)
+            width = 0; height = -2
             columnSpec = GridLayout.spec(0, 1f)
             rowSpec = GridLayout.spec(0)
             setMargins(dp(2), dp(2), dp(2), dp(2))
@@ -111,7 +111,7 @@ class AppearanceActivity : AppCompatActivity() {
             }
             val position = index + 1
             grid.addView(cell, GridLayout.LayoutParams().apply {
-                width = 0; height = dp(60)
+                width = 0; height = -2
                 columnSpec = GridLayout.spec(position % 5, 1f)
                 rowSpec = GridLayout.spec(position / 5)
                 setMargins(dp(2), dp(2), dp(2), dp(2))
@@ -155,7 +155,7 @@ class AppearanceActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER
                 maxLines = 2
                 setTextColor(ContextCompat.getColor(this@AppearanceActivity, R.color.text))
-            }, LinearLayout.LayoutParams(-1, dp(24)))
+            }, LinearLayout.LayoutParams(-1, -2))
         }
     }
 }
