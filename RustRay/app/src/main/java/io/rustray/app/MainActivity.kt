@@ -498,7 +498,11 @@ class MainActivity : AppCompatActivity() {
         val color = when (phase) {
             VpnPhase.CONNECTED -> AppearancePrefs.accentColor(this)
             VpnPhase.CONNECTING, VpnPhase.STOPPING -> ContextCompat.getColor(this, R.color.warning)
-            VpnPhase.ERROR -> ContextCompat.getColor(this, R.color.error)
+            VpnPhase.ERROR -> com.google.android.material.color.MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorError,
+                ContextCompat.getColor(this, R.color.error),
+            )
             VpnPhase.STOPPED -> com.google.android.material.color.MaterialColors.getColor(
                 this,
                 com.google.android.material.R.attr.colorOnSurfaceVariant,
@@ -557,10 +561,22 @@ class MainActivity : AppCompatActivity() {
         }
         btnConnect.isEnabled = phase != VpnPhase.STOPPING
         btnConnect.backgroundTintList = ColorStateList.valueOf(
-            if (active) ContextCompat.getColor(this, R.color.error) else AppearancePrefs.accentColor(this),
+            if (active) com.google.android.material.color.MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorError,
+                ContextCompat.getColor(this, R.color.error),
+            ) else AppearancePrefs.accentColor(this),
         )
         btnConnect.setTextColor(
-            ContextCompat.getColor(this, if (active) android.R.color.white else R.color.on_primary),
+            if (active) com.google.android.material.color.MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorOnError,
+                ContextCompat.getColor(this, android.R.color.white),
+            ) else com.google.android.material.color.MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorOnPrimary,
+                ContextCompat.getColor(this, R.color.on_primary),
+            ),
         )
 
         if (phase != lastPhase) {
