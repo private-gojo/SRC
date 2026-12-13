@@ -495,15 +495,16 @@ class MainActivity : AppCompatActivity() {
     private fun refreshUi() {
         VpnState.syncFromDisk(this)
         val phase = VpnState.phase
-        val color = if (phase == VpnPhase.CONNECTED) AppearancePrefs.accentColor(this) else ContextCompat.getColor(
-            this,
-            when (phase) {
-                VpnPhase.CONNECTED -> R.color.primary
-                VpnPhase.CONNECTING, VpnPhase.STOPPING -> R.color.warning
-                VpnPhase.ERROR -> R.color.error
-                VpnPhase.STOPPED -> R.color.text_dim
-            },
-        )
+        val color = when (phase) {
+            VpnPhase.CONNECTED -> AppearancePrefs.accentColor(this)
+            VpnPhase.CONNECTING, VpnPhase.STOPPING -> ContextCompat.getColor(this, R.color.warning)
+            VpnPhase.ERROR -> ContextCompat.getColor(this, R.color.error)
+            VpnPhase.STOPPED -> com.google.android.material.color.MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorOnSurfaceVariant,
+                ContextCompat.getColor(this, R.color.text_dim),
+            )
+        }
         statusDot.backgroundTintList = ColorStateList.valueOf(color)
         tvStatus.text = when (phase) {
             VpnPhase.STOPPED -> getString(R.string.status_disconnected)
