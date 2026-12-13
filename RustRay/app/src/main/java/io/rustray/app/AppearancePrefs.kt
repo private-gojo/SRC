@@ -113,21 +113,6 @@ object AppearancePrefs {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt(KEY_ACCENT, index).apply()
     }
 
-    fun applySystemDynamicColors(activity: androidx.appcompat.app.AppCompatActivity) {
-        if (accentIndex(activity) == -1 &&
-            com.google.android.material.color.DynamicColors.isDynamicColorAvailable()
-        ) {
-            activity.theme.applyStyle(
-                com.google.android.material.R.style.ThemeOverlay_Material3_DynamicColors_DayNight,
-                true,
-            )
-            activity.theme.applyStyle(
-                R.style.ThemeOverlay_RustRay_System,
-                true,
-            )
-        }
-    }
-
     fun applySystemBars(activity: androidx.appcompat.app.AppCompatActivity) {
         val window = activity.window
         val background = com.google.android.material.color.MaterialColors.getColor(

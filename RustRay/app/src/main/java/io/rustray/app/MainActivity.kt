@@ -119,7 +119,6 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         AppearancePrefs.applyMode(this)
         appliedAccentIndex = AppearancePrefs.accentIndex(this)
-        AppearancePrefs.applySystemDynamicColors(this)
         val savedLang = SettingsStore(this).load().language.tag
         if (AppCompatDelegate.getApplicationLocales().isEmpty) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(savedLang))

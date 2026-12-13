@@ -76,7 +76,6 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AppearancePrefs.applyMode(this)
-        AppearancePrefs.applySystemDynamicColors(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
         AppearancePrefs.applySystemBars(this)

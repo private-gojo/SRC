@@ -22,7 +22,6 @@ class AppearanceActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AppearancePrefs.applyMode(this)
-        AppearancePrefs.applySystemDynamicColors(this)
         super.onCreate(savedInstanceState)
 
         val density = resources.displayMetrics.density
@@ -82,7 +81,7 @@ class AppearanceActivity : AppCompatActivity() {
 
         heading("Accent color")
         content.addView(TextView(this).apply {
-            text = "Uses your device system color palette when supported; otherwise RustRay default purple. System theme follows your device Light/Dark setting."
+            text = "System theme follows your device Light/Dark setting and uses RustRay's built-in colors. Choose an accent below to customize it."
             textSize = 12f
             setTextColor(ContextCompat.getColor(this@AppearanceActivity, R.color.text_dim))
         })
