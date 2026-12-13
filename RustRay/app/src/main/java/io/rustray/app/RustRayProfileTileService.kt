@@ -72,8 +72,8 @@ class RustRayProfileTileService : TileService() {
             .setNegativeButton(R.string.cancel, null)
             .create()
 
-        AppearanceStyler.applyDialog(dialog, this)
         showDialog(dialog)
+        AppearanceStyler.applyDialog(dialog, this)
     }
 
     private fun triggerReconnect(profileId: String) {
