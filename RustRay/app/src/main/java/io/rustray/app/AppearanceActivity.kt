@@ -71,7 +71,11 @@ class AppearanceActivity : AppCompatActivity() {
                 buttonTintList = android.content.res.ColorStateList.valueOf(AppearancePrefs.accentColor(this@AppearanceActivity))
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, 0, 0, 0)
-                setOnClickListener {
+                setOnClickListener { tapped ->
+                    for (index in 0 until radioGroup.childCount) {
+                        val option = radioGroup.getChildAt(index) as? RadioButton
+                        option?.isChecked = option === tapped
+                    }
                     AppearancePrefs.saveMode(this@AppearanceActivity, value)
                     AppearancePrefs.applyMode(this@AppearanceActivity)
                 }
