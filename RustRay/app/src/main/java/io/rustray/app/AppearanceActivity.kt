@@ -119,6 +119,7 @@ class AppearanceActivity : AppCompatActivity() {
         }
         content.addView(grid)
         setContentView(root)
+        AppearancePrefs.applySystemBars(this)
         AppearanceStyler.apply(root, this)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
