@@ -299,7 +299,7 @@ class SettingsActivity : AppCompatActivity() {
                 }
                 updateSplitUi()
             }
-            .show()
+            .show().also { AppearanceStyler.applyDialog(it, this) }
     }
 
     private fun saveSettings() {
