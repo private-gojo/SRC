@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.RustRay" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.RustRay.Base" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
         <item name="colorOnPrimary">@color/on_primary</item>
         <item name="colorPrimaryContainer">@color/surface_3</item>
@@ -22,10 +22,11 @@
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
         <item name="materialCardViewStyle">@style/Widget.RustRay.Card</item>
         <item name="textInputStyle">@style/Widget.RustRay.TextInput</item>
     </style>
+
+    <style name="Theme.RustRay" parent="@style/Theme.RustRay.Base" />
 
     <style name="Widget.RustRay.Card" parent="Widget.Material3.CardView.Filled">
         <item name="cardBackgroundColor">?attr/colorSurface</item>
