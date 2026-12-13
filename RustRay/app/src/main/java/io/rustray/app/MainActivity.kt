@@ -82,6 +82,7 @@ class MainActivity : AppCompatActivity() {
     private var lastDownTotal = -1L
     private var lastSampleAt = 0L
     private var lastPhase = VpnPhase.STOPPED
+    private var appliedAccentIndex = -2
 
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
@@ -117,6 +118,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AppearancePrefs.applyMode(this)
+        appliedAccentIndex = AppearancePrefs.accentIndex(this)
         AppearancePrefs.applySystemDynamicColors(this)
         val savedLang = SettingsStore(this).load().language.tag
         if (AppCompatDelegate.getApplicationLocales().isEmpty) {
@@ -343,6 +345,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        val currentAccentIndex = AppearancePrefs.accentIndex(this)
+        if (currentAccentIndex != appliedAccentIndex) {
+            appliedAccentIndex = currentAccentIndex
+            recreate()
+            return
+        }
         AppearanceStyler.apply(findViewById(android.R.id.content), this)
         applyMainAppearance()
         applyDrawerAppearance()
