@@ -72,6 +72,7 @@ class RustRayProfileTileService : TileService() {
             .setNegativeButton(R.string.cancel, null)
             .create()
 
+        AppearanceStyler.applyDialog(dialog, this)
         showDialog(dialog)
     }
 
