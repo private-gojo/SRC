@@ -687,8 +687,11 @@ class AppVpnService : XrayVpnService() {
     private fun formatUptime(): String {
         val startedAt = VpnState.startedAtElapsed
         val elapsedMs = if (startedAt > 0L) SystemClock.elapsedRealtime() - startedAt else 0L
-        val totalMinutes = elapsedMs.coerceAtLeast(0L) / 60_000L
-        return String.format(Locale.US, "%02d:%02d", totalMinutes / 60, totalMinutes % 60)
+        val totalSeconds = elapsedMs.coerceAtLeast(0L) / 1_000L
+        val hours = totalSeconds / 3_600L
+        val minutes = (totalSeconds % 3_600L) / 60L
+        val seconds = totalSeconds % 60L
+        return String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
     }
 
     private fun formatBytesShort(bytes: Long): String {

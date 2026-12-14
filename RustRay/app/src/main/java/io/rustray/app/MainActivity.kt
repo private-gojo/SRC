@@ -558,7 +558,7 @@ class MainActivity : AppCompatActivity() {
         tvDuration.text = if (phase == VpnPhase.CONNECTED && VpnState.startedAtElapsed > 0) {
             formatUptime(SystemClock.elapsedRealtime() - VpnState.startedAtElapsed)
         } else {
-            "00:00"
+            "00:00:00"
         }
 
         val running = phase == VpnPhase.CONNECTED
@@ -628,8 +628,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun formatUptime(elapsedMs: Long): String {
-        val totalMinutes = elapsedMs.coerceAtLeast(0L) / 60_000L
-        return String.format(Locale.US, "%02d:%02d", totalMinutes / 60, totalMinutes % 60)
+        val totalSeconds = elapsedMs.coerceAtLeast(0L) / 1_000L
+        val hours = totalSeconds / 3_600L
+        val minutes = (totalSeconds % 3_600L) / 60L
+        val seconds = totalSeconds % 60L
+        return String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
     }
 
     private fun resetTraffic() {
