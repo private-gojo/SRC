@@ -19,6 +19,7 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import org.xrayrust.mobile.XrayCoreException
 import org.xrayrust.mobile.XrayNetworkRebindResult
@@ -105,8 +106,8 @@ class AppVpnService : XrayVpnService() {
         if (VpnState.phase == VpnPhase.CONNECTED || VpnState.phase == VpnPhase.CONNECTING) {
             startForegroundCompat(
                 buildNotification(
-                    title = "RustRay · Connected",
-                    text = VpnState.profileName.ifBlank { "VPN connected" },
+                    title = "RustRay · ${formatUptime()}",
+                    text = "↑ UP 0 B/s · ↓ DOWN 0 B/s",
                     ongoing = true,
                     withDisconnect = true,
                 ),
@@ -371,15 +372,14 @@ class AppVpnService : XrayVpnService() {
         } else {
             runCatching { setUnderlyingNetworks(null) }
         }
-        val profile = currentProfile
         VpnState.connected()
         EventLog.info("XRAY", "Core started successfully")
         EventLog.info("VPN", "VPN interface established · tunnel connected")
         syncExternalSurfaces()
         startTrafficTicker()
         val notification = buildNotification(
-            title = "RustRay · Connected",
-            text = profile?.name ?: "VPN connected",
+            title = "RustRay · ${formatUptime()}",
+            text = "↑ UP 0 B/s · ↓ DOWN 0 B/s",
             ongoing = true,
             withDisconnect = true,
         )
@@ -674,15 +674,21 @@ class AppVpnService : XrayVpnService() {
         notifLastDown = down
         notifLastAt = now
 
-        val profileName = currentProfile?.name ?: VpnState.profileName.ifBlank { "VPN" }
-        val text = "↑ ${formatRateShort(upRate)} · ↓ ${formatRateShort(downRate)} | ↑ ${formatBytesShort(up)} · ↓ ${formatBytesShort(down)}"
+        val text = "↑ UP ${formatRateShort(upRate)} · ↓ DOWN ${formatRateShort(downRate)}"
         val notification = buildNotification(
-            title = "RustRay · $profileName",
+            title = "RustRay · ${formatUptime()}",
             text = text,
             ongoing = true,
             withDisconnect = true,
         )
         notifyCompat(NOTIFICATION_ID, notification)
+    }
+
+    private fun formatUptime(): String {
+        val startedAt = VpnState.startedAtElapsed
+        val elapsedMs = if (startedAt > 0L) SystemClock.elapsedRealtime() - startedAt else 0L
+        val totalMinutes = elapsedMs.coerceAtLeast(0L) / 60_000L
+        return String.format(Locale.US, "%02d:%02d", totalMinutes / 60, totalMinutes % 60)
     }
 
     private fun formatBytesShort(bytes: Long): String {

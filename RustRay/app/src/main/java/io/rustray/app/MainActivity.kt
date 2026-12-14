@@ -57,8 +57,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusDot: View
     private lateinit var tvStatus: TextView
     private lateinit var tvDuration: TextView
-    private lateinit var tvProfileName: TextView
-    private lateinit var tvProfileServer: TextView
     private lateinit var tvError: TextView
     private lateinit var tvUpRate: TextView
     private lateinit var tvUpTotal: TextView
@@ -164,8 +162,6 @@ class MainActivity : AppCompatActivity() {
         statusDot = findViewById(R.id.statusDot)
         tvStatus = findViewById(R.id.tvStatus)
         tvDuration = findViewById(R.id.tvDuration)
-        tvProfileName = findViewById(R.id.tvProfileName)
-        tvProfileServer = findViewById(R.id.tvProfileServer)
         tvError = findViewById(R.id.tvError)
         tvUpRate = findViewById(R.id.tvUpRate)
         tvUpTotal = findViewById(R.id.tvUpTotal)
@@ -551,15 +547,6 @@ class MainActivity : AppCompatActivity() {
             },
         )
 
-        val current = cachedProfiles.firstOrNull { it.id == VpnState.profileId } ?: selected
-        val name = when (phase) {
-            VpnPhase.STOPPED -> selected?.name
-            else -> VpnState.profileName.ifBlank { selected?.name }
-        }
-        tvProfileName.text = name ?: getString(R.string.no_profile_selected)
-        tvProfileServer.text = current?.protocol?.label
-            ?: getString(R.string.add_or_import_hint)
-
         val error = VpnState.error
         if (phase == VpnPhase.ERROR && !error.isNullOrBlank()) {
             tvError.text = error
@@ -569,9 +556,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         tvDuration.text = if (phase == VpnPhase.CONNECTED && VpnState.startedAtElapsed > 0) {
-            formatDuration(SystemClock.elapsedRealtime() - VpnState.startedAtElapsed)
+            formatUptime(SystemClock.elapsedRealtime() - VpnState.startedAtElapsed)
         } else {
-            "00:00:00"
+            "00:00"
         }
 
         val running = phase == VpnPhase.CONNECTED
@@ -638,6 +625,11 @@ class MainActivity : AppCompatActivity() {
         tvUpTotal.text = formatBytes(up)
         tvDownTotal.text = formatBytes(down)
         tvConnections.text = getString(R.string.active_connections_fmt, VpnState.activeConnections)
+    }
+
+    private fun formatUptime(elapsedMs: Long): String {
+        val totalMinutes = elapsedMs.coerceAtLeast(0L) / 60_000L
+        return String.format(Locale.US, "%02d:%02d", totalMinutes / 60, totalMinutes % 60)
     }
 
     private fun resetTraffic() {
