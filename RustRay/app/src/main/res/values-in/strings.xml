@@ -12,7 +12,6 @@
     <string name="close">Tutup</string>
     <string name="apply">Terapkan</string>
     <string name="clear">Kosongkan</string>
-    <string name="import_action">Impor</string>
 
     <!-- Main screen -->
     <string name="status_disconnected">Terputus</string>
@@ -34,8 +33,6 @@
     <string name="dialog_delete_title">Hapus profil?</string>
     <string name="toast_add_profile_first">Tambah atau impor profil terlebih dahulu</string>
     <string name="toast_clipboard_no_link">Papan klip tidak berisi tautan vless://, vmess://, atau trojan://</string>
-    <string name="dialog_import_title">Impor dari papan klip?</string>
-    <string name="dialog_import_supported">Hanya tautan VMess, VLESS, dan Trojan yang didukung.</string>
     <string name="toast_imported">Berhasil mengimpor %1$s</string>
     <string name="toast_imported_active">Berhasil mengimpor %1$s, profil aktif tidak berubah</string>
     <string name="toast_import_failed">Impor gagal: %1$s</string>

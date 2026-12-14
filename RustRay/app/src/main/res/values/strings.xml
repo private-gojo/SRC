@@ -34,7 +34,6 @@
     <string name="copy">Copy</string>
     <string name="logs_copied">Logs copied to clipboard.</string>
     <string name="logs_cleared">Logs cleared.</string>
-    <string name="import_action">Import</string>
 
     <!-- Main screen -->
     <string name="status_disconnected">Disconnected</string>
@@ -56,8 +55,6 @@
     <string name="dialog_delete_title">Delete profile?</string>
     <string name="toast_add_profile_first">Add or import a profile first</string>
     <string name="toast_clipboard_no_link">Clipboard does not contain a vless://, vmess:// or trojan:// link</string>
-    <string name="dialog_import_title">Import from clipboard?</string>
-    <string name="dialog_import_supported">Only VMess, VLESS and Trojan links are supported.</string>
     <string name="toast_imported">Imported %1$s</string>
     <string name="toast_imported_active">Imported %1$s, active profile unchanged</string>
     <string name="toast_import_failed">Import failed: %1$s</string>
