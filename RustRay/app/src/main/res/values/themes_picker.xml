@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="rrPickerAccent" format="color" />
+    <attr name="rrPickerOnAccent" format="color" />
+
+    <style name="RR.Picker.HeaderText" parent="@android:style/TextAppearance.Material.Subhead">
+        <item name="android:textColor">?attr/rrPickerOnAccent</item>
+    </style>
+
+    <style name="RR.PickerWidget" parent="@android:style/Widget.Material.DatePicker">
+        <item name="android:headerBackground">?attr/rrPickerAccent</item>
+        <item name="android:headerMonthTextAppearance">@style/RR.Picker.HeaderText</item>
+        <item name="android:headerDayOfMonthTextAppearance">@style/RR.Picker.HeaderText</item>
+        <item name="android:headerYearTextAppearance">@style/RR.Picker.HeaderText</item>
+        <item name="android:calendarTextColor">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="RR.Picker.OnBlack" parent="Theme.MaterialComponents.DayNight.Dialog.Alert">
+        <item name="rrPickerOnAccent">@android:color/black</item>
+        <item name="android:datePickerStyle">@style/RR.PickerWidget</item>
+        <item name="android:colorAccent">?attr/rrPickerAccent</item>
+        <item name="colorAccent">?attr/rrPickerAccent</item>
+        <item name="colorControlActivated">?attr/rrPickerAccent</item>
+    </style>
+
+    <style name="RR.Picker.OnWhite" parent="Theme.MaterialComponents.DayNight.Dialog.Alert">
+        <item name="rrPickerOnAccent">@android:color/white</item>
+        <item name="android:datePickerStyle">@style/RR.PickerWidget</item>
+        <item name="android:colorAccent">?attr/rrPickerAccent</item>
+        <item name="colorAccent">?attr/rrPickerAccent</item>
+        <item name="colorControlActivated">?attr/rrPickerAccent</item>
+    </style>
+
+    <style name="RR.Picker.A00" parent="@style/RR.Picker.OnWhite">
+        <item name="rrPickerAccent">#344B8E</item>
+    </style>
+
+    <style name="RR.Picker.A01" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#E18A26</item>
+    </style>
+
+    <style name="RR.Picker.A02" parent="@style/RR.Picker.OnWhite">
+        <item name="rrPickerAccent">#C6284B</item>
+    </style>
+
+    <style name="RR.Picker.A03" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#91B83E</item>
+    </style>
+
+    <style name="RR.Picker.A04" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#E87832</item>
+    </style>
+
+    <style name="RR.Picker.A05" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#16A875</item>
+    </style>
+
+    <style name="RR.Picker.A06" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#3478D4</item>
+    </style>
+
+    <style name="RR.Picker.A07" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#36A9E8</item>
+    </style>
+
+    <style name="RR.Picker.A08" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#168AAD</item>
+    </style>
+
+    <style name="RR.Picker.A09" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#258FC5</item>
+    </style>
+
+    <style name="RR.Picker.A10" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#16AFC0</item>
+    </style>
+
+    <style name="RR.Picker.A11" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#16A995</item>
+    </style>
+
+    <style name="RR.Picker.A12" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#43A85D</item>
+    </style>
+
+    <style name="RR.Picker.A13" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#D64F72</item>
+    </style>
+
+    <style name="RR.Picker.A14" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#E36B91</item>
+    </style>
+
+    <style name="RR.Picker.A15" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#C44DBB</item>
+    </style>
+
+    <style name="RR.Picker.A16" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#F06FA9</item>
+    </style>
+
+    <style name="RR.Picker.A17" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#925CFF</item>
+    </style>
+
+    <style name="RR.Picker.A18" parent="@style/RR.Picker.OnWhite">
+        <item name="rrPickerAccent">#8F5CC2</item>
+    </style>
+
+    <style name="RR.Picker.A19" parent="@style/RR.Picker.OnWhite">
+        <item name="rrPickerAccent">#7952D6</item>
+    </style>
+
+    <style name="RR.Picker.A20" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#E36D55</item>
+    </style>
+
+    <style name="RR.Picker.A21" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#D6A12D</item>
+    </style>
+
+    <style name="RR.Picker.A22" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#F2A078</item>
+    </style>
+
+    <style name="RR.Picker.A23" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#52B788</item>
+    </style>
+
+    <style name="RR.Picker.A24" parent="@style/RR.Picker.OnWhite">
+        <item name="rrPickerAccent">#5367D9</item>
+    </style>
+
+    <style name="RR.Picker.A25" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#32845B</item>
+    </style>
+
+    <style name="RR.Picker.A26" parent="@style/RR.Picker.OnWhite">
+        <item name="rrPickerAccent">#A94385</item>
+    </style>
+
+    <style name="RR.Picker.A27" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#A47BE8</item>
+    </style>
+
+    <style name="RR.Picker.A28" parent="@style/RR.Picker.OnWhite">
+        <item name="rrPickerAccent">#A052A0</item>
+    </style>
+
+    <style name="RR.Picker.A29" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#A6A832</item>
+    </style>
+
+    <style name="RR.Picker.A30" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#E6C84F</item>
+    </style>
+
+    <style name="RR.Picker.A31" parent="@style/RR.Picker.OnBlack">
+        <item name="rrPickerAccent">#7D8F32</item>
+    </style>
+</resources>

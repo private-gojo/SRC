@@ -951,8 +951,10 @@ class MainActivity : AppCompatActivity() {
         etExpiry.setOnClickListener {
             val cal = Calendar.getInstance()
             if (expiryEpochMs > 0L) cal.timeInMillis = expiryEpochMs
-            DatePickerDialog(
+            val pickerTheme = datePickerThemes.getOrNull(AppearancePrefs.accentIndex(this)) ?: 0
+            val dialog = DatePickerDialog(
                 this,
+                pickerTheme,
                 { _, year, month, day ->
                     val chosen = Calendar.getInstance().apply {
                         set(year, month, day, 23, 59, 59)
@@ -964,9 +966,21 @@ class MainActivity : AppCompatActivity() {
                 cal.get(Calendar.YEAR),
                 cal.get(Calendar.MONTH),
                 cal.get(Calendar.DAY_OF_MONTH),
-            ).apply {
-                datePicker.minDate = System.currentTimeMillis()
-            }.show()
+            )
+            dialog.datePicker.minDate = System.currentTimeMillis()
+            dialog.show()
+            if (pickerTheme != 0) {
+                val dialogBackground = com.google.android.material.color.MaterialColors.getColor(
+                    dialog.context,
+                    android.R.attr.colorBackgroundFloating,
+                    ContextCompat.getColor(this, R.color.surface),
+                )
+                val buttonColor = AppearancePrefs.accessibleAccent(this, dialogBackground)
+                dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
+                    ?.setTextColor(buttonColor)
+                dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE)
+                    ?.setTextColor(buttonColor)
+            }
         }
         btnClearExpiry.setOnClickListener {
             expiryEpochMs = 0L
@@ -1011,5 +1025,24 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_AUTO_CONNECT = "auto_connect"
+
+        private val datePickerThemes = intArrayOf(
+            R.style.RR_Picker_A00, R.style.RR_Picker_A01,
+            R.style.RR_Picker_A02, R.style.RR_Picker_A03,
+            R.style.RR_Picker_A04, R.style.RR_Picker_A05,
+            R.style.RR_Picker_A06, R.style.RR_Picker_A07,
+            R.style.RR_Picker_A08, R.style.RR_Picker_A09,
+            R.style.RR_Picker_A10, R.style.RR_Picker_A11,
+            R.style.RR_Picker_A12, R.style.RR_Picker_A13,
+            R.style.RR_Picker_A14, R.style.RR_Picker_A15,
+            R.style.RR_Picker_A16, R.style.RR_Picker_A17,
+            R.style.RR_Picker_A18, R.style.RR_Picker_A19,
+            R.style.RR_Picker_A20, R.style.RR_Picker_A21,
+            R.style.RR_Picker_A22, R.style.RR_Picker_A23,
+            R.style.RR_Picker_A24, R.style.RR_Picker_A25,
+            R.style.RR_Picker_A26, R.style.RR_Picker_A27,
+            R.style.RR_Picker_A28, R.style.RR_Picker_A29,
+            R.style.RR_Picker_A30, R.style.RR_Picker_A31,
+        )
     }
 }
