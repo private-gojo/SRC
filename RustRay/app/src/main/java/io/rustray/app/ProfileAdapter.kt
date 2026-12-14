@@ -59,11 +59,14 @@ class ProfileAdapter(
                 expired -> context.getString(R.string.badge_expired)
                 profile.rrLockServer -> context.getString(R.string.badge_locked)
                 else -> buildString {
-                    append(profile.endpoint())
-                    if (profile.rrLockPayload) append(" · ${context.getString(R.string.badge_locked)}")
-                    if (profile.plaintext) append(" · ${context.getString(R.string.badge_no_tls)}")
+                    if (profile.rrLockPayload) append(context.getString(R.string.badge_locked))
+                    if (profile.plaintext) {
+                        if (isNotEmpty()) append(" · ")
+                        append(context.getString(R.string.badge_no_tls))
+                    }
                 }
             }
+            subtitle.visibility = if (subtitle.text.isNullOrEmpty()) View.GONE else View.VISIBLE
             subtitle.setTextColor(
                 if (expired) {
                     com.google.android.material.color.MaterialColors.getColor(

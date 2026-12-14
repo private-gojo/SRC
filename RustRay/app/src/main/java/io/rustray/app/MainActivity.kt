@@ -557,18 +557,8 @@ class MainActivity : AppCompatActivity() {
             else -> VpnState.profileName.ifBlank { selected?.name }
         }
         tvProfileName.text = name ?: getString(R.string.no_profile_selected)
-        tvProfileServer.text = when {
-            phase == VpnPhase.STOPPED -> current?.let { "${it.protocol.label} · ${it.endpoint()}" }
-                ?: getString(R.string.add_or_import_hint)
-
-            VpnState.server.isNotBlank() -> {
-                val label = current?.protocol?.label
-                if (label != null) "$label · ${VpnState.server}" else VpnState.server
-            }
-
-            else -> current?.let { "${it.protocol.label} · ${it.endpoint()}" }
-                ?: getString(R.string.add_or_import_hint)
-        }
+        tvProfileServer.text = current?.protocol?.label
+            ?: getString(R.string.add_or_import_hint)
 
         val error = VpnState.error
         if (phase == VpnPhase.ERROR && !error.isNullOrBlank()) {

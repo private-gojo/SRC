@@ -379,7 +379,7 @@ class AppVpnService : XrayVpnService() {
         startTrafficTicker()
         val notification = buildNotification(
             title = "RustRay · Connected",
-            text = profile?.let { "${it.name} · ${it.endpoint()}" } ?: "VPN connected",
+            text = profile?.name ?: "VPN connected",
             ongoing = true,
             withDisconnect = true,
         )
@@ -549,7 +549,7 @@ class AppVpnService : XrayVpnService() {
         // Leave a dismissible failure notification so a background start is visible.
         val notification = buildNotification(
             title = "RustRay · Connection failed",
-            text = message,
+            text = getString(R.string.status_failed),
             ongoing = false,
             withDisconnect = false,
         )
@@ -587,7 +587,7 @@ class AppVpnService : XrayVpnService() {
     private fun progressNotification(text: String, profile: Profile): Notification =
         buildNotification(
             title = "RustRay · $text",
-            text = "${profile.name} · ${profile.endpoint()}",
+            text = profile.name,
             ongoing = true,
             withDisconnect = true,
         )
