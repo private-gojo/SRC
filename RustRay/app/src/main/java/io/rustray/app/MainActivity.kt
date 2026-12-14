@@ -75,8 +75,6 @@ class MainActivity : AppCompatActivity() {
     private var cachedProfiles: List<Profile> = emptyList()
     private var pendingStartId: String? = null
     private var notificationAsked = false
-    private var suppressClipboardImportUntil = 0L
-    private var lastClipboardPrompt: String? = null
 
     private var lastUpTotal = -1L
     private var lastDownTotal = -1L
@@ -388,7 +386,6 @@ class MainActivity : AppCompatActivity() {
         refreshUi()
         maybeHandleAutoConnect(intent)
         maybeHandleIncomingRr(intent)
-        maybeOfferClipboardImport()
     }
 
     private fun refreshProfiles() {
@@ -482,7 +479,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun beginConnect(profile: Profile) {
         pendingStartId = profile.id
-        suppressClipboardImportUntil = SystemClock.elapsedRealtime() + 10_000L
         val consent = VpnService.prepare(this)
         if (consent != null) {
             consentLauncher.launch(consent)
@@ -663,24 +659,7 @@ class MainActivity : AppCompatActivity() {
             toast(getString(R.string.toast_clipboard_no_link))
             return
         }
-        lastClipboardPrompt = link
         importLink(link)
-    }
-
-    private fun maybeOfferClipboardImport() {
-        if (pendingStartId != null || SystemClock.elapsedRealtime() < suppressClipboardImportUntil) return
-        if (VpnState.phase == VpnPhase.CONNECTED || VpnState.phase == VpnPhase.CONNECTING) return
-        val link = readClipboardLink() ?: return
-        if (link == lastClipboardPrompt) return
-        lastClipboardPrompt = link
-        val details = runCatching { previewOf(link) }.getOrNull()
-            ?: "${link.substringBefore("://").uppercase()} share link"
-        AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_import_title)
-            .setMessage("$details\n\n${getString(R.string.dialog_import_supported)}")
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.import_action) { _, _ -> importLink(link) }
-            .show().also { AppearanceStyler.applyDialog(it, this) }
     }
 
     private fun readClipboardLink(): String? {
@@ -692,12 +671,6 @@ class MainActivity : AppCompatActivity() {
             .find(text)
             ?.value
             ?.trimEnd('.', ',', ';', ')', ']', '}', '"', '\'')
-    }
-
-    private fun previewOf(link: String): String {
-        val parsed = ShareLinkParser.parse(link)
-        val tlsTag = if (parsed.plaintext) " · no TLS" else ""
-        return "${parsed.name}\n${parsed.protocol.label} · ${parsed.endpoint()}$tlsTag"
     }
 
     private fun importLink(link: String) {
