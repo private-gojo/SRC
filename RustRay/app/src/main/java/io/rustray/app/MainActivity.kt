@@ -600,11 +600,15 @@ class MainActivity : AppCompatActivity() {
                 this,
                 com.google.android.material.R.attr.colorOnError,
                 ContextCompat.getColor(this, android.R.color.white),
-            ) else com.google.android.material.color.MaterialColors.getColor(
-                this,
-                com.google.android.material.R.attr.colorOnPrimary,
-                ContextCompat.getColor(this, R.color.on_primary),
-            ),
+            ) else if (AppearancePrefs.hasActiveAccent(this)) {
+                AppearancePrefs.contrastForeground(AppearancePrefs.accentColor(this))
+            } else {
+                com.google.android.material.color.MaterialColors.getColor(
+                    this,
+                    com.google.android.material.R.attr.colorOnPrimary,
+                    ContextCompat.getColor(this, R.color.on_primary),
+                )
+            },
         )
 
         if (phase != lastPhase) {
