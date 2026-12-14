@@ -277,6 +277,8 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.navProfiles).setOnClickListener {
             runAfterDrawerClosed {
+                findViewById<androidx.core.widget.NestedScrollView>(R.id.contentScroll)
+                    ?.smoothScrollTo(0, findViewById<View>(R.id.profilesHeader).top)
                 if (adapter.itemCount > 0) recycler.smoothScrollToPosition(0)
             }
         }
