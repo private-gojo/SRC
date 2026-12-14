@@ -78,9 +78,15 @@ object AppearanceStyler {
     private fun styleTree(view: View, accent: Int, outline: Int, surface: Int, isDark: Boolean) {
         when (view) {
             is MaterialToolbar -> {
-                view.navigationIcon?.mutate()?.setTint(accent)
+                val pageBackground = com.google.android.material.color.MaterialColors.getColor(
+                    view,
+                    android.R.attr.colorBackground,
+                    ContextCompat.getColor(view.context, R.color.bg),
+                )
+                val iconColor = AppearancePrefs.accessibleAccent(view.context, pageBackground)
+                view.navigationIcon?.mutate()?.setTint(iconColor)
                 for (index in 0 until view.menu.size()) {
-                    view.menu.getItem(index).icon?.mutate()?.setTint(accent)
+                    view.menu.getItem(index).icon?.mutate()?.setTint(iconColor)
                 }
             }
             is MaterialButton -> {

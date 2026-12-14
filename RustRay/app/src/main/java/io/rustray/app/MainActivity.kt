@@ -134,7 +134,6 @@ class MainActivity : AppCompatActivity() {
         store = ProfileStore(this)
 
         bindViews()
-        applyMainAppearance()
         applyInsets()
 
         adapter = ProfileAdapter(
@@ -147,6 +146,7 @@ class MainActivity : AppCompatActivity() {
         recycler.adapter = adapter
 
         setupDrawer()
+        applyMainAppearance()
         AppearancePrefs.applySystemBars(this)
         btnAddProfile.setOnClickListener { openEditor(null) }
         btnImportProfile.setOnClickListener { showImportChooser() }
@@ -185,9 +185,9 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.getColor(this, R.color.bg),
         )
 
+        val headerMiddle = blendWithBackground(accent, headerBackground, 0.58f)
         appBar.setBackgroundColor(Color.TRANSPARENT)
         appBar.background = if (hasAccent) {
-            val headerMiddle = blendWithBackground(accent, headerBackground, 0.58f)
             GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(accent, headerMiddle, headerBackground),
@@ -199,17 +199,12 @@ class MainActivity : AppCompatActivity() {
 
         val statusBarBackground = if (hasAccent) accent else headerBackground
         window.statusBarColor = statusBarBackground
-        @Suppress("DEPRECATION")
-        window.decorView.systemUiVisibility = if (
-            !hasAccent && Color.luminance(statusBarBackground) > 0.179f
-        ) {
-            window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        } else {
-            window.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
-        }
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            .isAppearanceLightStatusBars =
+            AppearancePrefs.contrastForeground(statusBarBackground) == Color.BLACK
 
         val toolbarIconColor = if (hasAccent) {
-            AppearancePrefs.contrastForeground(accent)
+            AppearancePrefs.contrastForeground(headerMiddle)
         } else {
             ContextCompat.getColor(this, R.color.text)
         }
@@ -257,8 +252,6 @@ class MainActivity : AppCompatActivity() {
     private fun setupDrawer() {
         tvDrawerVersion.text = getString(R.string.drawer_version, appVersion())
         toolbar.setNavigationIcon(R.drawable.ic_nav_menu)
-        val accent = AppearancePrefs.accentColor(this)
-        toolbar.navigationIcon?.mutate()?.setTint(if (Color.luminance(accent) > 0.179f) Color.BLACK else Color.WHITE)
         toolbar.setNavigationContentDescription(R.string.open_navigation)
         toolbar.setNavigationOnClickListener {
             drawerLayout.openDrawer(GravityCompat.START)
