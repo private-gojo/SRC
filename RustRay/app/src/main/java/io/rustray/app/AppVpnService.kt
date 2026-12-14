@@ -329,6 +329,10 @@ class AppVpnService : XrayVpnService() {
         EventLog.info("STOP", "Disconnect requested")
         connectGeneration.incrementAndGet()
         if (VpnState.phase == VpnPhase.STOPPED || VpnState.phase == VpnPhase.ERROR) {
+            if (VpnState.phase == VpnPhase.STOPPED) {
+                VpnState.stopped()
+                syncExternalSurfaces()
+            }
             stopForegroundCompat()
             stopSelf()
             return
