@@ -4,6 +4,9 @@ import android.content.Context
 import android.os.SystemClock
 import org.json.JSONObject
 import java.io.File
+import java.nio.channels.FileChannel
+import java.nio.channels.FileLock
+import java.nio.file.StandardOpenOption
 
 enum class VpnPhase { STOPPED, CONNECTING, CONNECTED, STOPPING, ERROR }
 
@@ -22,10 +25,51 @@ object VpnState {
     @Volatile
     private var stateFile: File? = null
 
+    @Volatile
+    private var ownerLockChannel: FileChannel? = null
+
+    @Volatile
+    private var ownerFileLock: FileLock? = null
+
     fun init(context: Context) {
         if (stateFile == null) {
             stateFile = File(context.applicationContext.cacheDir, "vpn_state.json")
         }
+    }
+
+    @Synchronized
+    fun acquireServiceOwnership(context: Context): Boolean {
+        init(context)
+        if (ownerFileLock?.isValid == true) return true
+
+        var channel: FileChannel? = null
+        return try {
+            val lockFile = File(context.applicationContext.filesDir, "vpn.owner.lock")
+            channel = FileChannel.open(
+                lockFile.toPath(),
+                StandardOpenOption.CREATE,
+                StandardOpenOption.READ,
+                StandardOpenOption.WRITE,
+            )
+            val lock = channel.lock(0L, Long.MAX_VALUE, false)
+            ownerLockChannel = channel
+            ownerFileLock = lock
+            true
+        } catch (_: Exception) {
+            runCatching { channel?.close() }
+            false
+        }
+    }
+
+    @Synchronized
+    fun releaseServiceOwnership() {
+        val lock = ownerFileLock
+        ownerFileLock = null
+        runCatching { lock?.release() }
+
+        val channel = ownerLockChannel
+        ownerLockChannel = null
+        runCatching { channel?.close() }
     }
 
     @Synchronized
@@ -110,38 +154,78 @@ object VpnState {
     @Synchronized
     fun syncFromDisk(context: Context) {
         init(context)
-        val file = stateFile ?: return
-        if (!file.exists()) return
-        runCatching {
+        if (ownerFileLock?.isValid == true) return
+
+        var readerChannel: FileChannel? = null
+        var readerLock: FileLock? = null
+        try {
+            val lockFile = File(context.applicationContext.filesDir, "vpn.owner.lock")
+            readerChannel = FileChannel.open(
+                lockFile.toPath(),
+                StandardOpenOption.CREATE,
+                StandardOpenOption.READ,
+                StandardOpenOption.WRITE,
+            )
+            readerLock = readerChannel.tryLock(0L, Long.MAX_VALUE, true)
+            if (readerLock == null) {
+                readerChannel.close()
+                readerChannel = null
+            }
+        } catch (_: Exception) {
+            runCatching { readerChannel?.close() }
+            return
+        }
+
+        try {
+            val file = stateFile ?: return
+            if (!file.exists()) {
+                if (readerLock != null) clearStateInMemory()
+                return
+            }
+
             val json = JSONObject(file.readText())
             val parsedPhase = runCatching { VpnPhase.valueOf(json.optString("phase", "STOPPED")) }
                 .getOrDefault(VpnPhase.STOPPED)
-            val started = json.optLong("startedAtElapsed", 0L)
-            // If device rebooted after state file was written, treat stale active state as STOPPED.
-            if (started > SystemClock.elapsedRealtime() + 5000L) {
-                phase = VpnPhase.STOPPED
-                profileId = null
-                profileName = ""
-                server = ""
-                error = null
-                startedAtElapsed = 0L
-                uplinkBytes = 0L
-                downlinkBytes = 0L
-                activeConnections = 0
-                sshStats = ""
+
+            // A shared lock means no VPN service owns the state; active disk state is stale.
+            if (readerLock != null &&
+                (parsedPhase == VpnPhase.CONNECTING ||
+                    parsedPhase == VpnPhase.CONNECTED ||
+                    parsedPhase == VpnPhase.STOPPING)
+            ) {
+                clearStateInMemory()
                 return
             }
+
             phase = parsedPhase
             profileId = json.optString("profileId").takeIf { it.isNotEmpty() }
             profileName = json.optString("profileName")
             server = json.optString("server")
             error = json.optString("error").takeIf { it.isNotEmpty() }
-            startedAtElapsed = started
+            startedAtElapsed = json.optLong("startedAtElapsed", 0L)
             uplinkBytes = json.optLong("uplinkBytes", 0L)
             downlinkBytes = json.optLong("downlinkBytes", 0L)
             activeConnections = json.optInt("activeConnections", 0)
             sshStats = json.optString("sshStats")
+        } catch (_: Exception) {
+            // A read or parse failure must not be treated as proof of a stale VPN state.
+        } finally {
+            runCatching { readerLock?.release() }
+            runCatching { readerChannel?.close() }
         }
+    }
+
+    private fun clearStateInMemory() {
+        phase = VpnPhase.STOPPED
+        error = null
+        startedAtElapsed = 0L
+        profileId = null
+        profileName = ""
+        server = ""
+        uplinkBytes = 0L
+        downlinkBytes = 0L
+        activeConnections = 0
+        sshStats = ""
     }
 
     private fun persist() {

@@ -54,16 +54,29 @@ class AppVpnService : XrayVpnService() {
         }
     }
 
+    private var ownsVpnStateLock = false
+
     override fun onCreate() {
         super.onCreate()
         VpnState.init(this)
         EventLog.init(this)
+        if (!VpnState.acquireServiceOwnership(this)) {
+            EventLog.error("SERVICE", "Could not acquire VPN state ownership lock")
+            stopSelf()
+            return
+        }
+        ownsVpnStateLock = true
+        VpnState.stopped()
         instance = this
         createChannel()
         EventLog.info("SERVICE", "VPN service created")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!ownsVpnStateLock) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val action = intent?.action?.substringAfterLast('.') ?: "UNKNOWN"
         EventLog.debug("SERVICE", "Command received: $action (startId=$startId)")
         when (intent?.action) {
@@ -458,12 +471,19 @@ class AppVpnService : XrayVpnService() {
         stopTrafficTicker()
         RustSshBridge.stop()
         instance = null
-        super.onDestroy()
-        if (VpnState.phase == VpnPhase.CONNECTED ||
-            VpnState.phase == VpnPhase.CONNECTING ||
-            VpnState.phase == VpnPhase.STOPPING
-        ) {
-            VpnState.stopped()
+        try {
+            super.onDestroy()
+            if (VpnState.phase == VpnPhase.CONNECTED ||
+                VpnState.phase == VpnPhase.CONNECTING ||
+                VpnState.phase == VpnPhase.STOPPING
+            ) {
+                VpnState.stopped()
+            }
+        } finally {
+            if (ownsVpnStateLock) {
+                VpnState.releaseServiceOwnership()
+                ownsVpnStateLock = false
+            }
         }
     }
 
