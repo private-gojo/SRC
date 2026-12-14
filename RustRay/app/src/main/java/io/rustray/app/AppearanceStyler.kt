@@ -131,10 +131,19 @@ object AppearanceStyler {
             is MaterialSwitch -> {
                 val checked = intArrayOf(android.R.attr.state_checked)
                 val unchecked = intArrayOf()
-                val onAccent = com.google.android.material.color.MaterialColors.getColor(
+                val onAccent = if (AppearancePrefs.hasActiveAccent(view.context)) {
+                    AppearancePrefs.contrastForeground(accent)
+                } else {
+                    com.google.android.material.color.MaterialColors.getColor(
+                        view,
+                        com.google.android.material.R.attr.colorOnPrimary,
+                        Color.WHITE,
+                    )
+                }
+                val offThumb = com.google.android.material.color.MaterialColors.getColor(
                     view,
-                    com.google.android.material.R.attr.colorOnPrimary,
-                    Color.WHITE,
+                    com.google.android.material.R.attr.colorOnSurfaceVariant,
+                    ContextCompat.getColor(view.context, R.color.text_dim),
                 )
                 val surfaceVariant = com.google.android.material.color.MaterialColors.getColor(
                     view,
@@ -144,7 +153,7 @@ object AppearanceStyler {
                 view.setThumbTintList(
                     ColorStateList(
                         arrayOf(checked, unchecked),
-                        intArrayOf(onAccent, outline),
+                        intArrayOf(onAccent, offThumb),
                     ),
                 )
                 view.setTrackTintList(
