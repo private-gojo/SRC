@@ -43,8 +43,8 @@
     <string name="status_failed">Connection failed</string>
     <string name="no_profile_selected">No profile selected</string>
     <string name="add_or_import_hint">Add a profile or import a share link</string>
-    <string name="label_upload">UPLOAD</string>
-    <string name="label_download">DOWNLOAD</string>
+    <string name="label_upload">↑ UP</string>
+    <string name="label_download">↓ DOWN</string>
     <string name="active_connections_zero">0 active connections</string>
     <string name="active_connections_fmt">%1$d active connections</string>
     <string name="profiles_hint">Tap to select · long-press to delete</string>

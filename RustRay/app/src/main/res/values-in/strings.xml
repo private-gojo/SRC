@@ -21,8 +21,8 @@
     <string name="status_failed">Koneksi gagal</string>
     <string name="no_profile_selected">Belum ada profil dipilih</string>
     <string name="add_or_import_hint">Tambah profil atau impor tautan</string>
-    <string name="label_upload">UNGGAH</string>
-    <string name="label_download">UNDUH</string>
+    <string name="label_upload">↑ UP</string>
+    <string name="label_download">↓ DOWN</string>
     <string name="active_connections_zero">0 koneksi aktif</string>
     <string name="active_connections_fmt">%1$d koneksi aktif</string>
     <string name="profiles_hint">Ketuk untuk pilih · tekan lama untuk hapus</string>
