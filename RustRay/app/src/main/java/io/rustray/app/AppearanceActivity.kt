@@ -91,17 +91,25 @@ class AppearanceActivity : AppCompatActivity() {
             setTextColor(ContextCompat.getColor(this@AppearanceActivity, R.color.text_dim))
         })
 
-        val accentSwitch = MaterialSwitch(this).apply {
+        val accentRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        accentRow.addView(TextView(this).apply {
             text = "Custom accent color"
             textSize = 14f
             setTextColor(ContextCompat.getColor(this@AppearanceActivity, R.color.text))
+        }, LinearLayout.LayoutParams(0, dp(52), 1f))
+
+        val accentSwitch = MaterialSwitch(this).apply {
             isChecked = AppearancePrefs.accentEnabled(this@AppearanceActivity)
             setOnCheckedChangeListener { _, checked ->
                 AppearancePrefs.setAccentEnabled(this@AppearanceActivity, checked)
                 recreate()
             }
         }
-        content.addView(accentSwitch, LinearLayout.LayoutParams(-1, dp(52)))
+        accentRow.addView(accentSwitch, LinearLayout.LayoutParams(-2, dp(52)))
+        content.addView(accentRow, LinearLayout.LayoutParams(-1, dp(52)))
 
         val grid = GridLayout(this).apply {
             columnCount = 5
