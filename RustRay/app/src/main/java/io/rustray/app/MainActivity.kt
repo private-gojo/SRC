@@ -124,6 +124,7 @@ class MainActivity : AppCompatActivity() {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(savedLang))
         }
         super.onCreate(savedInstanceState)
+        pendingStartId = savedInstanceState?.getString(STATE_PENDING_START_ID)
         VpnState.init(this)
         EventLog.init(this)
         VpnState.syncFromDisk(this)
@@ -149,6 +150,11 @@ class MainActivity : AppCompatActivity() {
         btnAddProfile.setOnClickListener { openEditor(null) }
         btnImportProfile.setOnClickListener { showImportChooser() }
         btnConnect.setOnClickListener { onConnectClicked() }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_PENDING_START_ID, pendingStartId)
     }
 
     private fun bindViews() {
@@ -998,6 +1004,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_AUTO_CONNECT = "auto_connect"
+        private const val STATE_PENDING_START_ID = "state_pending_start_id"
 
         private val datePickerThemes = intArrayOf(
             R.style.RR_Picker_A00, R.style.RR_Picker_A01,
