@@ -54,7 +54,6 @@ class ProfileAdapter(
 
             name.text = profile.name
             protocol.text = profile.protocol.label
-            protocol.setTextColor(AppearancePrefs.accentColor(context))
 
             subtitle.text = when {
                 expired -> context.getString(R.string.badge_expired)
@@ -88,13 +87,17 @@ class ProfileAdapter(
                 com.google.android.material.R.attr.colorOutline,
                 ContextCompat.getColor(context, R.color.outline),
             )
-            card.setCardBackgroundColor(
-                if (isSelected) AppearancePrefs.adaptiveTint(context) else com.google.android.material.color.MaterialColors.getColor(
+            val cardColor = if (isSelected) {
+                AppearancePrefs.adaptiveTint(context)
+            } else {
+                com.google.android.material.color.MaterialColors.getColor(
                     context,
                     com.google.android.material.R.attr.colorSurface,
                     ContextCompat.getColor(context, R.color.surface),
-                ),
-            )
+                )
+            }
+            card.setCardBackgroundColor(cardColor)
+            protocol.setTextColor(AppearancePrefs.accessibleAccent(context, cardColor))
 
             card.setOnClickListener { onSelect(profile) }
             edit.visibility = View.VISIBLE

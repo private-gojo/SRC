@@ -215,12 +215,7 @@ class MainActivity : AppCompatActivity() {
         }
         toolbar.navigationIcon?.mutate()?.setTint(toolbarIconColor)
         findViewById<View>(R.id.cardStatus).elevation = 8f * resources.displayMetrics.density
-        val surface = com.google.android.material.color.MaterialColors.getColor(
-            this,
-            com.google.android.material.R.attr.colorSurface,
-            ContextCompat.getColor(this, R.color.surface),
-        )
-        val readableAccent = AppearancePrefs.accessibleAccent(this, surface)
+        val readableAccent = AppearancePrefs.accessibleAccent(this, statusCardColor())
         tvUpRate.setTextColor(readableAccent)
         tvDownRate.setTextColor(readableAccent)
         val addBackground = AppearancePrefs.adaptiveTint(this)
@@ -228,6 +223,12 @@ class MainActivity : AppCompatActivity() {
         btnAddProfile.backgroundTintList = ColorStateList.valueOf(addBackground)
         btnAddProfile.setTextColor(addTextColor)
         btnAddProfile.iconTint = ColorStateList.valueOf(addTextColor)
+    }
+
+    private fun statusCardColor(): Int {
+        val card = findViewById<com.google.android.material.card.MaterialCardView>(R.id.cardStatus)
+        return com.google.android.material.elevation.ElevationOverlayProvider(this)
+            .compositeOverlayWithThemeSurfaceColorIfNeeded(card.cardElevation)
     }
 
     private fun blendWithBackground(color: Int, background: Int, fraction: Float): Int {
@@ -545,7 +546,13 @@ class MainActivity : AppCompatActivity() {
             VpnPhase.STOPPING -> getString(R.string.status_disconnecting)
             VpnPhase.ERROR -> getString(R.string.status_failed)
         }
-        tvStatus.setTextColor(color)
+        tvStatus.setTextColor(
+            if (phase == VpnPhase.CONNECTED) {
+                AppearancePrefs.accessibleAccent(this, statusCardColor())
+            } else {
+                color
+            },
+        )
 
         val current = cachedProfiles.firstOrNull { it.id == VpnState.profileId } ?: selected
         val name = when (phase) {
