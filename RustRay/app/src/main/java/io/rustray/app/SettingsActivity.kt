@@ -75,8 +75,11 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppearancePrefs.applyMode(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
+        AppearancePrefs.applySystemBars(this)
+        AppearanceStyler.apply(findViewById(android.R.id.content), this)
         store = SettingsStore(this)
 
         bindViews()
@@ -296,7 +299,7 @@ class SettingsActivity : AppCompatActivity() {
                 }
                 updateSplitUi()
             }
-            .show()
+            .show().also { AppearanceStyler.applyDialog(it, this) }
     }
 
     private fun saveSettings() {

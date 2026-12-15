@@ -1,16 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#0B0F14</color>
-    <color name="surface">#141A21</color>
-    <color name="surface_2">#1C242E</color>
-    <color name="surface_3">#232E3A</color>
-    <color name="primary">#3DDC97</color>
-    <color name="on_primary">#04140D</color>
-    <color name="accent">#7AA2F7</color>
-    <color name="error">#FF6B6B</color>
-    <color name="warning">#F5B74E</color>
-    <color name="text">#E6EDF3</color>
-    <color name="text_dim">#8B98A5</color>
-    <color name="outline">#2A3542</color>
+    <color name="bg">#F7F5F2</color>
+    <color name="surface">#FDFCFA</color>
+    <color name="surface_2">#F0EDE8</color>
+    <color name="surface_3">#E8E3DC</color>
+    <color name="primary">#18212B</color>
+    <color name="on_primary">#F7F5F2</color>
+    <color name="accent">#18212B</color>
+    <color name="error">#C83E4D</color>
+    <color name="warning">#A96B12</color>
+    <color name="text">#18212B</color>
+    <color name="text_dim">#596775</color>
+    <color name="outline">#DED8CF</color>
+    <color name="widget_status_connected">#3FB950</color>
+    <color name="widget_status_transition">#F5B74E</color>
+    <color name="widget_status_error">#FF6B6B</color>
+    <color name="widget_status_stopped">#8B949E</color>
+    <color name="widget_button_text">#0B0F14</color>
     <color name="transparent">#00000000</color>
 </resources>

@@ -1,10 +1,13 @@
 package io.rustray.app
 
 import android.Manifest
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -13,6 +16,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.View
+import android.widget.ArrayAdapter
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -30,29 +34,31 @@ import java.util.Calendar
 import java.util.Locale
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.floatingactionbutton.FloatingActionButton
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var store: ProfileStore
     private lateinit var adapter: ProfileAdapter
 
+    private lateinit var drawerLayout: DrawerLayout
     private lateinit var toolbar: MaterialToolbar
+    private lateinit var tvDrawerVersion: TextView
     private lateinit var statusDot: View
     private lateinit var tvStatus: TextView
     private lateinit var tvDuration: TextView
-    private lateinit var tvProfileName: TextView
-    private lateinit var tvProfileServer: TextView
     private lateinit var tvError: TextView
     private lateinit var tvUpRate: TextView
     private lateinit var tvUpTotal: TextView
@@ -60,21 +66,20 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvDownTotal: TextView
     private lateinit var tvConnections: TextView
     private lateinit var btnConnect: MaterialButton
-    private lateinit var btnImport: MaterialButton
     private lateinit var recycler: RecyclerView
     private lateinit var tvEmpty: TextView
-    private lateinit var fabAdd: FloatingActionButton
 
     private var selected: Profile? = null
     private var cachedProfiles: List<Profile> = emptyList()
     private var pendingStartId: String? = null
     private var notificationAsked = false
-    private var lastClipboardPrompt: String? = null
 
     private var lastUpTotal = -1L
     private var lastDownTotal = -1L
     private var lastSampleAt = 0L
     private var lastPhase = VpnPhase.STOPPED
+    private var appliedAccentIndex = -2
+    private var appliedAccentEnabled = false
 
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
@@ -109,6 +114,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppearancePrefs.applyMode(this)
+        appliedAccentIndex = AppearancePrefs.storedAccentIndex(this)
+        appliedAccentEnabled = AppearancePrefs.accentEnabled(this)
         val savedLang = SettingsStore(this).load().language.tag
         if (AppCompatDelegate.getApplicationLocales().isEmpty) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(savedLang))
@@ -118,6 +126,7 @@ class MainActivity : AppCompatActivity() {
         EventLog.init(this)
         VpnState.syncFromDisk(this)
         setContentView(R.layout.activity_main)
+        AppearanceStyler.apply(findViewById(android.R.id.content), this)
         store = ProfileStore(this)
 
         bindViews()
@@ -132,39 +141,28 @@ class MainActivity : AppCompatActivity() {
         recycler.layoutManager = LinearLayoutManager(this)
         recycler.adapter = adapter
 
+        setupDrawer()
+        toolbar.inflateMenu(R.menu.main)
+        applyMainAppearance()
+        AppearancePrefs.applySystemBars(this)
         toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
-                R.id.action_import -> {
-                    showImportChooser()
-                    true
-                }
-
-                R.id.action_logs -> {
-                    showLogs()
-                    true
-                }
-
-                R.id.action_settings -> {
-                    startActivity(Intent(this, SettingsActivity::class.java))
-                    true
-                }
-
+                R.id.action_add_profile -> { showAddProfileMenu(); true }
+                R.id.action_clipboard_import -> { showClipboardImportDialog(); true }
+                R.id.action_more -> true
                 else -> false
             }
         }
-
-        fabAdd.setOnClickListener { openEditor(null) }
         btnConnect.setOnClickListener { onConnectClicked() }
-        btnImport.setOnClickListener { showImportChooser() }
     }
 
     private fun bindViews() {
+        drawerLayout = findViewById(R.id.root)
         toolbar = findViewById(R.id.toolbar)
+        tvDrawerVersion = findViewById(R.id.tvDrawerVersion)
         statusDot = findViewById(R.id.statusDot)
         tvStatus = findViewById(R.id.tvStatus)
         tvDuration = findViewById(R.id.tvDuration)
-        tvProfileName = findViewById(R.id.tvProfileName)
-        tvProfileServer = findViewById(R.id.tvProfileServer)
         tvError = findViewById(R.id.tvError)
         tvUpRate = findViewById(R.id.tvUpRate)
         tvUpTotal = findViewById(R.id.tvUpTotal)
@@ -172,10 +170,67 @@ class MainActivity : AppCompatActivity() {
         tvDownTotal = findViewById(R.id.tvDownTotal)
         tvConnections = findViewById(R.id.tvConnections)
         btnConnect = findViewById(R.id.btnConnect)
-        btnImport = findViewById(R.id.btnImport)
         recycler = findViewById(R.id.recyclerProfiles)
         tvEmpty = findViewById(R.id.tvEmpty)
-        fabAdd = findViewById(R.id.fabAdd)
+    }
+
+    private fun applyMainAppearance() {
+        val accent = AppearancePrefs.accentColor(this)
+        val hasAccent = AppearancePrefs.hasActiveAccent(this)
+        val appBar = findViewById<com.google.android.material.appbar.AppBarLayout>(R.id.appbar)
+        val headerBackground = com.google.android.material.color.MaterialColors.getColor(
+            this,
+            android.R.attr.colorBackground,
+            ContextCompat.getColor(this, R.color.bg),
+        )
+
+        val headerMiddle = blendWithBackground(accent, headerBackground, 0.58f)
+        appBar.setBackgroundColor(Color.TRANSPARENT)
+        appBar.background = if (hasAccent) {
+            GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(accent, headerMiddle, headerBackground),
+            )
+        } else {
+            android.graphics.drawable.ColorDrawable(headerBackground)
+        }
+        toolbar.setBackgroundColor(Color.TRANSPARENT)
+
+        val statusBarBackground = if (hasAccent) accent else headerBackground
+        window.statusBarColor = statusBarBackground
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            .isAppearanceLightStatusBars =
+            AppearancePrefs.contrastForeground(statusBarBackground) == Color.BLACK
+
+        val toolbarIconColor = if (hasAccent) {
+            AppearancePrefs.contrastForeground(headerMiddle)
+        } else {
+            ContextCompat.getColor(this, R.color.text)
+        }
+        toolbar.navigationIcon?.mutate()?.setTint(toolbarIconColor)
+        findViewById<View>(R.id.cardStatus).elevation = 8f * resources.displayMetrics.density
+        val readableAccent = AppearancePrefs.accessibleAccent(this, statusCardColor())
+        tvUpRate.setTextColor(readableAccent)
+        tvDownRate.setTextColor(readableAccent)
+        for (index in 0 until toolbar.menu.size()) {
+            toolbar.menu.getItem(index).icon?.mutate()?.setTint(toolbarIconColor)
+        }
+        toolbar.overflowIcon?.mutate()?.setTint(toolbarIconColor)
+    }
+
+    private fun statusCardColor(): Int {
+        val card = findViewById<com.google.android.material.card.MaterialCardView>(R.id.cardStatus)
+        return com.google.android.material.elevation.ElevationOverlayProvider(this)
+            .compositeOverlayWithThemeSurfaceColorIfNeeded(card.cardElevation)
+    }
+
+    private fun blendWithBackground(color: Int, background: Int, fraction: Float): Int {
+        val inverse = 1f - fraction
+        return Color.rgb(
+            (Color.red(color) * inverse + Color.red(background) * fraction).toInt(),
+            (Color.green(color) * inverse + Color.green(background) * fraction).toInt(),
+            (Color.blue(color) * inverse + Color.blue(background) * fraction).toInt(),
+        )
     }
 
     private fun applyInsets() {
@@ -187,6 +242,123 @@ class MainActivity : AppCompatActivity() {
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
+    }
+
+    private fun appVersion(): String =
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"
+
+    private fun setupDrawer() {
+        tvDrawerVersion.text = getString(R.string.drawer_version, appVersion())
+        toolbar.setNavigationIcon(R.drawable.ic_nav_menu)
+        toolbar.setNavigationContentDescription(R.string.open_navigation)
+        toolbar.setNavigationOnClickListener {
+            drawerLayout.openDrawer(GravityCompat.START)
+        }
+
+        bindDrawerItem(R.id.navProfiles, R.string.profiles, R.drawable.ic_list)
+        bindDrawerItem(R.id.navSubscriptions, R.string.nav_subscriptions, R.drawable.ic_download, false)
+        bindDrawerItem(R.id.navLogs, R.string.logs, R.drawable.ic_nav_logs)
+        bindDrawerItem(R.id.navVerifyIp, R.string.nav_verify_ip, R.drawable.ic_check_circle, false)
+        bindDrawerItem(R.id.navHostChecker, R.string.nav_host_checker, R.drawable.ic_nav_globe, false)
+        bindDrawerItem(R.id.navSettings, R.string.settings, R.drawable.ic_settings)
+        bindDrawerItem(R.id.navAppearance, R.string.nav_appearance, R.drawable.ic_nav_appearance)
+        bindDrawerItem(R.id.navSplitTunneling, R.string.nav_split_tunneling, R.drawable.ic_nav_split)
+        bindDrawerItem(R.id.navTelegram, R.string.nav_telegram_channel, R.drawable.ic_nav_send, false)
+        bindDrawerItem(R.id.navUpdates, R.string.nav_check_updates, R.drawable.ic_check, false)
+        bindDrawerItem(R.id.navAbout, R.string.nav_about, R.drawable.ic_nav_info)
+        bindDrawerItem(R.id.navShare, R.string.nav_share, R.drawable.ic_nav_share)
+        applyDrawerAppearance()
+
+        findViewById<View>(R.id.navProfiles).setOnClickListener {
+            runAfterDrawerClosed {
+                findViewById<androidx.core.widget.NestedScrollView>(R.id.contentScroll)
+                    ?.smoothScrollTo(0, findViewById<View>(R.id.profilesHeader).top)
+                if (adapter.itemCount > 0) recycler.smoothScrollToPosition(0)
+            }
+        }
+        findViewById<View>(R.id.navLogs).setOnClickListener {
+            runAfterDrawerClosed { showLogs() }
+        }
+        findViewById<View>(R.id.navSettings).setOnClickListener {
+            runAfterDrawerClosed {
+                startActivity(Intent(this, SettingsActivity::class.java))
+            }
+        }
+        findViewById<View>(R.id.navAppearance).setOnClickListener {
+            runAfterDrawerClosed { startActivity(Intent(this, AppearanceActivity::class.java)) }
+        }
+        findViewById<View>(R.id.navShare).setOnClickListener {
+            runAfterDrawerClosed {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, getString(R.string.share_text))
+                }
+                startActivity(Intent.createChooser(shareIntent, getString(R.string.nav_share)))
+            }
+        }
+        findViewById<View>(R.id.navSplitTunneling).setOnClickListener {
+            runAfterDrawerClosed {
+                startActivity(Intent(this, SettingsActivity::class.java))
+            }
+        }
+        findViewById<View>(R.id.navAbout).setOnClickListener {
+            runAfterDrawerClosed { showAboutDialog() }
+        }
+    }
+
+    private fun bindDrawerItem(viewId: Int, titleRes: Int, iconRes: Int, enabled: Boolean = true) {
+        val item = findViewById<TextView>(viewId)
+        val icon = ContextCompat.getDrawable(this, iconRes)?.mutate()
+        item.setText(titleRes)
+        item.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
+        item.isEnabled = enabled
+        item.isClickable = enabled
+        item.isFocusable = enabled
+        item.alpha = if (enabled) 1f else 0.42f
+        if (!enabled) item.background = null
+    }
+
+    private fun applyDrawerAppearance() {
+        val accent = AppearancePrefs.accentColor(this)
+        val itemIds = intArrayOf(
+            R.id.navProfiles, R.id.navSubscriptions, R.id.navLogs,
+            R.id.navVerifyIp, R.id.navHostChecker, R.id.navSettings,
+            R.id.navAppearance, R.id.navSplitTunneling, R.id.navTelegram,
+            R.id.navUpdates, R.id.navAbout, R.id.navShare,
+        )
+        itemIds.forEach { viewId ->
+            val item = findViewById<TextView>(viewId)
+            val icon = item.compoundDrawablesRelative[0]?.mutate()?.apply { setTint(accent) }
+            item.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
+            item.setTextColor(com.google.android.material.color.MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorOnSurface,
+                ContextCompat.getColor(this, R.color.text),
+            ))
+            item.background = if (item.isEnabled) {
+                android.util.TypedValue().let { value ->
+                    theme.resolveAttribute(android.R.attr.selectableItemBackground, value, true)
+                    ContextCompat.getDrawable(this, value.resourceId)
+                }
+            } else {
+                null
+            }
+            item.elevation = 0f
+        }
+    }
+
+    private fun runAfterDrawerClosed(action: () -> Unit) {
+        if (!drawerLayout.isDrawerOpen(GravityCompat.START)) {
+            action()
+            return
+        }
+        val listener = object : DrawerLayout.SimpleDrawerListener() {
+            override fun onDrawerClosed(drawerView: View) {
+                drawerLayout.removeDrawerListener(this)
+                action()
+            }        }
+        drawerLayout.addDrawerListener(listener)
+        drawerLayout.closeDrawer(GravityCompat.START)
     }
 
     override fun onStart() {
@@ -201,11 +373,21 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        val currentAccentIndex = AppearancePrefs.storedAccentIndex(this)
+        val currentAccentEnabled = AppearancePrefs.accentEnabled(this)
+        if (currentAccentIndex != appliedAccentIndex || currentAccentEnabled != appliedAccentEnabled) {
+            appliedAccentIndex = currentAccentIndex
+            appliedAccentEnabled = currentAccentEnabled
+            recreate()
+            return
+        }
+        AppearanceStyler.apply(findViewById(android.R.id.content), this)
+        applyMainAppearance()
+        applyDrawerAppearance()
         refreshProfiles()
         refreshUi()
         maybeHandleAutoConnect(intent)
         maybeHandleIncomingRr(intent)
-        maybeOfferClipboardImport()
     }
 
     private fun refreshProfiles() {
@@ -271,7 +453,7 @@ class MainActivity : AppCompatActivity() {
                 refreshProfiles()
                 refreshUi()
             }
-            .show()
+            .show().also { AppearanceStyler.applyDialog(it, this) }
     }
 
     private fun onConnectClicked() {
@@ -333,15 +515,20 @@ class MainActivity : AppCompatActivity() {
     private fun refreshUi() {
         VpnState.syncFromDisk(this)
         val phase = VpnState.phase
-        val color = ContextCompat.getColor(
-            this,
-            when (phase) {
-                VpnPhase.CONNECTED -> R.color.primary
-                VpnPhase.CONNECTING, VpnPhase.STOPPING -> R.color.warning
-                VpnPhase.ERROR -> R.color.error
-                VpnPhase.STOPPED -> R.color.text_dim
-            },
-        )
+        val color = when (phase) {
+            VpnPhase.CONNECTED -> AppearancePrefs.accentColor(this)
+            VpnPhase.CONNECTING, VpnPhase.STOPPING -> ContextCompat.getColor(this, R.color.warning)
+            VpnPhase.ERROR -> com.google.android.material.color.MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorError,
+                ContextCompat.getColor(this, R.color.error),
+            )
+            VpnPhase.STOPPED -> com.google.android.material.color.MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorOnSurfaceVariant,
+                ContextCompat.getColor(this, R.color.text_dim),
+            )
+        }
         statusDot.backgroundTintList = ColorStateList.valueOf(color)
         tvStatus.text = when (phase) {
             VpnPhase.STOPPED -> getString(R.string.status_disconnected)
@@ -350,26 +537,13 @@ class MainActivity : AppCompatActivity() {
             VpnPhase.STOPPING -> getString(R.string.status_disconnecting)
             VpnPhase.ERROR -> getString(R.string.status_failed)
         }
-        tvStatus.setTextColor(color)
-
-        val current = cachedProfiles.firstOrNull { it.id == VpnState.profileId } ?: selected
-        val name = when (phase) {
-            VpnPhase.STOPPED -> selected?.name
-            else -> VpnState.profileName.ifBlank { selected?.name }
-        }
-        tvProfileName.text = name ?: getString(R.string.no_profile_selected)
-        tvProfileServer.text = when {
-            phase == VpnPhase.STOPPED -> current?.let { "${it.protocol.label} · ${it.endpoint()}" }
-                ?: getString(R.string.add_or_import_hint)
-
-            VpnState.server.isNotBlank() -> {
-                val label = current?.protocol?.label
-                if (label != null) "$label · ${VpnState.server}" else VpnState.server
-            }
-
-            else -> current?.let { "${it.protocol.label} · ${it.endpoint()}" }
-                ?: getString(R.string.add_or_import_hint)
-        }
+        tvStatus.setTextColor(
+            if (phase == VpnPhase.CONNECTED) {
+                AppearancePrefs.accessibleAccent(this, statusCardColor())
+            } else {
+                color
+            },
+        )
 
         val error = VpnState.error
         if (phase == VpnPhase.ERROR && !error.isNullOrBlank()) {
@@ -380,7 +554,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         tvDuration.text = if (phase == VpnPhase.CONNECTED && VpnState.startedAtElapsed > 0) {
-            formatDuration(SystemClock.elapsedRealtime() - VpnState.startedAtElapsed)
+            formatUptime(SystemClock.elapsedRealtime() - VpnState.startedAtElapsed)
         } else {
             "00:00:00"
         }
@@ -394,10 +568,26 @@ class MainActivity : AppCompatActivity() {
         }
         btnConnect.isEnabled = phase != VpnPhase.STOPPING
         btnConnect.backgroundTintList = ColorStateList.valueOf(
-            ContextCompat.getColor(this, if (active) R.color.error else R.color.primary),
+            if (active) com.google.android.material.color.MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorError,
+                ContextCompat.getColor(this, R.color.error),
+            ) else AppearancePrefs.accentColor(this),
         )
         btnConnect.setTextColor(
-            ContextCompat.getColor(this, if (active) android.R.color.white else R.color.on_primary),
+            if (active) com.google.android.material.color.MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorOnError,
+                ContextCompat.getColor(this, android.R.color.white),
+            ) else if (AppearancePrefs.hasActiveAccent(this)) {
+                AppearancePrefs.contrastForeground(AppearancePrefs.accentColor(this))
+            } else {
+                com.google.android.material.color.MaterialColors.getColor(
+                    this,
+                    com.google.android.material.R.attr.colorOnPrimary,
+                    ContextCompat.getColor(this, R.color.on_primary),
+                )
+            },
         )
 
         if (phase != lastPhase) {
@@ -419,8 +609,7 @@ class MainActivity : AppCompatActivity() {
         val now = SystemClock.elapsedRealtime()
         if (lastUpTotal < 0 || lastDownTotal < 0 || now - lastSampleAt > 5000) {
             tvUpRate.text = formatRate(0)
-            tvDownRate.text = formatRate(0)
-        } else if (lastSampleAt > 0) {
+            tvDownRate.text = formatRate(0)        } else if (lastSampleAt > 0) {
             val elapsedMs = (now - lastSampleAt).coerceAtLeast(1)
             val upRate = ((up - lastUpTotal).coerceAtLeast(0) * 1000) / elapsedMs
             val downRate = ((down - lastDownTotal).coerceAtLeast(0) * 1000) / elapsedMs
@@ -436,6 +625,14 @@ class MainActivity : AppCompatActivity() {
         tvConnections.text = getString(R.string.active_connections_fmt, VpnState.activeConnections)
     }
 
+    private fun formatUptime(elapsedMs: Long): String {
+        val totalSeconds = elapsedMs.coerceAtLeast(0L) / 1_000L
+        val hours = totalSeconds / 3_600L
+        val minutes = (totalSeconds % 3_600L) / 60L
+        val seconds = totalSeconds % 60L
+        return String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+    }
+
     private fun resetTraffic() {
         lastUpTotal = -1L
         lastDownTotal = -1L
@@ -447,29 +644,132 @@ class MainActivity : AppCompatActivity() {
         tvConnections.text = getString(R.string.active_connections_zero)
     }
 
+    private fun showAddProfileMenu() {
+        val anchor = toolbar.findViewById<View>(R.id.action_add_profile) ?: toolbar
+        PopupMenu(this, anchor).apply {
+            menuInflater.inflate(R.menu.add_profile, menu)
+            setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    R.id.action_add_manual -> { openEditor(null); true }
+                    R.id.action_import_file -> { openRrLauncher.launch(arrayOf("*/*")); true }
+                    R.id.action_import_qr -> {
+                        showComingSoonDialog(R.string.menu_import_qr, R.string.placeholder_qr_message)
+                        true
+                    }
+                    R.id.action_add_raw_json -> {
+                        showComingSoonDialog(R.string.menu_add_raw_json, R.string.placeholder_raw_json_message)
+                        true
+                    }
+                    else -> false
+                }
+            }
+            show()
+        }
+    }
+
+    private fun showClipboardImportDialog() {
+        val input = TextInputEditText(this).apply {
+            minLines = 3
+            maxLines = 6
+            gravity = android.view.Gravity.TOP
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            hint = getString(R.string.clipboard_uri_hint)
+            background = null
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setText(readClipboardLink().orEmpty())
+        }
+        val inputCard = com.google.android.material.card.MaterialCardView(this).apply {
+            radius = dp(12).toFloat()
+            strokeWidth = dp(1)
+            strokeColor = ContextCompat.getColor(this@MainActivity, R.color.text_dim)
+            setCardBackgroundColor(com.google.android.material.color.MaterialColors.getColor(
+                this@MainActivity,
+                com.google.android.material.R.attr.colorSurface,
+                ContextCompat.getColor(this@MainActivity, R.color.surface),
+            ))
+            addView(input, android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
+        }
+        val label = TextView(this).apply {
+            setText(R.string.clipboard_uri_label)
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(
+                this@MainActivity,
+                com.google.android.material.R.attr.colorOnSurface,
+                ContextCompat.getColor(this@MainActivity, R.color.text),
+            ))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        }
+        val clear = TextView(this).apply {
+            setText(R.string.clear)
+            setTextColor(AppearancePrefs.accessibleAccent(this@MainActivity, inputCard.cardBackgroundColor.defaultColor))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            isClickable = true
+            isFocusable = true
+            setPadding(dp(12), dp(6), 0, dp(6))
+            setOnClickListener {
+                input.setText("")
+                input.error = null
+            }
+        }
+        val labelRow = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(label, android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(clear)
+        }
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(24), dp(8), dp(24), 0)
+            addView(labelRow)
+            addView(inputCard, android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(8) })
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.clipboard_import_title)
+            .setView(container)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.import_action, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val link = input.text?.toString()?.trim().orEmpty()
+                if (link.isBlank()) {
+                    input.error = getString(R.string.clipboard_link_required)
+                } else {
+                    input.error = null
+                    importLink(link)
+                    dialog.dismiss()
+                }
+            }
+        }
+        dialog.show()
+        AppearanceStyler.applyDialog(dialog, this)
+    }
+
+    private fun showComingSoonDialog(titleRes: Int, messageRes: Int) {
+        AlertDialog.Builder(this)
+            .setTitle(titleRes)
+            .setMessage(messageRes)
+            .setPositiveButton(R.string.close, null)
+            .show().also { AppearanceStyler.applyDialog(it, this) }
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
     private fun importFromClipboard() {
         val link = readClipboardLink()
         if (link == null) {
             toast(getString(R.string.toast_clipboard_no_link))
             return
         }
-        lastClipboardPrompt = link
         importLink(link)
-    }
-
-    private fun maybeOfferClipboardImport() {
-        if (VpnState.phase == VpnPhase.CONNECTED || VpnState.phase == VpnPhase.CONNECTING) return
-        val link = readClipboardLink() ?: return
-        if (link == lastClipboardPrompt) return
-        lastClipboardPrompt = link
-        val details = runCatching { previewOf(link) }.getOrNull()
-            ?: "${link.substringBefore("://").uppercase()} share link"
-        AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_import_title)
-            .setMessage("$details\n\n${getString(R.string.dialog_import_supported)}")
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.import_action) { _, _ -> importLink(link) }
-            .show()
     }
 
     private fun readClipboardLink(): String? {
@@ -481,12 +781,6 @@ class MainActivity : AppCompatActivity() {
             .find(text)
             ?.value
             ?.trimEnd('.', ',', ';', ')', ']', '}', '"', '\'')
-    }
-
-    private fun previewOf(link: String): String {
-        val parsed = ShareLinkParser.parse(link)
-        val tlsTag = if (parsed.plaintext) " · no TLS" else ""
-        return "${parsed.name}\n${parsed.protocol.label} · ${parsed.endpoint()}$tlsTag"
     }
 
     private fun importLink(link: String) {
@@ -509,6 +803,26 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildImportedProfile(link: String): Profile = ShareLinkParser.parse(link)
+
+    private fun showLogs() {
+        val density = resources.displayMetrics.density
+        val text = TextView(this).apply {
+            VpnState.syncFromDisk(this@MainActivity)
+            val sshStats = VpnState.sshStats.ifBlank { RustSshBridge.statsSummary() }
+            text = if (sshStats.isNotBlank()) "$sshStats\n\n${EventLog.dump()}" else EventLog.dump()
+            typeface = android.graphics.Typeface.MONOSPACE
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTextIsSelectable(true)
+            setPadding((16 * density).toInt(), (8 * density).toInt(), (16 * density).toInt(), (8 * density).toInt())
+            setTextColor(ContextCompat.getColor(context, R.color.text))
+        }
+        val scroll = ScrollView(this).apply { addView(text) }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.logs)
+            .setView(scroll)
+            .setPositiveButton(R.string.close, null)
+            .show()
+    }
 
     private fun showLogs() {
         val density = resources.displayMetrics.density
@@ -557,17 +871,26 @@ class MainActivity : AppCompatActivity() {
         val options = arrayOf(
             getString(R.string.import_from_clipboard),
             getString(R.string.import_rr_file),
+            getString(R.string.import_scan_qr_coming_soon),
+            getString(R.string.import_qr_from_image_coming_soon),
         )
+        val adapter = object : ArrayAdapter<String>(
+            this,
+            android.R.layout.simple_list_item_1,
+            options,
+        ) {
+            override fun isEnabled(position: Int): Boolean = position < 2
+        }
         AlertDialog.Builder(this)
             .setTitle(R.string.import_chooser_title)
-            .setItems(options) { _, which ->
+            .setAdapter(adapter) { _, which ->
                 if (which == 0) {
                     importFromClipboard()
-                } else {
+                } else if (which == 1) {
                     openRrLauncher.launch(arrayOf("*/*"))
                 }
             }
-            .show()
+            .show().also { AppearanceStyler.applyDialog(it, this) }
     }
 
     private fun maybeHandleIncomingRr(intent: Intent?) {
@@ -627,8 +950,16 @@ class MainActivity : AppCompatActivity() {
         val tv = TextView(this).apply {
             text = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT)
             movementMethod = LinkMovementMethod.getInstance()
-            setTextColor(ContextCompat.getColor(context, R.color.text))
-            setLinkTextColor(ContextCompat.getColor(context, R.color.accent))
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(
+                context,
+                com.google.android.material.R.attr.colorOnSurface,
+                ContextCompat.getColor(context, R.color.text),
+            ))
+            setLinkTextColor(com.google.android.material.color.MaterialColors.getColor(
+                context,
+                com.google.android.material.R.attr.colorPrimary,
+                ContextCompat.getColor(context, R.color.accent),
+            ))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setPadding(padH, padV, padH, padV)
         }
@@ -637,7 +968,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle(title.ifBlank { getString(R.string.notes_dialog_title) })
             .setView(scroll)
             .setPositiveButton(R.string.close, null)
-            .show()
+            .show().also { AppearanceStyler.applyDialog(it, this) }
     }
 
     private fun showExportRrDialog(profile: Profile) {
@@ -646,13 +977,13 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val view = layoutInflater.inflate(R.layout.dialog_export_rr, null)
+        AppearanceStyler.apply(view, this)
         val etName = view.findViewById<TextInputEditText>(R.id.etExportName)
         val cbLockServer = view.findViewById<CheckBox>(R.id.cbLockServer)
         val cbLockPayload = view.findViewById<CheckBox>(R.id.cbLockPayload)
         val etExpiry = view.findViewById<TextInputEditText>(R.id.etExportExpiry)
         val btnClearExpiry = view.findViewById<View>(R.id.btnClearExpiry)
         val etNotes = view.findViewById<TextInputEditText>(R.id.etExportNotes)
-
         etName.setText(profile.name)
         var expiryEpochMs = 0L
         val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -660,8 +991,10 @@ class MainActivity : AppCompatActivity() {
         etExpiry.setOnClickListener {
             val cal = Calendar.getInstance()
             if (expiryEpochMs > 0L) cal.timeInMillis = expiryEpochMs
-            DatePickerDialog(
+            val pickerTheme = datePickerThemes.getOrNull(AppearancePrefs.accentIndex(this)) ?: 0
+            val dialog = DatePickerDialog(
                 this,
+                pickerTheme,
                 { _, year, month, day ->
                     val chosen = Calendar.getInstance().apply {
                         set(year, month, day, 23, 59, 59)
@@ -673,9 +1006,21 @@ class MainActivity : AppCompatActivity() {
                 cal.get(Calendar.YEAR),
                 cal.get(Calendar.MONTH),
                 cal.get(Calendar.DAY_OF_MONTH),
-            ).apply {
-                datePicker.minDate = System.currentTimeMillis()
-            }.show()
+            )
+            dialog.datePicker.minDate = System.currentTimeMillis()
+            dialog.show()
+            if (pickerTheme != 0) {
+                val dialogBackground = com.google.android.material.color.MaterialColors.getColor(
+                    dialog.context,
+                    android.R.attr.colorBackgroundFloating,
+                    ContextCompat.getColor(this, R.color.surface),
+                )
+                val buttonColor = AppearancePrefs.accessibleAccent(this, dialogBackground)
+                dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
+                    ?.setTextColor(buttonColor)
+                dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE)
+                    ?.setTextColor(buttonColor)
+            }
         }
         btnClearExpiry.setOnClickListener {
             expiryEpochMs = 0L
@@ -715,10 +1060,28 @@ class MainActivity : AppCompatActivity() {
                     toast(getString(R.string.export_failed, detail))
                 }
             }
-            .show()
+            .show().also { AppearanceStyler.applyDialog(it, this) }
     }
 
     companion object {
         const val EXTRA_AUTO_CONNECT = "auto_connect"
+        private val datePickerThemes = intArrayOf(
+            R.style.RR_Picker_A00, R.style.RR_Picker_A01,
+            R.style.RR_Picker_A02, R.style.RR_Picker_A03,
+            R.style.RR_Picker_A04, R.style.RR_Picker_A05,
+            R.style.RR_Picker_A06, R.style.RR_Picker_A07,
+            R.style.RR_Picker_A08, R.style.RR_Picker_A09,
+            R.style.RR_Picker_A10, R.style.RR_Picker_A11,
+            R.style.RR_Picker_A12, R.style.RR_Picker_A13,
+            R.style.RR_Picker_A14, R.style.RR_Picker_A15,
+            R.style.RR_Picker_A16, R.style.RR_Picker_A17,
+            R.style.RR_Picker_A18, R.style.RR_Picker_A19,
+            R.style.RR_Picker_A20, R.style.RR_Picker_A21,
+            R.style.RR_Picker_A22, R.style.RR_Picker_A23,
+            R.style.RR_Picker_A24, R.style.RR_Picker_A25,
+            R.style.RR_Picker_A26, R.style.RR_Picker_A27,
+            R.style.RR_Picker_A28, R.style.RR_Picker_A29,
+            R.style.RR_Picker_A30, R.style.RR_Picker_A31,
+        )
     }
 }

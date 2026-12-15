@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/action_add_manual" android:title="@string/menu_add_profile_manually" />
+    <item android:id="@+id/action_import_file" android:title="@string/menu_import_file" />
+    <item android:id="@+id/action_import_qr" android:title="@string/menu_import_qr" />
+    <item android:id="@+id/action_add_raw_json" android:title="@string/menu_add_raw_json" />
+</menu>

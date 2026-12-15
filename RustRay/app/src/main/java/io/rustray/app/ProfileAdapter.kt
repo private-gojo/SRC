@@ -54,43 +54,62 @@ class ProfileAdapter(
 
             name.text = profile.name
             protocol.text = profile.protocol.label
-            protocol.setTextColor(
-                ContextCompat.getColor(
-                    context,
-                    if (profile.protocol == Protocol.SSH) R.color.primary else R.color.accent,
-                ),
-            )
 
             subtitle.text = when {
                 expired -> context.getString(R.string.badge_expired)
                 profile.rrLockServer -> context.getString(R.string.badge_locked)
                 else -> buildString {
-                    append(profile.endpoint())
-                    if (profile.rrLockPayload) append(" · ${context.getString(R.string.badge_locked)}")
-                    if (profile.plaintext) append(" · ${context.getString(R.string.badge_no_tls)}")
+                    if (profile.rrLockPayload) append(context.getString(R.string.badge_locked))
+                    if (profile.plaintext) {
+                        if (isNotEmpty()) append(" · ")
+                        append(context.getString(R.string.badge_no_tls))
+                    }
                 }
             }
+            subtitle.visibility = if (subtitle.text.isNullOrEmpty()) View.GONE else View.VISIBLE
             subtitle.setTextColor(
-                ContextCompat.getColor(
-                    context,
-                    if (expired) R.color.error else R.color.text_dim,
-                ),
+                if (expired) {
+                    com.google.android.material.color.MaterialColors.getColor(
+                        context,
+                        com.google.android.material.R.attr.colorError,
+                        ContextCompat.getColor(context, R.color.error),
+                    )
+                } else {
+                    com.google.android.material.color.MaterialColors.getColor(
+                        context,
+                        com.google.android.material.R.attr.colorOnSurfaceVariant,
+                        ContextCompat.getColor(context, R.color.text_dim),
+                    )
+                },
             )
 
             selectedBar.visibility = if (isSelected) View.VISIBLE else View.INVISIBLE
-            card.strokeColor = ContextCompat.getColor(
+            selectedBar.backgroundTintList = android.content.res.ColorStateList.valueOf(AppearancePrefs.accentColor(context))
+            card.strokeColor = if (isSelected) AppearancePrefs.accentColor(context) else com.google.android.material.color.MaterialColors.getColor(
                 context,
-                if (isSelected) R.color.primary else R.color.outline,
+                com.google.android.material.R.attr.colorOutline,
+                ContextCompat.getColor(context, R.color.outline),
             )
-            card.setCardBackgroundColor(
-                ContextCompat.getColor(context, if (isSelected) R.color.surface_2 else R.color.surface),
-            )
+            val cardColor = if (isSelected) {
+                AppearancePrefs.adaptiveTint(context)
+            } else {
+                com.google.android.material.color.MaterialColors.getColor(
+                    context,
+                    com.google.android.material.R.attr.colorSurface,
+                    ContextCompat.getColor(context, R.color.surface),
+                )
+            }
+            card.setCardBackgroundColor(cardColor)
+            protocol.setTextColor(AppearancePrefs.accessibleAccent(context, cardColor))
 
             card.setOnClickListener { onSelect(profile) }
-            edit.visibility = View.VISIBLE
-            edit.setOnClickListener { onEdit(profile) }
-            share.visibility = if (profile.isRrLocked) View.GONE else View.VISIBLE
-            share.setOnClickListener { onShare(profile) }
+            val isLocked = profile.isRrLocked
+            edit.visibility = if (isLocked) View.GONE else View.VISIBLE
+            share.visibility = if (isLocked) View.GONE else View.VISIBLE
+            if (!isLocked) {
+                edit.setOnClickListener { onEdit(profile) }
+                share.setOnClickListener { onShare(profile) }
+            }
             delete.setOnClickListener { onDelete(profile) }
         }
     }

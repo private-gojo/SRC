@@ -4,19 +4,19 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
+    android:background="?android:attr/colorBackground"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbarEdit"
         android:layout_width="match_parent"
         android:layout_height="56dp"
-        android:background="@color/bg"
+        android:background="?android:attr/colorBackground"
         android:title="New profile"
-        android:titleTextColor="@color/text"
+        android:titleTextColor="?attr/colorOnSurface"
         app:menu="@menu/edit"
         app:navigationIcon="@drawable/ic_back"
-        app:navigationIconTint="@color/text" />
+        app:navigationIconTint="?attr/colorOnSurface" />
 
     <ScrollView
         android:id="@+id/scrollEdit"
@@ -256,14 +256,14 @@
                 android:layout_marginTop="12dp"
                 android:minHeight="48dp"
                 android:text="@string/ssh_enhanced"
-                android:textColor="@color/text" />
+                android:textColor="?attr/colorOnSurface" />
 
             <TextView
                 android:id="@+id/tvSshEnhancedDesc"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/ssh_enhanced_desc"
-                android:textColor="@color/text_dim"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="12sp" />
 
 
@@ -319,14 +319,14 @@
                 android:layout_marginTop="12dp"
                 android:minHeight="48dp"
                 android:text="@string/v2ray_custom_payload"
-                android:textColor="@color/text" />
+                android:textColor="?attr/colorOnSurface" />
 
             <TextView
                 android:id="@+id/tvV2rayCustomPayloadDesc"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/v2ray_custom_payload_desc"
-                android:textColor="@color/text_dim"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="12sp" />
 
             <com.google.android.material.textfield.TextInputLayout
@@ -495,7 +495,7 @@
                 android:layout_marginTop="22dp"
                 android:lineSpacingExtra="2dp"
                 android:text="Credentials are stored in this app's private storage. The VPN excludes this app from its own tunnel."
-                android:textColor="@color/text_dim"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="11sp" />
         </LinearLayout>
     </ScrollView>
