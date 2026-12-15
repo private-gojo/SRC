@@ -689,11 +689,11 @@ class MainActivity : AppCompatActivity() {
         val inputCard = com.google.android.material.card.MaterialCardView(this).apply {
             radius = dp(12).toFloat()
             strokeWidth = dp(1)
-            strokeColor = ContextCompat.getColor(this, R.color.text_dim)
+            strokeColor = ContextCompat.getColor(this@MainActivity, R.color.text_dim)
             setCardBackgroundColor(com.google.android.material.color.MaterialColors.getColor(
-                this,
+                this@MainActivity,
                 com.google.android.material.R.attr.colorSurface,
-                ContextCompat.getColor(this, R.color.surface),
+                ContextCompat.getColor(this@MainActivity, R.color.surface),
             ))
             addView(input, android.widget.FrameLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
@@ -703,9 +703,9 @@ class MainActivity : AppCompatActivity() {
         val label = TextView(this).apply {
             setText(R.string.clipboard_uri_label)
             setTextColor(com.google.android.material.color.MaterialColors.getColor(
-                this,
+                this@MainActivity,
                 com.google.android.material.R.attr.colorOnSurface,
-                ContextCompat.getColor(this, R.color.text),
+                ContextCompat.getColor(this@MainActivity, R.color.text),
             ))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         }
