@@ -27,6 +27,7 @@ pub type SocketProtector = Arc<dyn Fn(i32) -> bool + Send + Sync>;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(12);
 const MULTI_ADDR_CONNECT_TIMEOUT: Duration = Duration::from_secs(6);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
+const DNS_LOOKUP_TIMEOUT: Duration = Duration::from_secs(10);
 const INSTANT_SPLIT_GAP: Duration = Duration::from_millis(15);
 const DELAY_SPLIT_DURATION: Duration = Duration::from_millis(250);
 const PEEK_SECOND_RESPONSE_TIMEOUT: Duration = Duration::from_millis(250);
@@ -202,7 +203,14 @@ async fn connect_protected_tcp(
     enhanced: bool,
     protector: &SocketProtector,
 ) -> io::Result<TcpStream> {
-    let resolved = lookup_host((host, port)).await?;
+    let resolved = timeout(DNS_LOOKUP_TIMEOUT, lookup_host((host, port)))
+        .await
+        .map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!("DNS lookup timed out ({host}:{port})"),
+            )
+        })??;
     let mut addrs: Vec<SocketAddr> = Vec::new();
     for addr in resolved {
         if !addrs.contains(&addr) {
