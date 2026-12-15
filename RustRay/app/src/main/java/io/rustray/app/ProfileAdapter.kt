@@ -103,10 +103,13 @@ class ProfileAdapter(
             protocol.setTextColor(AppearancePrefs.accessibleAccent(context, cardColor))
 
             card.setOnClickListener { onSelect(profile) }
-            edit.visibility = View.VISIBLE
-            edit.setOnClickListener { onEdit(profile) }
-            share.visibility = if (profile.isRrLocked) View.GONE else View.VISIBLE
-            share.setOnClickListener { onShare(profile) }
+            val isLocked = profile.isRrLocked
+            edit.visibility = if (isLocked) View.GONE else View.VISIBLE
+            share.visibility = if (isLocked) View.GONE else View.VISIBLE
+            if (!isLocked) {
+                edit.setOnClickListener { onEdit(profile) }
+                share.setOnClickListener { onShare(profile) }
+            }
             delete.setOnClickListener { onDelete(profile) }
         }
     }
