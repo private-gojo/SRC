@@ -78,13 +78,16 @@ impl SshPool {
                 }
                 Err(err) => return Err(err),
             };
-            let channel_result = timeout(
+            let channel_result = match timeout(
                 SSH_CHANNEL_OPEN_TIMEOUT,
                 handle.channel_open_direct_tcpip(dst_host, dst_port as u32, "127.0.0.1", 0),
             )
             .await
-            .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "SSH TCP channel open timed out"))?
-            .map_err(|err| io::Error::new(io::ErrorKind::BrokenPipe, err.to_string()));
+            {
+                Ok(Ok(channel)) => Ok(channel),
+                Ok(Err(err)) => Err(io::Error::new(io::ErrorKind::BrokenPipe, err.to_string())),
+                Err(_) => Err(io::Error::new(io::ErrorKind::TimedOut, "SSH TCP channel open timed out")),
+            };
             match channel_result {
                 Ok(ch) => return Ok(ch),
                 Err(err) => {
@@ -124,13 +127,16 @@ impl SshPool {
                 }
                 Err(err) => return Err(err),
             };
-            let channel_result = timeout(
+            let channel_result = match timeout(
                 SSH_CHANNEL_OPEN_TIMEOUT,
                 handle.channel_open_direct_tcpip("127.0.0.1", port as u32, "127.0.0.1", 0),
             )
             .await
-            .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "SSH UDPGW channel open timed out"))?
-            .map_err(|err| io::Error::new(io::ErrorKind::BrokenPipe, err.to_string()));
+            {
+                Ok(Ok(channel)) => Ok(channel),
+                Ok(Err(err)) => Err(io::Error::new(io::ErrorKind::BrokenPipe, err.to_string())),
+                Err(_) => Err(io::Error::new(io::ErrorKind::TimedOut, "SSH UDPGW channel open timed out")),
+            };
             match channel_result {
                 Ok(ch) => {
                     log::info!("UDPGW channel opened to 127.0.0.1:{port}");
