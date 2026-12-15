@@ -34,6 +34,7 @@ import java.util.Calendar
 import java.util.Locale
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
@@ -147,14 +148,9 @@ class MainActivity : AppCompatActivity() {
         AppearancePrefs.applySystemBars(this)
         toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
-                R.id.action_add_profile -> { openEditor(null); true }
+                R.id.action_add_profile -> { showAddProfileMenu(); true }
                 R.id.action_clipboard_import -> { showClipboardImportDialog(); true }
-                R.id.action_import_rr -> { openRrLauncher.launch(arrayOf("*/*")); true }
-                R.id.action_scan_qr -> { showComingSoonDialog(R.string.menu_scan_qr, R.string.placeholder_qr_message); true }
-                R.id.action_qr_image -> { showComingSoonDialog(R.string.menu_qr_image, R.string.placeholder_qr_message); true }
-                R.id.action_import_preview -> { showComingSoonDialog(R.string.menu_import_preview, R.string.placeholder_import_preview_message); true }
-                R.id.action_export_modes -> { showComingSoonDialog(R.string.menu_export_modes, R.string.placeholder_export_modes_message); true }
-                R.id.action_export_destinations -> { showComingSoonDialog(R.string.menu_export_destinations, R.string.placeholder_export_destinations_message); true }
+                R.id.action_more -> true
                 else -> false
             }
         }
@@ -654,6 +650,29 @@ class MainActivity : AppCompatActivity() {
         tvConnections.text = getString(R.string.active_connections_zero)
     }
 
+    private fun showAddProfileMenu() {
+        val anchor = toolbar.findViewById<View>(R.id.action_add_profile) ?: toolbar
+        PopupMenu(this, anchor).apply {
+            menuInflater.inflate(R.menu.add_profile, menu)
+            setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    R.id.action_add_manual -> { openEditor(null); true }
+                    R.id.action_import_file -> { openRrLauncher.launch(arrayOf("*/*")); true }
+                    R.id.action_import_qr -> {
+                        showComingSoonDialog(R.string.menu_import_qr, R.string.placeholder_qr_message)
+                        true
+                    }
+                    R.id.action_add_raw_json -> {
+                        showComingSoonDialog(R.string.menu_add_raw_json, R.string.placeholder_raw_json_message)
+                        true
+                    }
+                    else -> false
+                }
+            }
+            show()
+        }
+    }
+
     private fun showClipboardImportDialog() {
         val input = TextInputEditText(this).apply {
             minLines = 3
@@ -662,33 +681,78 @@ class MainActivity : AppCompatActivity() {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            hint = getString(R.string.clipboard_uri_hint)
+            background = null
+            setPadding(dp(12), dp(12), dp(12), dp(12))
             setText(readClipboardLink().orEmpty())
         }
-        val inputLayout = com.google.android.material.textfield.TextInputLayout(this).apply {
-            hint = getString(R.string.clipboard_link_hint)
-            addView(input, android.widget.LinearLayout.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+        val inputCard = com.google.android.material.card.MaterialCardView(this).apply {
+            radius = dp(12).toFloat()
+            strokeWidth = dp(1)
+            strokeColor = com.google.android.material.color.MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorOutline,
+                ContextCompat.getColor(this, R.color.text_dim),
+            )
+            setCardBackgroundColor(com.google.android.material.color.MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorSurface,
+                ContextCompat.getColor(this, R.color.surface),
             ))
+            addView(input, android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
+        }
+        val label = TextView(this).apply {
+            setText(R.string.clipboard_uri_label)
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorOnSurface,
+                ContextCompat.getColor(this, R.color.text),
+            ))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        }
+        val clear = TextView(this).apply {
+            setText(R.string.clear)
+            setTextColor(AppearancePrefs.accessibleAccent(this@MainActivity, inputCard.cardBackgroundColor.defaultColor))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            isClickable = true
+            isFocusable = true
+            setPadding(dp(12), dp(6), 0, dp(6))
+            setOnClickListener {
+                input.setText("")
+                input.error = null
+            }
+        }
+        val labelRow = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(label, android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(clear)
         }
         val container = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(dp(24), dp(8), dp(24), 0)
-            addView(inputLayout)
+            addView(labelRow)
+            addView(inputCard, android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(8) })
         }
         val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.clipboard_import_title)
             .setView(container)
             .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.import_config, null)
+            .setPositiveButton(R.string.import_action, null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val link = input.text?.toString()?.trim().orEmpty()
                 if (link.isBlank()) {
-                    inputLayout.error = getString(R.string.clipboard_link_required)
+                    input.error = getString(R.string.clipboard_link_required)
                 } else {
-                    inputLayout.error = null
+                    input.error = null
                     importLink(link)
                     dialog.dismiss()
                 }
