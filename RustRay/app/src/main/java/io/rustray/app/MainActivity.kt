@@ -689,11 +689,7 @@ class MainActivity : AppCompatActivity() {
         val inputCard = com.google.android.material.card.MaterialCardView(this).apply {
             radius = dp(12).toFloat()
             strokeWidth = dp(1)
-            strokeColor = com.google.android.material.color.MaterialColors.getColor(
-                this,
-                com.google.android.material.R.attr.colorOutline,
-                ContextCompat.getColor(this, R.color.text_dim),
-            )
+            strokeColor = ContextCompat.getColor(this, R.color.text_dim)
             setCardBackgroundColor(com.google.android.material.color.MaterialColors.getColor(
                 this,
                 com.google.android.material.R.attr.colorSurface,
