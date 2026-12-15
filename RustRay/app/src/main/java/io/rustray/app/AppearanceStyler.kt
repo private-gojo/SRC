@@ -101,12 +101,6 @@ object AppearanceStyler {
                     view.strokeColor = ColorStateList.valueOf(accent)
                     view.setTextColor(readableAccent)
                     view.iconTint = ColorStateList.valueOf(readableAccent)
-                } else if (view.id == R.id.btnAddProfile) {
-                    val tonalBackground = AppearancePrefs.adaptiveTint(view.context, if (isDark) 0.82f else 0.90f)
-                    val readableAccent = AppearancePrefs.accessibleAccent(view.context, tonalBackground)
-                    view.backgroundTintList = ColorStateList.valueOf(tonalBackground)
-                    view.setTextColor(readableAccent)
-                    view.iconTint = ColorStateList.valueOf(readableAccent)
                 } else if (current != null && Color.alpha(current) > 0x20) {
                     val onAccent = AppearancePrefs.contrastForeground(accent)
                     view.backgroundTintList = ColorStateList.valueOf(accent)
