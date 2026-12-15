@@ -86,7 +86,6 @@
                     android:gravity="end"
                     android:maxLines="1"
                     android:paddingStart="12dp"
-                    android:text="example.com:443"
                     android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="12sp" />
             </LinearLayout>
