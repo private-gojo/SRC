@@ -8,7 +8,7 @@
         app:showAsAction="always" />
     <item
         android:id="@+id/action_clipboard_import"
-        android:icon="@drawable/ic_clipboard_import"
+        android:icon="@drawable/ic_add_link"
         android:title="@string/toolbar_clipboard_import"
         app:showAsAction="always" />
     <item
