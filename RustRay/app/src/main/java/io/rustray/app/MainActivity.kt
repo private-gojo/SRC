@@ -804,24 +804,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildImportedProfile(link: String): Profile = ShareLinkParser.parse(link)
 
-    private fun showLogs() {
-        val density = resources.displayMetrics.density
-        val text = TextView(this).apply {
-            VpnState.syncFromDisk(this@MainActivity)
-            val sshStats = VpnState.sshStats.ifBlank { RustSshBridge.statsSummary() }
-            text = if (sshStats.isNotBlank()) "$sshStats\n\n${EventLog.dump()}" else EventLog.dump()
-            typeface = android.graphics.Typeface.MONOSPACE
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setTextIsSelectable(true)
-            setPadding((16 * density).toInt(), (8 * density).toInt(), (16 * density).toInt(), (8 * density).toInt())
-            setTextColor(ContextCompat.getColor(context, R.color.text))
-        }
-        val scroll = ScrollView(this).apply { addView(text) }
+    private fun showAboutDialog() {
         AlertDialog.Builder(this)
-            .setTitle(R.string.logs)
-            .setView(scroll)
+            .setTitle(R.string.nav_about)
+            .setMessage(getString(R.string.about_message, appVersion()))
             .setPositiveButton(R.string.close, null)
-            .show()
+            .show().also { AppearanceStyler.applyDialog(it, this) }
     }
 
     private fun showLogs() {
