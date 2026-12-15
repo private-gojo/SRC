@@ -8,9 +8,14 @@ use russh::client::{self, Handle, Msg};
 use russh::keys::PublicKeyOrCertificate;
 use russh::{cipher, compression, Channel, Preferred};
 use tokio::sync::Mutex;
+use tokio::time::timeout;
 
 use crate::config::SshBridgeConfig;
 use crate::transport::{open_transport, SocketProtector};
+
+const SSH_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
+const SSH_AUTH_TIMEOUT: Duration = Duration::from_secs(20);
+const SSH_CHANNEL_OPEN_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub struct ClientHandler;
 
@@ -73,10 +78,14 @@ impl SshPool {
                 }
                 Err(err) => return Err(err),
             };
-            match handle
-                .channel_open_direct_tcpip(dst_host, dst_port as u32, "127.0.0.1", 0)
-                .await
-            {
+            let channel_result = timeout(
+                SSH_CHANNEL_OPEN_TIMEOUT,
+                handle.channel_open_direct_tcpip(dst_host, dst_port as u32, "127.0.0.1", 0),
+            )
+            .await
+            .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "SSH TCP channel open timed out"))?
+            .map_err(|err| io::Error::new(io::ErrorKind::BrokenPipe, err.to_string()));
+            match channel_result {
                 Ok(ch) => return Ok(ch),
                 Err(err) => {
                     log::warn!("SSH TCP channel open failed (attempt {}): {}", attempt + 1, err);
@@ -115,10 +124,14 @@ impl SshPool {
                 }
                 Err(err) => return Err(err),
             };
-            match handle
-                .channel_open_direct_tcpip("127.0.0.1", port as u32, "127.0.0.1", 0)
-                .await
-            {
+            let channel_result = timeout(
+                SSH_CHANNEL_OPEN_TIMEOUT,
+                handle.channel_open_direct_tcpip("127.0.0.1", port as u32, "127.0.0.1", 0),
+            )
+            .await
+            .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "SSH UDPGW channel open timed out"))?
+            .map_err(|err| io::Error::new(io::ErrorKind::BrokenPipe, err.to_string()));
+            match channel_result {
                 Ok(ch) => {
                     log::info!("UDPGW channel opened to 127.0.0.1:{port}");
                     return Ok(ch);
@@ -185,14 +198,21 @@ impl SshPool {
             ..Default::default()
         });
 
-        let mut session = client::connect_stream(config, stream, ClientHandler)
-            .await
-            .map_err(|e| io::Error::new(io::ErrorKind::ConnectionRefused, format!("SSH handshake failed: {e}")))?;
+        let mut session = timeout(
+            SSH_HANDSHAKE_TIMEOUT,
+            client::connect_stream(config, stream, ClientHandler),
+        )
+        .await
+        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "SSH handshake timed out"))?
+        .map_err(|e| io::Error::new(io::ErrorKind::ConnectionRefused, format!("SSH handshake failed: {e}")))?;
 
-        let auth = session
-            .authenticate_password(&self.cfg.username, &self.cfg.password)
-            .await
-            .map_err(|e| io::Error::new(io::ErrorKind::PermissionDenied, format!("SSH auth error: {e}")))?;
+        let auth = timeout(
+            SSH_AUTH_TIMEOUT,
+            session.authenticate_password(&self.cfg.username, &self.cfg.password),
+        )
+        .await
+        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "SSH authentication timed out"))?
+        .map_err(|e| io::Error::new(io::ErrorKind::PermissionDenied, format!("SSH auth error: {e}")))?;
 
         if !auth.success() {
             return Err(io::Error::new(
