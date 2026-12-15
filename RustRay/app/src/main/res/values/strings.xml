@@ -186,6 +186,8 @@
     <!-- .rr Encrypted Config Export & Import -->
     <string name="profiles_hint_actions">Tap to select · use icons to edit, share or delete</string>
     <string name="import_rr_file">Import .rr file</string>
+    <string name="import_scan_qr_coming_soon">Scan QR (Coming soon)</string>
+    <string name="import_qr_from_image_coming_soon">QR from Image (Coming soon)</string>
     <string name="import_chooser_title">Import Profile</string>
     <string name="export_rr_title">Export Config</string>
     <string name="export_file_name">Config name</string>
