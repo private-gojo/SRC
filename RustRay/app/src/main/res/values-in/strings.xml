@@ -182,4 +182,44 @@
     <string name="locked_placeholder">Terkunci</string>
     <string name="v2ray_custom_payload">Gunakan payload kustom</string>
     <string name="v2ray_custom_payload_desc">Suntikkan payload HTTP kustom sebelum HTTPUpgrade via bridge lokal</string>
+
+    <!-- Main navigation and clipboard import -->
+    <string name="add_profile">Tambah Profil</string>
+    <string name="import_config">Impor Konfigurasi</string>
+    <string name="drawer_version">v%1$s</string>
+    <string name="open_navigation">Buka menu navigasi</string>
+    <string name="nav_section_connection">KONEKSI</string>
+    <string name="nav_section_tools">ALAT</string>
+    <string name="nav_section_preferences">PREFERENSI</string>
+    <string name="nav_section_support">DUKUNGAN</string>
+    <string name="nav_subscriptions">Langganan</string>
+    <string name="nav_verify_ip">Verifikasi IP</string>
+    <string name="nav_host_checker">Pemeriksa Host</string>
+    <string name="nav_split_tunneling">Split Tunneling</string>
+    <string name="nav_telegram_channel">Kanal Telegram</string>
+    <string name="nav_check_updates">Periksa Pembaruan</string>
+    <string name="nav_about">Tentang</string>
+    <string name="nav_appearance">Tampilan</string>
+    <string name="nav_share">Bagikan</string>
+    <string name="share_text">RustRay</string>
+    <string name="about_message">RustRay\nVersi %1$s</string>
+    <string name="copy">Salin</string>
+    <string name="logs_copied">Log disalin ke papan klip.</string>
+    <string name="logs_cleared">Log dihapus.</string>
+    <string name="import_scan_qr_coming_soon">Pindai QR (Segera hadir)</string>
+    <string name="import_qr_from_image_coming_soon">QR dari Gambar (Segera hadir)</string>
+    <string name="toolbar_add_profile">Tambah profil</string>
+    <string name="toolbar_clipboard_import">Impor dari papan klip</string>
+    <string name="menu_more">Lainnya</string>
+    <string name="menu_add_profile_manually">Tambah Profil secara manual</string>
+    <string name="menu_import_file">Impor dari File</string>
+    <string name="menu_import_qr">Impor dari kode QR</string>
+    <string name="menu_add_raw_json">Tambah konfigurasi mentah (JSON)</string>
+    <string name="clipboard_import_title">Impor dari papan klip</string>
+    <string name="clipboard_uri_label">URI/Link Config</string>
+    <string name="clipboard_uri_hint">vless://..., vmess://..., trojan://...</string>
+    <string name="import_action">Impor</string>
+    <string name="clipboard_link_required">Masukkan tautan VLESS, VMess, atau Trojan.</string>
+    <string name="placeholder_qr_message">Impor kode QR belum tersedia.</string>
+    <string name="placeholder_raw_json_message">Impor konfigurasi JSON mentah akan ditambahkan pada tahap berikutnya.</string>
 </resources>
