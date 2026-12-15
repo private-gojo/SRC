@@ -16,6 +16,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.View
+import android.widget.ArrayAdapter
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -806,13 +807,22 @@ class MainActivity : AppCompatActivity() {
         val options = arrayOf(
             getString(R.string.import_from_clipboard),
             getString(R.string.import_rr_file),
+            getString(R.string.import_scan_qr_coming_soon),
+            getString(R.string.import_qr_from_image_coming_soon),
         )
+        val adapter = object : ArrayAdapter<String>(
+            this,
+            android.R.layout.simple_list_item_1,
+            options,
+        ) {
+            override fun isEnabled(position: Int): Boolean = position < 2
+        }
         AlertDialog.Builder(this)
             .setTitle(R.string.import_chooser_title)
-            .setItems(options) { _, which ->
+            .setAdapter(adapter) { _, which ->
                 if (which == 0) {
                     importFromClipboard()
-                } else {
+                } else if (which == 1) {
                     openRrLauncher.launch(arrayOf("*/*"))
                 }
             }
