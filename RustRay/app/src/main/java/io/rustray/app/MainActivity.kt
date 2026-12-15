@@ -65,8 +65,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvDownTotal: TextView
     private lateinit var tvConnections: TextView
     private lateinit var btnConnect: MaterialButton
-    private lateinit var btnAddProfile: MaterialButton
-    private lateinit var btnImportProfile: MaterialButton
     private lateinit var recycler: RecyclerView
     private lateinit var tvEmpty: TextView
 
@@ -144,10 +142,22 @@ class MainActivity : AppCompatActivity() {
         recycler.adapter = adapter
 
         setupDrawer()
+        toolbar.inflateMenu(R.menu.main)
         applyMainAppearance()
         AppearancePrefs.applySystemBars(this)
-        btnAddProfile.setOnClickListener { openEditor(null) }
-        btnImportProfile.setOnClickListener { showImportChooser() }
+        toolbar.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                R.id.action_add_profile -> { openEditor(null); true }
+                R.id.action_clipboard_import -> { showClipboardImportDialog(); true }
+                R.id.action_import_rr -> { openRrLauncher.launch(arrayOf("*/*")); true }
+                R.id.action_scan_qr -> { showComingSoonDialog(R.string.menu_scan_qr, R.string.placeholder_qr_message); true }
+                R.id.action_qr_image -> { showComingSoonDialog(R.string.menu_qr_image, R.string.placeholder_qr_message); true }
+                R.id.action_import_preview -> { showComingSoonDialog(R.string.menu_import_preview, R.string.placeholder_import_preview_message); true }
+                R.id.action_export_modes -> { showComingSoonDialog(R.string.menu_export_modes, R.string.placeholder_export_modes_message); true }
+                R.id.action_export_destinations -> { showComingSoonDialog(R.string.menu_export_destinations, R.string.placeholder_export_destinations_message); true }
+                else -> false
+            }
+        }
         btnConnect.setOnClickListener { onConnectClicked() }
     }
 
@@ -170,8 +180,6 @@ class MainActivity : AppCompatActivity() {
         tvDownTotal = findViewById(R.id.tvDownTotal)
         tvConnections = findViewById(R.id.tvConnections)
         btnConnect = findViewById(R.id.btnConnect)
-        btnAddProfile = findViewById(R.id.btnAddProfile)
-        btnImportProfile = findViewById(R.id.btnImportProfile)
         recycler = findViewById(R.id.recyclerProfiles)
         tvEmpty = findViewById(R.id.tvEmpty)
     }
@@ -214,11 +222,10 @@ class MainActivity : AppCompatActivity() {
         val readableAccent = AppearancePrefs.accessibleAccent(this, statusCardColor())
         tvUpRate.setTextColor(readableAccent)
         tvDownRate.setTextColor(readableAccent)
-        val addBackground = AppearancePrefs.adaptiveTint(this)
-        val addTextColor = AppearancePrefs.accessibleAccent(this, addBackground)
-        btnAddProfile.backgroundTintList = ColorStateList.valueOf(addBackground)
-        btnAddProfile.setTextColor(addTextColor)
-        btnAddProfile.iconTint = ColorStateList.valueOf(addTextColor)
+        for (index in 0 until toolbar.menu.size()) {
+            toolbar.menu.getItem(index).icon?.mutate()?.setTint(toolbarIconColor)
+        }
+        toolbar.overflowIcon?.mutate()?.setTint(toolbarIconColor)
     }
 
     private fun statusCardColor(): Int {
@@ -646,6 +653,61 @@ class MainActivity : AppCompatActivity() {
         tvDownTotal.text = formatBytes(0)
         tvConnections.text = getString(R.string.active_connections_zero)
     }
+
+    private fun showClipboardImportDialog() {
+        val input = TextInputEditText(this).apply {
+            minLines = 3
+            maxLines = 6
+            gravity = android.view.Gravity.TOP
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setText(readClipboardLink().orEmpty())
+        }
+        val inputLayout = com.google.android.material.textfield.TextInputLayout(this).apply {
+            hint = getString(R.string.clipboard_link_hint)
+            addView(input, android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+            ))
+        }
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(24), dp(8), dp(24), 0)
+            addView(inputLayout)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.clipboard_import_title)
+            .setView(container)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.import_config, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val link = input.text?.toString()?.trim().orEmpty()
+                if (link.isBlank()) {
+                    inputLayout.error = getString(R.string.clipboard_link_required)
+                } else {
+                    inputLayout.error = null
+                    importLink(link)
+                    dialog.dismiss()
+                }
+            }
+        }
+        dialog.show()
+        AppearanceStyler.applyDialog(dialog, this)
+    }
+
+    private fun showComingSoonDialog(titleRes: Int, messageRes: Int) {
+        AlertDialog.Builder(this)
+            .setTitle(titleRes)
+            .setMessage(messageRes)
+            .setPositiveButton(R.string.close, null)
+            .show().also { AppearanceStyler.applyDialog(it, this) }
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 
     private fun importFromClipboard() {
         val link = readClipboardLink()
