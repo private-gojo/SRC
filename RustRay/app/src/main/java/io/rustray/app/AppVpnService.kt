@@ -482,19 +482,10 @@ class AppVpnService : XrayVpnService() {
     }
 
     private fun startForegroundCompat(notification: Notification) {
-        // Call the Android Service API directly. This avoids relying on the
-        // newer ServiceCompat.startForeground overload, which may be absent
-        // from the project's installed AndroidX Core version.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            startForeground(NOTIFICATION_ID, notification)
-        }
+        // This VPN service does not declare the dataSync foreground-service type.
+        // Use the two-argument API so Android does not reject an undeclared type.
+        @Suppress("DEPRECATION")
+        startForeground(NOTIFICATION_ID, notification)
     }
 
     private fun stopForegroundCompat() {
