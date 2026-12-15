@@ -206,4 +206,19 @@
     <string name="locked_placeholder">Locked</string>
     <string name="v2ray_custom_payload">Use custom payload</string>
     <string name="v2ray_custom_payload_desc">Inject a custom HTTP payload before HTTPUpgrade via local bridge</string>
+    <string name="toolbar_add_profile">Add profile</string>
+    <string name="toolbar_clipboard_import">Import from clipboard</string>
+    <string name="menu_import_rr">Import .rr file</string>
+    <string name="menu_scan_qr">Scan QR (Coming soon)</string>
+    <string name="menu_qr_image">QR from image (Coming soon)</string>
+    <string name="menu_import_preview">Import preview (Coming soon)</string>
+    <string name="menu_export_modes">Open / Locked export (Coming soon)</string>
+    <string name="menu_export_destinations">File / Clipboard / QR export (Coming soon)</string>
+    <string name="clipboard_import_title">Import from clipboard</string>
+    <string name="clipboard_link_hint">Paste or edit a share link</string>
+    <string name="clipboard_link_required">Enter a VLESS, VMess, or Trojan link.</string>
+    <string name="placeholder_qr_message">QR scanning and QR image import are not available yet.</string>
+    <string name="placeholder_import_preview_message">Import preview and confirmation will be added in a later step.</string>
+    <string name="placeholder_export_modes_message">Open and Locked export choices will be added in a later step.</string>
+    <string name="placeholder_export_destinations_message">File, clipboard, and QR export destinations will be added in a later step.</string>
 </resources>
