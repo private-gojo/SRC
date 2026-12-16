@@ -141,7 +141,12 @@ class AppVpnService : XrayVpnService() {
         currentProfile = profile
         VpnState.connecting(profile)
         syncExternalSurfaces()
-        EventLog.info("PROFILE", "Selected '${profile.name}' · ${profile.protocol.label} · ${profile.endpoint()}")
+        val selectedProfileLog = "Selected '${profile.name}' · ${profile.protocol.label} · ${profile.endpoint()}"
+        if (profile.protocol == Protocol.SSH) {
+            EventLog.debug("PROFILE", selectedProfileLog)
+        } else {
+            EventLog.info("PROFILE", selectedProfileLog)
+        }
         val transport = if (profile.protocol == Protocol.SSH) profile.sshTransport.label else profile.network.label
         val security = if (profile.protocol == Protocol.SSH) "SSH transport" else profile.security.label
         EventLog.info("PROFILE", "Transport: $transport · Security: $security")
