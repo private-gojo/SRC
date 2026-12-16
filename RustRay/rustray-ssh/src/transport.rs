@@ -685,6 +685,7 @@ pub(crate) async fn diagnostic_eager_probe(
                     if line.ends_with(b"\n") {
                         let text = String::from_utf8_lossy(&line).trim().to_string();
                         if text.starts_with("SSH-") {
+                            let _ = stream.shutdown().await;
                             return Ok(format!("{},{}ms", sanitize_probe_text(&text), started.elapsed().as_millis()));
                         }
                         line.clear();
@@ -758,6 +759,7 @@ pub(crate) async fn diagnostic_pipe_probe(
                     if let Some(nl) = tail.iter().position(|b| *b == b'\n') {
                         let ident = String::from_utf8_lossy(&tail[..nl]).trim().to_string();
                         if ident.starts_with("SSH-") {
+                            let _ = stream.shutdown().await;
                             return Ok(format!("status={},server={},{}ms", sanitize_probe_text(&status), sanitize_probe_text(&ident), started.elapsed().as_millis()));
                         }
                     }
