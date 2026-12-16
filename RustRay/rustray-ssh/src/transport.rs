@@ -869,6 +869,10 @@ async fn consume_http_responses(
                 ScanHit::Http(prefix) => { if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() { d.path = "scan-http".to_string(); } read_http_header_remainder(&mut stream, prefix).await? },
                 ScanHit::None => {
                     if last_code == 101 || last_code == 200 {
+                        if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
+                            d.path = if last_code == 101 { "101".to_string() } else { "200+peek-timeout".to_string() };
+                            d.t_first_byte_to_close_or_open = Some(format!("{}ms,open", d.first_byte_at.map(|t| t.elapsed().as_millis()).unwrap_or(0)));
+                        }
                         return Ok(stream);
                     }
                     return Err(io::Error::new(
@@ -930,6 +934,10 @@ async fn consume_http_responses(
     }
 
     if last_code == 101 || last_code == 200 {
+        if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
+            d.path = if last_code == 101 { "101".to_string() } else { "200+peek-timeout".to_string() };
+            d.t_first_byte_to_close_or_open = Some(format!("{}ms,open", d.first_byte_at.map(|t| t.elapsed().as_millis()).unwrap_or(0)));
+        }
         Ok(stream)
     } else {
         Err(io::Error::new(
