@@ -1108,6 +1108,9 @@ async fn scan_for_http_or_ssh(stream: &mut BoxedStream, initial: &[u8]) -> io::R
         match timeout(Duration::from_secs(2), stream.read(&mut b)).await {
             Ok(Ok(0)) | Err(_) => return Ok(ScanHit::None),
             Ok(Ok(_)) => {
+                if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
+                    if !d.response_headers.is_empty() { d.bytes_after_headers = d.bytes_after_headers.saturating_add(1); }
+                }
                 ring.push(b[0]);
                 scanned += 1;
                 if ring.len() > 8 {
