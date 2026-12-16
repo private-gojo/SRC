@@ -8,6 +8,7 @@ use russh::ChannelMsg;
 use tokio::sync::{mpsc, RwLock};
 use tokio::time::{interval, timeout};
 
+use crate::logging::{emit, LogLevel};
 use crate::protocol::{
     decode_server_packet, encode_client_packet_into, encode_keepalive_into,
     UDPGW_CLIENT_FLAG_REBIND,
@@ -171,16 +172,29 @@ async fn run_udpgw_loop(
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) {
     let mut backoff_ms: u64 = 300;
+    let mut availability_reported = false;
     while !*shutdown.borrow() {
         stats.set_udpgw_status("connecting");
         let channel = match pool.open_udpgw_channel().await {
             Ok(ch) => {
                 backoff_ms = 300;
                 stats.set_udpgw_status("connected");
+                if !availability_reported {
+                    emit(LogLevel::Info, format!("UDPGW 127.0.0.1:{} - UDP supported", pool.udpgw_port()));
+                    availability_reported = true;
+                }
                 ch
             }
             Err(err) => {
                 let msg = format!("connect failed: {err}");
+                if !availability_reported {
+                    emit(LogLevel::Warn, format!(
+                        "UDPGW unavailable on server (port {}) - UDP/DNS over UDP may not work",
+                        pool.udpgw_port()
+                    ));
+                    emit(LogLevel::Debug, format!("UDPGW setup detail: {err}"));
+                    availability_reported = true;
+                }
                 log::warn!("UDPGW {msg}");
                 stats.set_udpgw_status("error");
                 stats.set_last_error(msg);
