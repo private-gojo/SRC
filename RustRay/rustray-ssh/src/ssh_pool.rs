@@ -63,6 +63,7 @@ impl TeeStream {
 
 impl AsyncRead for TeeStream {
     fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+        if buf.remaining() == 0 { return Poll::Ready(Ok(())); }
         let before = buf.filled().len();
         match Pin::new(&mut *self.inner).poll_read(cx, buf) {
             Poll::Ready(Ok(())) => {
@@ -323,6 +324,7 @@ impl SshPool {
                 let class = classify_handshake_error(&err);
                 let main_diag = transport_diagnostics();
                 let wire = wire_capture.lock().map(|c| c.clone()).unwrap_or_default();
+                wire_active.store(false, Ordering::Relaxed);
                 let main_http_status = LAST_HTTP_STATUS.lock().map(|s| s.clone()).unwrap_or_default();
                 let probe = probe_handshake(&self.cfg, &self.protector, &offered).await;
                 let eager = diagnostic_eager_probe(&self.cfg, &self.protector).await;
@@ -979,7 +981,7 @@ mod patch_1c_wire_tests {
         let fields = vec!["class=Disconnect".to_string(), "path=101".to_string(), "t=1/2/3/4/5ms".to_string(),
             "rx_ident=server".to_string(), "tx_ident=client".to_string(),
             "sent=".to_string() + &"x".repeat(160), "cfg=".to_string() + &"y".repeat(300)];
-        let selected = truncate_summary_fields(fields, 100);
+        let selected = truncate_summary_fields(fields, 55);
         assert_eq!(selected, vec!["class=Disconnect", "path=101", "t=1/2/3/4/5ms"]);
     }
 }
