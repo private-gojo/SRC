@@ -461,9 +461,19 @@ fn read_probe_string<'a>(packet: &'a [u8], offset: &mut usize, end: usize) -> io
 }
 
 fn format_probe_summary(details: ProbeDetails, offered: &OfferedAlgorithms) -> String {
+    let http_status = if details.http_status.is_empty() {
+        "none"
+    } else {
+        details.http_status.as_str()
+    };
+    let server_ident = if details.server_ident.is_empty() {
+        "none"
+    } else {
+        details.server_ident.as_str()
+    };
     let mut fields = vec![
-        format!("http={}", if details.http_status.is_empty() { "none" } else { &details.http_status }),
-        format!("server={}", if details.server_ident.is_empty() { "none" } else { &details.server_ident }),
+        format!("http={http_status}"),
+        format!("server={server_ident}"),
     ];
     if let Some(disconnect) = details.disconnect {
         fields.push(format!("disconnect={disconnect}"));
@@ -563,10 +573,10 @@ mod probe_parser_tests {
         let parsed = parse_probe_packet(&length, &packet).expect("synthetic KEXINIT should parse");
         match parsed {
             ProbePacket::KexInit(parsed) => {
-                assert_eq!(parsed.lists[0], ["curve25519-sha256", "diffie-hellman-group14-sha1"]);
-                assert_eq!(parsed.lists[1], ["ssh-ed25519", "ssh-rsa"]);
-                assert_eq!(parsed.lists[4], ["hmac-sha2-256"]);
-                assert_eq!(parsed.lists[5], ["hmac-sha1"]);
+                assert_eq!(parsed.lists[0].join(","), "curve25519-sha256,diffie-hellman-group14-sha1");
+                assert_eq!(parsed.lists[1].join(","), "ssh-ed25519,ssh-rsa");
+                assert_eq!(parsed.lists[4].join(","), "hmac-sha2-256");
+                assert_eq!(parsed.lists[5].join(","), "hmac-sha1");
             }
             ProbePacket::Disconnect { .. } => panic!("expected KEXINIT"),
         }
