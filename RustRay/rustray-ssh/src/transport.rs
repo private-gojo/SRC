@@ -472,9 +472,8 @@ pub async fn open_transport(
         "ssl_payload" | "v2ray_ssl_payload" => {
             let sni = cfg.effective_sni();
             let tls = wrap_tls(tcp, &sni).await.map_err(|error| {
-                emit(LogLevel::Error, "TLS handshake failed");
                 emit(LogLevel::Debug, format!("TLS handshake failed (SNI {sni}): {error}"));
-                error
+                io::Error::new(error.kind(), "TLS handshake failed")
             })?;
             let stream: BoxedStream = Box::new(tls);
             send_http_payload(stream, cfg, proxy.as_ref()).await
