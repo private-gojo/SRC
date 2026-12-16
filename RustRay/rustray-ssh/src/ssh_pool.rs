@@ -244,7 +244,10 @@ impl SshPool {
                 let cfg_summary = diagnostic_config_summary(&self.cfg);
                 let sent = if main_diag.sent.is_empty() { "none".to_string() } else { main_diag.sent.clone() };
                 let resp = if main_diag.response_headers.is_empty() { "none".to_string() } else { main_diag.response_headers.join("|") };
-                let path = if main_diag.path.is_empty() { "error".to_string() } else { main_diag.path.clone() };
+                let path = match main_diag.path.as_str() {
+                    "101" | "200+peek-timeout" | "200+eof" | "ssh-banner-direct" | "scan-ssh" | "scan-http" | "error" => main_diag.path.clone(),
+                    _ => "error".to_string(),
+                };
                 let timeline = format!(
                     "tl=tcp_connected:{};payload_written:{};first_byte_read:{};transport_returned:{};russh_start:{};russh_error:{}",
                     main_diag.t_tcp.map(|v| v.to_string()).unwrap_or_else(|| "none".to_string()),
@@ -510,7 +513,9 @@ fn escape_summary(value: &str) -> String {
 
 fn diagnostic_config_summary(cfg: &SshBridgeConfig) -> String {
     let payload = mask_payload(&cfg.payload);
-    let proxy = cfg.parsed_proxy().map(|p| format!("{}:{}@***", p.host, p.port)).unwrap_or_else(|| "none".to_string());
+    let proxy = cfg.parsed_proxy().map(|p| {
+        if p.auth.is_some() { format!("{}:{}@***", p.host, p.port) } else { format!("{}:{}", p.host, p.port) }
+    }).unwrap_or_else(|| "none".to_string());
     format!(
         "transportMode={},payload={},proxy={},sni={},wsHost={},wsPath={},port={},poolSize={},enhanced={}",
         escape_summary(&cfg.transport_mode),
