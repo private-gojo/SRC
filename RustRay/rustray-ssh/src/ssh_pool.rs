@@ -453,7 +453,7 @@ impl SshPool {
                 Err(err) => return Err(err),
             };
 
-            let result = match timeout(
+            let error = match timeout(
                 SSH_CHANNEL_OPEN_TIMEOUT,
                 handle.channel_open_direct_tcpip("127.0.0.1", port as u32, "127.0.0.1", 0),
             ).await {
