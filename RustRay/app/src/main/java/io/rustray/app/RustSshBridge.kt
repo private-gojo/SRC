@@ -101,6 +101,7 @@ object RustSshBridge {
         try {
             val port = nativeStart(payload, vpnService)
             check(port in 1..65535) { "SSH bridge returned invalid local SOCKS port: $port" }
+            EventLog.info("SSH", "SOCKS forwarding on 127.0.0.1:$port")
             nativeGetConnectInfo().takeIf { it.isNotBlank() }?.let {
                 EventLog.info("SSH", "Handshake $it")
             }
