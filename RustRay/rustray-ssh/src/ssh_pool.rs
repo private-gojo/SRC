@@ -540,12 +540,9 @@ impl SshPool {
                         elapsed
                     ));
 
+                    let retry = should_retry_attempt(&failure, banner_seen);
                     match failure {
                         AttemptFailure::Handshake(error) => {
-                            let retry = should_retry_attempt(
-                                &AttemptFailure::Handshake(error.clone()),
-                                banner_seen,
-                            );
                             let diagnostics = transport_diagnostics();
                             let http_status = LAST_HTTP_STATUS.lock().map(|s| s.clone()).unwrap_or_default();
                             final_handshake = Some((
