@@ -382,7 +382,7 @@ impl SshPool {
         let connect_started = Instant::now();
         let direct_mode = self.cfg.transport_mode.trim().eq_ignore_ascii_case("direct");
 
-        let session = if direct_mode {
+        let mut session = if direct_mode {
             // Direct mode stays a single raw attempt with russh's default client identity.
             begin_transport_diagnostics(connect_started);
             let stream = open_transport(&self.cfg, &self.protector).await?;
