@@ -2,12 +2,14 @@ use std::borrow::Cow;
 use std::io;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::pin::Pin;
+use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
 use russh::client::{self, Handle, Msg};
 use russh::keys::PublicKeyOrCertificate;
 use russh::{cipher, compression, Channel, Preferred};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::sync::Mutex;
 use tokio::time::timeout;
 
@@ -17,6 +19,87 @@ use crate::transport::{begin_transport_diagnostics, diagnostic_eager_probe, diag
 const SSH_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
 const SSH_AUTH_TIMEOUT: Duration = Duration::from_secs(20);
 const SSH_CHANNEL_OPEN_TIMEOUT: Duration = Duration::from_secs(15);
+
+
+const WIRE_CAPTURE_LIMIT: usize = 600;
+
+#[derive(Clone, Default)]
+struct WireCapture {
+    rx: Vec<u8>,
+    tx: Vec<u8>,
+    first_rx_ms: Option<u128>,
+    first_tx_ms: Option<u128>,
+    close: String,
+}
+
+struct TeeStream {
+    inner: crate::transport::BoxedStream,
+    capture: Arc<std::sync::Mutex<WireCapture>>,
+    started: Instant,
+}
+
+impl TeeStream {
+    fn new(inner: crate::transport::BoxedStream, capture: Arc<std::sync::Mutex<WireCapture>>, started: Instant) -> Self {
+        Self { inner, capture, started }
+    }
+    fn record(&self, rx: bool, bytes: &[u8]) {
+        if let Ok(mut c) = self.capture.lock() {
+            let target = if rx { &mut c.rx } else { &mut c.tx };
+            if target.len() < WIRE_CAPTURE_LIMIT {
+                let n = (WIRE_CAPTURE_LIMIT - target.len()).min(bytes.len());
+                target.extend_from_slice(&bytes[..n]);
+                let stamp = if rx { &mut c.first_rx_ms } else { &mut c.first_tx_ms };
+                if stamp.is_none() && n > 0 { *stamp = Some(self.started.elapsed().as_millis()); }
+            }
+        }
+    }
+    fn close(&self, reason: String) {
+        if let Ok(mut c) = self.capture.lock() { c.close = reason; }
+    }
+}
+
+impl AsyncRead for TeeStream {
+    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+        let before = buf.filled().len();
+        match Pin::new(&mut *self.inner).poll_read(cx, buf) {
+            Poll::Ready(Ok(())) => {
+                let after = buf.filled().len();
+                if after > before {
+                    let data = buf.filled()[before..after].to_vec();
+                    self.record(true, &data);
+                } else { self.close("eof".to_string()); }
+                Poll::Ready(Ok(()))
+            }
+            Poll::Ready(Err(e)) => {
+                self.close(format!("io-error({:?})", e.kind()));
+                Poll::Ready(Err(e))
+            }
+            Poll::Pending => Poll::Pending,
+        }
+    }
+}
+
+impl AsyncWrite for TeeStream {
+    fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, data: &[u8]) -> Poll<io::Result<usize>> {
+        match Pin::new(&mut *self.inner).poll_write(cx, data) {
+            Poll::Ready(Ok(n)) => {
+                if n > 0 { self.record(false, &data[..n]); }
+                Poll::Ready(Ok(n))
+            }
+            Poll::Ready(Err(e)) => {
+                self.close(format!("io-error({:?})", e.kind()));
+                Poll::Ready(Err(e))
+            }
+            Poll::Pending => Poll::Pending,
+        }
+    }
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut *self.inner).poll_flush(cx)
+    }
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut *self.inner).poll_shutdown(cx)
+    }
+}
 
 pub struct ClientHandler;
 
@@ -185,6 +268,8 @@ impl SshPool {
         begin_transport_diagnostics(connect_started);
         let stream = open_transport(&self.cfg, &self.protector).await?;
         let transport_returned_at = Instant::now();
+        let wire_capture = Arc::new(std::sync::Mutex::new(WireCapture::default()));
+        let tee_stream = TeeStream::new(stream, wire_capture.clone(), connect_started);
 
         let mut preferred = Preferred::default();
         preferred.cipher = Cow::Borrowed(&[
@@ -212,7 +297,7 @@ impl SshPool {
         let russh_started_at = Instant::now();
         let mut session = match timeout(
             SSH_HANDSHAKE_TIMEOUT,
-            client::connect_stream(config, stream, ClientHandler),
+            client::connect_stream(config, tee_stream, ClientHandler),
         )
         .await
         {
@@ -227,6 +312,7 @@ impl SshPool {
                 let russh_error_at = Instant::now();
                 let class = classify_handshake_error(&err);
                 let main_diag = transport_diagnostics();
+                let wire = wire_capture.lock().map(|c| c.clone()).unwrap_or_default();
                 let main_http_status = LAST_HTTP_STATUS.lock().map(|s| s.clone()).unwrap_or_default();
                 let probe = probe_handshake(&self.cfg, &self.protector, &offered).await;
                 let eager = diagnostic_eager_probe(&self.cfg, &self.protector).await;
