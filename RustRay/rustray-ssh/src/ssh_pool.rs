@@ -326,7 +326,7 @@ impl SshPool {
                 let wire = wire_capture.lock().map(|c| c.clone()).unwrap_or_default();
                 wire_active.store(false, Ordering::Relaxed);
                 let main_http_status = LAST_HTTP_STATUS.lock().map(|s| s.clone()).unwrap_or_default();
-                let probe = probe_handshake(&self.cfg, &self.protector, &offered).await;
+                let _probe = probe_handshake(&self.cfg, &self.protector, &offered).await;
                 let eager = diagnostic_eager_probe(&self.cfg, &self.protector).await;
                 let pipe = diagnostic_pipe_probe(&self.cfg, &self.protector).await;
                 let cfg_summary = diagnostic_config_summary(&self.cfg);
@@ -946,7 +946,7 @@ mod patch_1c_wire_tests {
         ] { push_string(&mut payload, value); }
         payload.push(0);
         payload.extend_from_slice(&[0, 0, 0, 0]);
-        let mut wire = b"SSH-2.0-server\\r\\n".to_vec();
+        let mut wire = b"SSH-2.0-server\r\n".to_vec();
         wire.extend_from_slice(&packet(&payload));
         let parsed = parse_wire(&wire, false);
         assert_eq!(parsed.ident, "SSH-2.0-server");
@@ -960,7 +960,7 @@ mod patch_1c_wire_tests {
         payload.extend_from_slice(&3u32.to_be_bytes());
         push_string(&mut payload, b"service unavailable");
         push_string(&mut payload, b"en");
-        let mut wire = b"SSH-2.0-server\\r\\n".to_vec();
+        let mut wire = b"SSH-2.0-server\r\n".to_vec();
         wire.extend_from_slice(&packet(&payload));
         let parsed = parse_wire(&wire, false);
         assert_eq!(parsed.messages, vec![1]);
@@ -969,7 +969,7 @@ mod patch_1c_wire_tests {
 
     #[test]
     fn ignores_truncated_packet() {
-        let mut wire = b"SSH-2.0-server\\r\\n".to_vec();
+        let mut wire = b"SSH-2.0-server\r\n".to_vec();
         wire.extend_from_slice(&100u32.to_be_bytes());
         wire.extend_from_slice(&[4, 20, 1, 2]);
         let parsed = parse_wire(&wire, false);
