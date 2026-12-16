@@ -780,7 +780,7 @@ fn mask_payload(payload: &str) -> String {
     let mut start = 0usize;
     loop {
         let lower = out.to_ascii_lowercase();
-        let Some(pos) = lower[start..].find("proxy-authorization:") else { break; };
+        let Some(pos) = lower[start..].find("authorization:") else { break; };
         let value_start = start + pos + "proxy-authorization:".len();
         let end = out[value_start..].find('\n').map(|n| value_start+n).unwrap_or(out.len());
         out.replace_range(value_start..end, " ***");
