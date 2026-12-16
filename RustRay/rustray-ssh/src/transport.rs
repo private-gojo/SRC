@@ -18,6 +18,7 @@ use tokio::time::{sleep, timeout, Sleep};
 use tokio_rustls::TlsConnector;
 
 use crate::config::{ParsedProxy, SshBridgeConfig};
+use crate::logging::{emit, LogLevel};
 
 pub trait AsyncStream: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> AsyncStream for T {}
@@ -439,8 +440,13 @@ pub async fn open_transport(
         (_, None) => (cfg.host.as_str(), cfg.port),
     };
 
+    emit(LogLevel::Info, "Connecting to server");
     let tcp_started = Instant::now();
     let tcp = connect_protected_tcp(dial_host, dial_port, cfg.enhanced, protector).await?;
+    if let Ok(peer) = tcp.peer_addr() {
+        emit(LogLevel::Info, format!("Resolved {dial_host} -> {}", peer.ip()));
+    }
+    emit(LogLevel::Info, format!("TCP connected ({} ms)", tcp_started.elapsed().as_millis()));
     if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
         d.t_tcp = Some(d.started.map(|started| started.elapsed().as_millis()).unwrap_or_else(|| tcp_started.elapsed().as_millis()));
     }
@@ -643,6 +649,16 @@ async fn send_http_payload(
     proxy: Option<&ParsedProxy>,
 ) -> io::Result<BoxedStream> {
     let steps = render_payload_steps(&cfg.payload, cfg, proxy);
+    let payload_preview = steps.iter().filter_map(|step| match step {
+        PayloadStep::Write(chunk) => Some(chunk.as_str()),
+        PayloadStep::Delay(_) => None,
+    }).collect::<String>();
+    emit(LogLevel::Info, format!("Sending payload ({} bytes)", payload_preview.as_bytes().len()));
+    let mut safe_preview = safe_payload_for_diagnostics(&payload_preview);
+    if !cfg.password.is_empty() {
+        safe_preview = safe_preview.replace(&cfg.password, "***");
+    }
+    emit(LogLevel::Debug, format!("Payload: {}", escaped_diagnostic(safe_preview.as_bytes(), 2000)));
     let mut sent_diag = String::new();
     let mut http_blocks = 0usize;
     let mut first_req_is_head = false;
@@ -1106,7 +1122,11 @@ async fn consume_http_responses(
             d.response_headers.push(compact_http_response(&header));
             if d.path != "scan-http" { d.path = if code == 101 { "101".to_string() } else if code == 200 { "200".to_string() } else { "error".to_string() }; }
         }
-        log::info!("HTTP transport response #{}: {}", responses_seen + 1, status_line);
+        let response_ms = TRANSPORT_DIAGNOSTICS.lock().ok()
+            .and_then(|d| d.payload_written_at.map(|started| started.elapsed().as_millis()))
+            .unwrap_or(0);
+        emit(LogLevel::Info, format!("Response: {} ({} ms)", status_line, response_ms));
+        emit(LogLevel::Debug, format!("Response headers: {}", compact_http_response(&header)));
         responses_seen += 1;
         last_status_line = status_line.clone();
         if let Ok(mut last_status) = LAST_HTTP_STATUS.lock() {
@@ -1138,9 +1158,10 @@ async fn consume_http_responses(
             continue;
         }
 
+        emit(LogLevel::Error, format!("Payload rejected: {status_line}"));
         return Err(io::Error::new(
             io::ErrorKind::ConnectionRefused,
-            format!("Proxy/bug rejected: {status_line}"),
+            format!("Payload rejected: {status_line}"),
         ));
     }
 
