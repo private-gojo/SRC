@@ -1,7 +1,12 @@
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use crate::ssh_pool::ChannelFailureClass;
+use crate::logging::{emit, LogLevel};
+
+static LAST_CHANNEL_LOG: OnceLock<Mutex<HashMap<String, Instant>>> = OnceLock::new();
 
 pub struct BridgeStats {
     pub tcp_opened: AtomicU64,
@@ -98,15 +103,24 @@ impl BridgeStats {
         if let Ok(mut value) = last.lock() {
             *value = dst.to_string();
         }
-        // Log first three occurrences and then powers of two to cap repeated failures.
-        if count <= 3 || count.is_power_of_two() {
-            log::warn!(
-                target: "RustRaySSH",
-                "TCP channel-open failure class={} dst={} count={} error={}",
-                class.label(),
-                dst,
-                count,
-                error
+        let now = Instant::now();
+        let should_log = LAST_CHANNEL_LOG
+            .get_or_init(|| Mutex::new(HashMap::new()))
+            .lock()
+            .map(|mut entries| {
+                let allowed = entries.get(dst)
+                    .map(|last| now.duration_since(*last) >= Duration::from_secs(60))
+                    .unwrap_or(true);
+                if allowed {
+                    entries.insert(dst.to_string(), now);
+                }
+                allowed
+            })
+            .unwrap_or(false);
+        if should_log {
+            emit(
+                LogLevel::Debug,
+                format!("TCP channel-open failed class={} dst={} count={} detail={}", class.label(), dst, count, error),
             );
         }
     }
