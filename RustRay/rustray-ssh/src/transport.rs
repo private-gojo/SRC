@@ -68,12 +68,12 @@ fn escaped_diagnostic(bytes: &[u8], max: usize) -> String {
     let mut out = String::new();
     for &b in bytes {
         let part = match b {
-            b'\\r' => "\\\\r".to_string(),
-            b'\\n' => "\\\\n".to_string(),
+            b'\r' => "\\r".to_string(),
+            b'\n' => "\\n".to_string(),
             0 => "<NUL>".to_string(),
-            b'\\t' => "\\\\t".to_string(),
+            b'\t' => "\\t".to_string(),
             0x20..=0x7e => (b as char).to_string(),
-            _ => format!("\\\\x{b:02x}"),
+            _ => format!("\\x{b:02x}"),
         };
         if out.len() + part.len() > max { break; }
         out.push_str(&part);
@@ -499,7 +499,7 @@ async fn send_http_payload(
                     sleep(INSTANT_SPLIT_GAP).await;
                 }
                 if !sent_diag.is_empty() { sent_diag.push_str("<SPLIT>"); }
-                sent_diag.push_str(&chunk.replace("\\r", "\\\\r").replace("\\n", "\\\\n"));
+                sent_diag.push_str(&chunk.replace("\\r", "\\r").replace("\\n", "\\n"));
                 stream.write_all(chunk.as_bytes()).await?;
                 stream.flush().await?;
                 completed_blocks += chunk.matches("\r\n\r\n").count();
