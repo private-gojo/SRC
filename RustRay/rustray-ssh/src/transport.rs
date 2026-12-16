@@ -87,7 +87,7 @@ fn safe_payload_for_diagnostics(value: &str) -> String {
     loop {
         if start >= safe.len() { break; }
         let lower = safe.to_ascii_lowercase();
-        let Some(pos) = lower[start..].find("proxy-authorization:") else { break; };
+        let Some(pos) = lower[start..].find("authorization:") else { break; };
         let value_start = start + pos + "proxy-authorization:".len();
         let end = safe[value_start..].find("\\r\\n").map(|n| value_start+n).unwrap_or(safe.len());
         safe.replace_range(value_start..end, " ***");
