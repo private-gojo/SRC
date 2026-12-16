@@ -224,6 +224,7 @@ impl DeferredFirstWrite {
         if !self.pending_write.is_empty() {
             self.pending_write.clear();
             self.write_offset = 0;
+            return Pin::new(&mut *self.inner).poll_flush(cx);
         }
         Poll::Ready(Ok(()))
     }
@@ -1386,6 +1387,22 @@ mod deferred_first_write_tests {
         server.write_all(b"S").await.unwrap();
         client.read_exact(&mut byte).await.unwrap();
         assert_eq!(&byte, b"S");
+
+        let mut ident = [0u8; 16];
+        server.read_exact(&mut ident).await.unwrap();
+        assert_eq!(&ident, b"SSH-2.0-client\r\n");
+    }
+
+    #[tokio::test]
+    async fn prefetched_ssh_banner_releases_buffer_immediately() {
+        let (client, mut server) = duplex(1024);
+        let prefixed = PrefixedStream::new(b"SSH-2.0-server\r\n".to_vec(), Box::new(client));
+        let mut client = DeferredFirstWrite::new(prefixed, Duration::from_secs(5));
+        client.write_all(b"SSH-2.0-client\r\n").await.unwrap();
+
+        let mut banner = [0u8; 16];
+        client.read_exact(&mut banner).await.unwrap();
+        assert_eq!(&banner, b"SSH-2.0-server\r\n");
 
         let mut ident = [0u8; 16];
         server.read_exact(&mut ident).await.unwrap();
