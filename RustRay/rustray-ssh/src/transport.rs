@@ -464,9 +464,8 @@ pub async fn open_transport(
         "ssl" => {
             let sni = cfg.effective_sni();
             let tls = wrap_tls(tcp, &sni).await.map_err(|error| {
-                emit(LogLevel::Error, "TLS handshake failed");
                 emit(LogLevel::Debug, format!("TLS handshake failed (SNI {sni}): {error}"));
-                error
+                io::Error::new(error.kind(), "TLS handshake failed")
             })?;
             Ok(Box::new(tls))
         }
@@ -506,12 +505,10 @@ async fn connect_protected_tcp(
     let resolved = match timeout(DNS_LOOKUP_TIMEOUT, lookup_host((host, port))).await {
         Ok(Ok(addresses)) => addresses,
         Ok(Err(error)) => {
-            emit(LogLevel::Error, "DNS lookup failed");
             emit(LogLevel::Debug, format!("DNS lookup failed for {host}:{port}: {error}"));
-            return Err(error);
+            return Err(io::Error::new(error.kind(), "DNS lookup failed"));
         }
         Err(_) => {
-            emit(LogLevel::Error, "DNS lookup failed");
             emit(LogLevel::Debug, format!("DNS lookup timed out for {host}:{port}"));
             return Err(io::Error::new(io::ErrorKind::TimedOut, "DNS lookup failed"));
         }
@@ -523,7 +520,6 @@ async fn connect_protected_tcp(
         }
     }
     if addrs.is_empty() {
-        emit(LogLevel::Error, "DNS lookup failed");
         emit(LogLevel::Debug, format!("DNS returned no address for {host}:{port}"));
         return Err(io::Error::new(io::ErrorKind::AddrNotAvailable, "DNS lookup failed"));
     }
@@ -555,8 +551,7 @@ async fn connect_protected_tcp(
         io::Error::new(io::ErrorKind::TimedOut, "TCP connection timed out")
     });
     let kind = tcp_error_label(error.kind());
-    emit(LogLevel::Error, format!("Cannot connect to server ({kind})"));
-    emit(LogLevel::Debug, format!("TCP connection to {host}:{port} failed: {error}"));
+    emit(LogLevel::Debug, format!("TCP connection to {host}:{port} failed ({kind}): {error}"));
     Err(error)
 }
 
@@ -1197,7 +1192,6 @@ async fn consume_http_responses(
             continue;
         }
 
-        emit(LogLevel::Error, format!("Payload rejected: {status_line}"));
         return Err(io::Error::new(
             io::ErrorKind::ConnectionRefused,
             format!("Payload rejected: {status_line}"),
