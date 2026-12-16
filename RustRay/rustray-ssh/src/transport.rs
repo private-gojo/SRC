@@ -514,7 +514,7 @@ async fn send_http_payload(
         }
     }
     if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
-        d.sent = truncate_diagnostic(&safe_payload_for_diagnostics(&sent_diag), 500);
+        d.sent = escaped_diagnostic(safe_payload_for_diagnostics(&sent_diag).as_bytes(), 500);
         d.payload_written_at = Some(Instant::now());
     }
     consume_http_responses(stream, expected_responses, first_req_is_head).await
