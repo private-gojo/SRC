@@ -410,12 +410,12 @@ impl SshPool {
                 Ok(Ok(channel)) => return Ok(channel),
                 Ok(Err(error)) => {
                     let class = classify_russh_channel_error(&error, handle.is_closed());
-                    Err(channel_open_io_error(class, error.to_string()))
+                    channel_open_io_error(class, error.to_string())
                 }
-                Err(_) => Err(channel_open_io_error(
+                Err(_) => channel_open_io_error(
                     ChannelFailureClass::Timeout,
                     "SSH TCP channel open timed out".to_string(),
-                )),
+                ),
             };
 
             
@@ -463,12 +463,12 @@ impl SshPool {
                 }
                 Ok(Err(error)) => {
                     let class = classify_russh_channel_error(&error, handle.is_closed());
-                    Err(channel_open_io_error(class, error.to_string()))
+                    channel_open_io_error(class, error.to_string())
                 }
-                Err(_) => Err(channel_open_io_error(
+                Err(_) => channel_open_io_error(
                     ChannelFailureClass::Timeout,
                     "SSH UDPGW channel open timed out".to_string(),
-                )),
+                ),
             };
 
             
