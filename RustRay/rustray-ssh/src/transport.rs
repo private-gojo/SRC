@@ -24,6 +24,9 @@ impl<T: AsyncRead + AsyncWrite + Unpin + Send> AsyncStream for T {}
 pub type BoxedStream = Box<dyn AsyncStream>;
 pub type SocketProtector = Arc<dyn Fn(i32) -> bool + Send + Sync>;
 
+pub(crate) static LAST_HTTP_STATUS: std::sync::Mutex<String> =
+    std::sync::Mutex::new(String::new());
+
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(12);
 const MULTI_ADDR_CONNECT_TIMEOUT: Duration = Duration::from_secs(6);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -148,6 +151,9 @@ pub async fn open_transport(
     cfg: &SshBridgeConfig,
     protector: &SocketProtector,
 ) -> io::Result<BoxedStream> {
+    if let Ok(mut status) = LAST_HTTP_STATUS.lock() {
+        status.clear();
+    }
     let mode = cfg.transport_mode.trim().to_ascii_lowercase();
     let proxy = cfg.parsed_proxy();
 
@@ -662,6 +668,9 @@ async fn consume_http_responses(
         log::info!("HTTP transport response #{}: {}", responses_seen + 1, status_line);
         responses_seen += 1;
         last_status_line = status_line.clone();
+        if let Ok(mut last_status) = LAST_HTTP_STATUS.lock() {
+            *last_status = status_line.clone();
+        }
         last_code = code;
 
         // Once 101 Switching Protocols is received, the stream is upgraded to raw SSH/WS tunnel.
