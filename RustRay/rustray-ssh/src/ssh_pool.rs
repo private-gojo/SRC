@@ -418,7 +418,7 @@ impl SshPool {
                 )),
             };
 
-            let error = result.expect_err("successful channel returns above");
+            let error = match result { Err(error) => error, Ok(_) => unreachable!("successful channel returns above") };
             let class = classify_channel_io_error(&error);
             if !should_evict_channel_session(class) {
                 return Err(error);
