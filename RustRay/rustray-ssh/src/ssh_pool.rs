@@ -44,6 +44,25 @@ const CONNECT_ATTEMPTS: [ConnectAttempt; 4] = [
 
 static WINNING_ATTEMPTS: OnceLock<std::sync::Mutex<HashMap<String, usize>>> = OnceLock::new();
 
+static LAST_CONNECT_INFO: OnceLock<std::sync::Mutex<Option<String>>> = OnceLock::new();
+
+pub fn clear_last_connect_info() {
+    if let Ok(mut info) = LAST_CONNECT_INFO.get_or_init(|| std::sync::Mutex::new(None)).lock() {
+        *info = None;
+    }
+}
+
+pub fn last_connect_info() -> String {
+    LAST_CONNECT_INFO.get_or_init(|| std::sync::Mutex::new(None))
+        .lock().ok().and_then(|info| info.clone()).unwrap_or_default()
+}
+
+fn set_last_connect_info(info: String) {
+    if let Ok(mut last) = LAST_CONNECT_INFO.get_or_init(|| std::sync::Mutex::new(None)).lock() {
+        *last = Some(info);
+    }
+}
+
 fn remembered_attempt(key: &str) -> usize {
     WINNING_ATTEMPTS.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
         .lock().ok().and_then(|entries| entries.get(key).copied())
@@ -409,6 +428,7 @@ impl SshPool {
                         capture.rx.clear();
                         capture.tx.clear();
                     }
+                    set_last_connect_info("ok=direct".to_string());
                     session
                 }
                 Ok(Err(err)) => {
@@ -591,8 +611,9 @@ impl SshPool {
                     }
                     attempts.push(format!("{}:ok", attempt.name));
                     remember_attempt(cache_key.clone(), index);
-                    log::info!(target: "RustRaySSH", "SSH handshake succeeded; attempts=[{}]; ok={}",
-                        attempts.join("|"), attempt.name);
+                    let connect_info = format!("attempts=[{}]; ok={}", attempts.join("|"), attempt.name);
+                    set_last_connect_info(connect_info.clone());
+                    log::info!(target: "RustRaySSH", "SSH handshake succeeded; {}", connect_info);
                     return Ok(session);
                 }
             }
