@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::io;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use russh::client::{self, Handle, Msg};
 use russh::keys::PublicKeyOrCertificate;
@@ -12,7 +12,7 @@ use tokio::sync::Mutex;
 use tokio::time::timeout;
 
 use crate::config::SshBridgeConfig;
-use crate::transport::{open_transport, SocketProtector, LAST_HTTP_STATUS};
+use crate::transport::{begin_transport_diagnostics, diagnostic_eager_probe, diagnostic_pipe_probe, open_transport, transport_diagnostics, SocketProtector, LAST_HTTP_STATUS};
 
 const SSH_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
 const SSH_AUTH_TIMEOUT: Duration = Duration::from_secs(20);
@@ -181,7 +181,10 @@ impl SshPool {
     }
 
     async fn connect_session(&self) -> io::Result<Handle<ClientHandler>> {
+        let connect_started = Instant::now();
+        begin_transport_diagnostics(connect_started);
         let stream = open_transport(&self.cfg, &self.protector).await?;
+        let transport_returned_at = Instant::now();
 
         let mut preferred = Preferred::default();
         preferred.cipher = Cow::Borrowed(&[
@@ -206,6 +209,7 @@ impl SshPool {
         });
 
         let offered = OfferedAlgorithms::from_preferred(&config.preferred);
+        let russh_started_at = Instant::now();
         let mut session = match timeout(
             SSH_HANDSHAKE_TIMEOUT,
             client::connect_stream(config, stream, ClientHandler),
@@ -220,15 +224,46 @@ impl SshPool {
             }
             Ok(Ok(session)) => session,
             Ok(Err(err)) => {
+                let russh_error_at = Instant::now();
                 let class = classify_handshake_error(&err);
+                let main_diag = transport_diagnostics();
                 let probe = probe_handshake(&self.cfg, &self.protector, &offered).await;
-                let summary = format!(
-                    "SSH handshake failed: {err} [class={class}; {probe}]"
+                let eager = diagnostic_eager_probe(&self.cfg, &self.protector).await;
+                let pipe = diagnostic_pipe_probe(&self.cfg, &self.protector).await;
+                let http_status = LAST_HTTP_STATUS.lock().map(|s| s.clone()).unwrap_or_default();
+                let http_label = if http_status.is_empty() {
+                    if self.cfg.transport_mode.trim().eq_ignore_ascii_case("direct") {
+                        "direct=no-banner-5s".to_string()
+                    } else {
+                        "probe=no-http-response-5s".to_string()
+                    }
+                } else {
+                    format!("http={}", escape_summary(&http_status))
+                };
+                let cfg_summary = diagnostic_config_summary(&self.cfg);
+                let sent = if main_diag.sent.is_empty() { "none".to_string() } else { main_diag.sent.clone() };
+                let resp = if main_diag.response_headers.is_empty() { "none".to_string() } else { main_diag.response_headers.join("|") };
+                let path = if main_diag.path.is_empty() { "error".to_string() } else { main_diag.path.clone() };
+                let timeline = format!(
+                    "tl=tcp_connected:{};payload_written:{};first_byte_read:{};transport_returned:{};russh_start:{};russh_error:{}",
+                    main_diag.t_tcp.map(|v| v.to_string()).unwrap_or_else(|| "none".to_string()),
+                    main_diag.payload_written_at.map(|v| v.duration_since(connect_started).as_millis().to_string()).unwrap_or_else(|| "none".to_string()),
+                    main_diag.first_byte_at.map(|v| v.duration_since(connect_started).as_millis().to_string()).unwrap_or_else(|| "none".to_string()),
+                    transport_returned_at.duration_since(connect_started).as_millis(),
+                    russh_started_at.duration_since(connect_started).as_millis(),
+                    russh_error_at.duration_since(connect_started).as_millis()
                 );
-                return Err(io::Error::new(
-                    io::ErrorKind::ConnectionRefused,
-                    truncate_diagnostic(&summary, 700),
-                ));
+                let timing = format!(
+                    "t_tcp:{};t_payload_to_first_byte:{};t_first_byte_to_close_or_open:{};bytes_after_headers:{}",
+                    main_diag.t_tcp.map(|v| v.to_string()).unwrap_or_else(|| "none".to_string()),
+                    main_diag.t_payload_to_first_byte.map(|v| v.to_string()).unwrap_or_else(|| "none".to_string()),
+                    main_diag.t_first_byte_to_close_or_open.unwrap_or_else(|| "none".to_string()),
+                    main_diag.bytes_after_headers
+                );
+                let summary = format!(
+                    "SSH handshake failed: {err} [class={class}; {http_label}; {probe}; cfg={cfg_summary}; sent={sent}; resp={resp}; path={path}; {timing}; {timeline}; eager={eager}; pipe={pipe}]"
+                );
+                return Err(io::Error::new(io::ErrorKind::ConnectionRefused, truncate_diagnostic(&summary, 1200)));
             }
         };
 
@@ -354,7 +389,14 @@ async fn probe_handshake(
     .await;
 
     match probe {
-        Err(_) => "http=probe-timeout".to_string(),
+        Err(_) => {
+            if cfg.transport_mode.trim().eq_ignore_ascii_case("direct") {
+                "direct=no-banner-5s".to_string()
+            } else {
+                let status = LAST_HTTP_STATUS.lock().map(|s| s.clone()).unwrap_or_default();
+                if status.is_empty() { "probe=no-http-response-5s".to_string() } else { format!("http={}", escape_summary(&status)) }
+            }
+        },
         Ok(details) => format_probe_summary(details, offered),
     }
 }
@@ -458,6 +500,39 @@ fn read_probe_string<'a>(packet: &'a [u8], offset: &mut usize, end: usize) -> io
     let value = &packet[*offset..string_end];
     *offset = string_end;
     Ok(value)
+}
+
+
+fn escape_summary(value: &str) -> String {
+    value.chars().map(|c| if c.is_control() || c == ';' { ' ' } else { c }).collect()
+}
+
+fn diagnostic_config_summary(cfg: &SshBridgeConfig) -> String {
+    let payload = mask_payload(&cfg.payload);
+    let proxy = cfg.parsed_proxy().map(|p| format!("{}:{}@***", p.host, p.port)).unwrap_or_else(|| "none".to_string());
+    format!(
+        "transportMode={},payload={},proxy={},sni={},wsHost={},wsPath={},port={},poolSize={},enhanced={}",
+        escape_summary(&cfg.transport_mode),
+        truncate_diagnostic(&payload.replace("\r", "\\r").replace("\n", "\\n"), 220),
+        proxy,
+        escape_summary(&cfg.sni),
+        escape_summary(&cfg.ws_host),
+        escape_summary(&cfg.ws_path),
+        cfg.port,
+        cfg.pool_size,
+        cfg.enhanced
+    )
+}
+
+fn mask_payload(payload: &str) -> String {
+    let mut out = payload.replace("[auth]", "***");
+    let lower = out.to_ascii_lowercase();
+    if let Some(pos) = lower.find("proxy-authorization:") {
+        let value_start = pos + "proxy-authorization:".len();
+        let end = out[value_start..].find('\n').map(|n| value_start+n).unwrap_or(out.len());
+        out.replace_range(value_start..end, " ***");
+    }
+    out
 }
 
 fn format_probe_summary(details: ProbeDetails, offered: &OfferedAlgorithms) -> String {
