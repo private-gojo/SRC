@@ -22,9 +22,9 @@ const SSH_AUTH_TIMEOUT: Duration = Duration::from_secs(20);
 const SSH_CHANNEL_OPEN_TIMEOUT: Duration = Duration::from_secs(15);
 
 const LADDER_BUDGET: Duration = Duration::from_secs(30);
-const DEFERRED_FIRST_WRITE_HOLD: Duration = Duration::from_millis(4000);
+const DEFERRED_FIRST_WRITE_HOLD: Duration = Duration::from_millis(1500);
 
-// Compatibility identities are fallback-only. A1 always keeps russh's default client ID.
+// Compatibility identities are used by the non-direct SSH ladder.
 const OPENSSH_COMPAT_CLIENT_ID: &str = "SSH-2.0-OpenSSH_9.9";
 const DROPBEAR_COMPAT_CLIENT_ID: &str = "SSH-2.0-dropbear_2022.83";
 
@@ -36,10 +36,10 @@ struct ConnectAttempt {
 }
 
 const CONNECT_ATTEMPTS: [ConnectAttempt; 4] = [
-    ConnectAttempt { name: "A1", client_id: None, hold_first_write: true },
-    ConnectAttempt { name: "A2", client_id: Some(OPENSSH_COMPAT_CLIENT_ID), hold_first_write: true },
-    ConnectAttempt { name: "A3", client_id: Some(OPENSSH_COMPAT_CLIENT_ID), hold_first_write: false },
-    ConnectAttempt { name: "A4", client_id: Some(DROPBEAR_COMPAT_CLIENT_ID), hold_first_write: true },
+    ConnectAttempt { name: "B1", client_id: Some(OPENSSH_COMPAT_CLIENT_ID), hold_first_write: false },
+    ConnectAttempt { name: "B2", client_id: Some(OPENSSH_COMPAT_CLIENT_ID), hold_first_write: true },
+    ConnectAttempt { name: "B3", client_id: Some(DROPBEAR_COMPAT_CLIENT_ID), hold_first_write: false },
+    ConnectAttempt { name: "B4", client_id: None, hold_first_write: false },
 ];
 
 static WINNING_ATTEMPTS: OnceLock<std::sync::Mutex<HashMap<String, usize>>> = OnceLock::new();
@@ -80,6 +80,10 @@ enum AttemptFailure {
     Handshake(russh::Error),
     Timeout,
     Authentication(io::Error),
+}
+
+fn uses_compatibility_ladder(transport_mode: &str) -> bool {
+    !transport_mode.trim().eq_ignore_ascii_case("direct")
 }
 
 fn should_retry_attempt(failure: &AttemptFailure, server_banner_seen: bool) -> bool {
@@ -399,7 +403,7 @@ impl SshPool {
 
     async fn connect_session(&self) -> io::Result<Handle<ClientHandler>> {
         let connect_started = Instant::now();
-        let direct_mode = self.cfg.transport_mode.trim().eq_ignore_ascii_case("direct");
+        let direct_mode = !uses_compatibility_ladder(&self.cfg.transport_mode);
 
         let mut session = if direct_mode {
             // Direct mode stays a single raw attempt with russh's default client identity.
@@ -609,9 +613,9 @@ impl SshPool {
                         capture.rx.clear();
                         capture.tx.clear();
                     }
-                    attempts.push(format!("{}:ok", attempt.name));
+                    attempts.push(format!("{}:ok({}ms)", attempt.name, attempt_started.elapsed().as_millis()));
                     remember_attempt(cache_key.clone(), index);
-                    let connect_info = format!("attempts=[{}]; ok={}", attempts.join("|"), attempt.name);
+                    let connect_info = format!("attempts=[{}]; ok={}; total={}ms", attempts.join("|"), attempt.name, connect_started.elapsed().as_millis());
                     set_last_connect_info(connect_info.clone());
                     log::info!(target: "RustRaySSH", "SSH handshake succeeded; {}", connect_info);
                     return Ok(session);
@@ -1275,6 +1279,32 @@ mod patch_1c_wire_tests {
 #[cfg(test)]
 mod patch_2_ladder_tests {
     use super::*;
+
+    #[test]
+    fn ladder_order_is_proven_identity_first() {
+        assert_eq!(CONNECT_ATTEMPTS[0].name, "B1");
+        assert_eq!(CONNECT_ATTEMPTS[0].client_id, Some(OPENSSH_COMPAT_CLIENT_ID));
+        assert!(!CONNECT_ATTEMPTS[0].hold_first_write);
+        assert_eq!(CONNECT_ATTEMPTS[1].name, "B2");
+        assert_eq!(CONNECT_ATTEMPTS[1].client_id, Some(OPENSSH_COMPAT_CLIENT_ID));
+        assert!(CONNECT_ATTEMPTS[1].hold_first_write);
+        assert_eq!(CONNECT_ATTEMPTS[2].name, "B3");
+        assert_eq!(CONNECT_ATTEMPTS[2].client_id, Some(DROPBEAR_COMPAT_CLIENT_ID));
+        assert!(!CONNECT_ATTEMPTS[2].hold_first_write);
+        assert_eq!(CONNECT_ATTEMPTS[3].name, "B4");
+        assert_eq!(CONNECT_ATTEMPTS[3].client_id, None);
+        assert!(!CONNECT_ATTEMPTS[3].hold_first_write);
+        assert_eq!(DEFERRED_FIRST_WRITE_HOLD, Duration::from_millis(1500));
+    }
+
+    #[test]
+    fn payload_ws_ssl_modes_use_ladder_but_direct_does_not() {
+        for mode in ["payload", "ws", "ssl_payload"] {
+            assert!(uses_compatibility_ladder(mode), "{mode}");
+        }
+        assert!(!uses_compatibility_ladder("direct"));
+        assert!(!uses_compatibility_ladder(" DIRECT "));
+    }
 
     #[test]
     fn retries_only_early_handshake_close_without_server_banner() {
