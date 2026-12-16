@@ -222,11 +222,18 @@ impl DeferredFirstWrite {
         }
 
         if !self.pending_write.is_empty() {
-            self.pending_write.clear();
-            self.write_offset = 0;
-            return Pin::new(&mut *self.inner).poll_flush(cx);
+            match Pin::new(&mut *self.inner).poll_flush(cx) {
+                Poll::Ready(Ok(())) => {
+                    self.pending_write.clear();
+                    self.write_offset = 0;
+                    Poll::Ready(Ok(()))
+                }
+                Poll::Ready(Err(error)) => Poll::Ready(Err(error)),
+                Poll::Pending => Poll::Pending,
+            }
+        } else {
+            Poll::Ready(Ok(()))
         }
-        Poll::Ready(Ok(()))
     }
 
     fn copy_pending_read(&mut self, buf: &mut ReadBuf<'_>) -> bool {
