@@ -68,13 +68,18 @@ fn should_retry_attempt(failure: &AttemptFailure, server_banner_seen: bool) -> b
         return false;
     }
     match failure {
-        AttemptFailure::Handshake(russh::Error::Disconnect | russh::Error::HUP) => true,
-        AttemptFailure::Handshake(russh::Error::IO(error)) => matches!(
-            error.kind(),
-            io::ErrorKind::UnexpectedEof | io::ErrorKind::ConnectionReset | io::ErrorKind::BrokenPipe
-        ),
+        AttemptFailure::Handshake(error) => match error {
+            russh::Error::Disconnect | russh::Error::HUP => true,
+            russh::Error::IO(error) => matches!(
+                error.kind(),
+                io::ErrorKind::UnexpectedEof
+                    | io::ErrorKind::ConnectionReset
+                    | io::ErrorKind::BrokenPipe
+                    | io::ErrorKind::NotConnected
+            ),
+            _ => false,
+        },
         AttemptFailure::Transport(_) | AttemptFailure::Timeout | AttemptFailure::Authentication(_) => false,
-        AttemptFailure::Handshake(_) => false,
     }
 }
 
@@ -538,7 +543,7 @@ impl SshPool {
                     match failure {
                         AttemptFailure::Handshake(error) => {
                             let retry = should_retry_attempt(
-                                &AttemptFailure::Handshake(error_for_retry(&error)),
+                                &AttemptFailure::Handshake(error.clone()),
                                 banner_seen,
                             );
                             let diagnostics = transport_diagnostics();
@@ -596,10 +601,10 @@ impl SshPool {
             let cfg_summary = diagnostic_config_summary(&self.cfg);
             let path = if diagnostics.path.is_empty() { "error" } else { diagnostics.path.as_str() };
             let attempts_summary = format!("[{}]", attempts.join("|"));
+            let offered_config = build_client_config(&self.cfg, None);
+            let offered = OfferedAlgorithms::from_preferred(&offered_config.preferred);
             let summary = make_wire_summary(
-                &error, &class, path, &wire, &OfferedAlgorithms::from_preferred(
-                    &build_client_config(&self.cfg, None).preferred
-                ), &diagnostics,
+                &error, &class, path, &wire, &offered, &diagnostics,
                 &http_status, "not-run", "not-run", &cfg_summary,
                 russh_start_ms, error_ms, Some(&attempts_summary),
             );
@@ -611,7 +616,7 @@ impl SshPool {
             format!("SSH compatibility ladder exhausted; attempts=[{}]", attempts.join("|")),
         ))
     }
-
+}
 
 #[derive(Default)]
 struct OfferedAlgorithms {
@@ -958,6 +963,7 @@ fn make_wire_summary(
     cfg: &str,
     russh_start_ms: u128,
     russh_error_ms: u128,
+    attempts: Option<&str>,
 ) -> String {
     let tx = parse_wire(&capture.tx, true);
     let rx = parse_wire(&capture.rx, false);
@@ -976,6 +982,9 @@ fn make_wire_summary(
         format!("tx:{:?}", tx.messages),
         format!("rx:{:?}", rx.messages),
     ];
+    if let Some(attempts) = attempts {
+        fields.push(format!("attempts={attempts}"));
+    }
     if let Some(disconnect) = rx.disconnect { fields.push(format!("disc={disconnect}")); }
     fields.push(format!("close={}", if capture.close.is_empty() { "none" } else { &capture.close }));
     if let Some(lists) = rx.kex_lists {
@@ -1236,5 +1245,59 @@ mod patch_1c_wire_tests {
             "sent=".to_string() + &"x".repeat(160), "cfg=".to_string() + &"y".repeat(300)];
         let selected = truncate_summary_fields(fields, 55);
         assert_eq!(selected, vec!["class=Disconnect", "path=101", "t=1/2/3/4/5ms"]);
+    }
+}
+
+
+#[cfg(test)]
+mod patch_2_ladder_tests {
+    use super::*;
+
+    #[test]
+    fn retries_only_early_handshake_close_without_server_banner() {
+        assert!(should_retry_attempt(
+            &AttemptFailure::Handshake(russh::Error::Disconnect),
+            false,
+        ));
+        assert!(should_retry_attempt(
+            &AttemptFailure::Handshake(russh::Error::HUP),
+            false,
+        ));
+        assert!(should_retry_attempt(
+            &AttemptFailure::Handshake(russh::Error::IO(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "early EOF",
+            ))),
+            false,
+        ));
+    }
+
+    #[test]
+    fn does_not_retry_when_server_banner_was_received() {
+        assert!(!should_retry_attempt(
+            &AttemptFailure::Handshake(russh::Error::Disconnect),
+            true,
+        ));
+    }
+
+    #[test]
+    fn does_not_retry_auth_transport_timeout_or_algorithm_failures() {
+        assert!(!should_retry_attempt(
+            &AttemptFailure::Authentication(io::Error::new(io::ErrorKind::PermissionDenied, "auth")),
+            false,
+        ));
+        assert!(!should_retry_attempt(
+            &AttemptFailure::Transport(io::Error::new(io::ErrorKind::ConnectionReset, "proxy")),
+            false,
+        ));
+        assert!(!should_retry_attempt(&AttemptFailure::Timeout, false));
+        assert!(!should_retry_attempt(
+            &AttemptFailure::Handshake(russh::Error::NoCommonAlgo {
+                kind: russh::AlgorithmKind::Kex,
+                ours: vec!["curve25519-sha256".to_string()],
+                theirs: vec!["diffie-hellman-group14-sha1".to_string()],
+            }),
+            false,
+        ));
     }
 }
