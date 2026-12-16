@@ -708,6 +708,8 @@ pub(crate) async fn diagnostic_pipe_probe(
     protector: &SocketProtector,
 ) -> String {
     let started = Instant::now();
+    let status_seen = Arc::new(std::sync::Mutex::new("none".to_string()));
+    let status_capture = Arc::clone(&status_seen);
     let result = timeout(Duration::from_secs(3), async {
         let mode = cfg.transport_mode.trim().to_ascii_lowercase();
         let proxy = cfg.parsed_proxy();
@@ -750,6 +752,7 @@ pub(crate) async fn diagnostic_pipe_probe(
                 let text = String::from_utf8_lossy(&block);
                 if headers_skipped == 0 {
                     status = text.lines().next().unwrap_or("none").trim().to_string();
+                    if let Ok(mut seen) = status_capture.lock() { *seen = status.clone(); }
                 }
                 headers_skipped += 1;
             }
@@ -769,8 +772,14 @@ pub(crate) async fn diagnostic_pipe_probe(
     }).await;
     match result {
         Ok(Ok(value)) => value,
-        Ok(Err(error)) => format!("status=none,server=none,{}ms,{}", started.elapsed().as_millis(), sanitize_probe_text(&error.to_string())),
-        Err(_) => format!("status=none,server=none,{}ms,open", started.elapsed().as_millis()),
+        Ok(Err(error)) => {
+            let status = status_seen.lock().map(|s| s.clone()).unwrap_or_else(|_| "none".to_string());
+            format!("status={},server=none,{}ms,{}", sanitize_probe_text(&status), started.elapsed().as_millis(), sanitize_probe_text(&error.to_string()))
+        },
+        Err(_) => {
+            let status = status_seen.lock().map(|s| s.clone()).unwrap_or_else(|_| "none".to_string());
+            format!("status={},server=none,{}ms,open", sanitize_probe_text(&status), started.elapsed().as_millis())
+        },
     }
 }
 
