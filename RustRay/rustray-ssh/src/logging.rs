@@ -48,13 +48,17 @@ fn format_event(event: &LogEvent) -> String {
     format!("{}|{}|{}", event.level.label(), event.ts_ms, message)
 }
 
+fn push_event(events: &mut VecDeque<LogEvent>, event: LogEvent) {
+    if events.len() == CAPACITY {
+        events.pop_front();
+    }
+    events.push_back(event);
+}
+
 pub(crate) fn emit(level: LogLevel, message: impl Into<String>) {
     let message = message.into().replace('\r', "").replace('\n', " ");
     if let Ok(mut events) = queue().lock() {
-        if events.len() == CAPACITY {
-            events.pop_front();
-        }
-        events.push_back(LogEvent {
+        push_event(&mut events, LogEvent {
             ts_ms: now_ms(),
             level,
             msg: message.clone(),
@@ -94,10 +98,7 @@ mod tests {
     fn ring_buffer_drops_oldest_events() {
         let mut events = VecDeque::with_capacity(CAPACITY);
         for n in 0..=CAPACITY {
-            if events.len() == CAPACITY {
-                events.pop_front();
-            }
-            events.push_back(LogEvent {
+            push_event(&mut events, LogEvent {
                 ts_ms: n as u128,
                 level: LogLevel::Debug,
                 msg: format!("event-{n}"),
