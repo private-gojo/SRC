@@ -551,6 +551,7 @@ impl SshPool {
             let wire_active = Arc::new(AtomicBool::new(true));
             let tee_stream = TeeStream::new(stream, wire_capture.clone(), wire_active.clone(), connect_started);
             let config = build_client_config(&self.cfg, None);
+            emit(LogLevel::Info, "Client identity: russh_0.65.4 (attempt direct)");
             let offered = OfferedAlgorithms::from_preferred(&config.preferred);
             let russh_started_at = Instant::now();
 
@@ -598,7 +599,15 @@ impl SshPool {
                         russh_error_at.duration_since(connect_started).as_millis(),
                         None,
                     );
-                    return Err(io::Error::new(io::ErrorKind::ConnectionRefused, summary));
+                    emit(LogLevel::Debug, format!("SSH handshake diagnostics: {summary}"));
+                    let banner_seen = !parse_wire(&wire.rx, false).ident.is_empty();
+                    let friendly = if banner_seen {
+                        "SSH handshake failed"
+                    } else {
+                        "Server closed the connection before the SSH banner (tried 1 client identity)"
+                    };
+                    emit(LogLevel::Error, friendly);
+                    return Err(io::Error::new(io::ErrorKind::ConnectionRefused, friendly));
                 }
             }
         } else {
@@ -764,11 +773,9 @@ impl SshPool {
                             ));
                         }
                         AttemptFailure::Timeout => {
-                            log::warn!(target: "RustRaySSH", "SSH handshake timed out; attempts=[{}]", attempts.join("|"));
-                            return Err(io::Error::new(
-                                io::ErrorKind::TimedOut,
-                                format!("SSH handshake timed out; attempts=[{}]", attempts.join("|")),
-                            ));
+                            emit(LogLevel::Error, "SSH handshake timed out");
+                            emit(LogLevel::Debug, format!("SSH handshake timed out; attempts=[{}]", attempts.join("|")));
+                            return Err(io::Error::new(io::ErrorKind::TimedOut, "SSH handshake timed out"));
                         }
                         AttemptFailure::Authentication(error) => {
                             return Err(io::Error::new(error.kind(), error));
@@ -777,6 +784,12 @@ impl SshPool {
                 }
                 Ok(Ok(session)) => {
                     wire_active.store(false, Ordering::Relaxed);
+                    if let Ok(capture) = wire_capture.lock() {
+                        let server_ident = parse_wire(&capture.rx, false).ident;
+                        if !server_ident.is_empty() {
+                            emit(LogLevel::Info, format!("Server version: {server_ident}"));
+                        }
+                    }
                     if let Ok(mut capture) = wire_capture.lock() {
                         capture.rx.clear();
                         capture.tx.clear();
@@ -805,11 +818,12 @@ impl SshPool {
             );
             emit(LogLevel::Debug, format!("SSH handshake diagnostics: {summary}"));
             let banner_seen = !parse_wire(&wire.rx, false).ident.is_empty();
-            let friendly = if banner_seen {
-                "SSH handshake failed"
+            let friendly_message = if banner_seen {
+                "SSH handshake failed".to_string()
             } else {
-                "Server closed the connection before the SSH banner (tried 4 client identities)"
+                format!("Server closed the connection before the SSH banner (tried {} client identities)", attempts.len())
             };
+            let friendly = friendly_message.as_str();
             emit(LogLevel::Error, friendly);
             return Err(io::Error::new(io::ErrorKind::ConnectionRefused, friendly));
         }
