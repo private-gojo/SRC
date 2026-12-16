@@ -743,10 +743,8 @@ impl SshPool {
                     ));
                     log::warn!(target: "RustRaySSH", "SSH compatibility ladder exhausted its 30s budget; attempts=[{}]",
                         attempts.join("|"));
-                    return Err(io::Error::new(
-                        io::ErrorKind::TimedOut,
-                        format!("SSH compatibility ladder timed out; attempts=[{}]", attempts.join("|")),
-                    ));
+                    emit(LogLevel::Debug, format!("SSH handshake timed out; attempts=[{}]", attempts.join("|")));
+                    return Err(io::Error::new(io::ErrorKind::TimedOut, "SSH handshake timed out"));
                 }
                 Ok(Err(failure)) => {
                     let elapsed = attempt_started.elapsed().as_millis();
@@ -842,10 +840,8 @@ impl SshPool {
             return Err(io::Error::new(io::ErrorKind::ConnectionRefused, friendly_message));
         }
 
-        Err(io::Error::new(
-            io::ErrorKind::TimedOut,
-            format!("SSH compatibility ladder exhausted; attempts=[{}]", attempts.join("|")),
-        ))
+        emit(LogLevel::Debug, format!("SSH compatibility ladder exhausted; attempts=[{}]", attempts.join("|")));
+        Err(io::Error::new(io::ErrorKind::TimedOut, "SSH handshake timed out"))
     }
 }
 
