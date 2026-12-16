@@ -227,10 +227,11 @@ impl SshPool {
                 let russh_error_at = Instant::now();
                 let class = classify_handshake_error(&err);
                 let main_diag = transport_diagnostics();
+                let main_http_status = LAST_HTTP_STATUS.lock().map(|s| s.clone()).unwrap_or_default();
                 let probe = probe_handshake(&self.cfg, &self.protector, &offered).await;
                 let eager = diagnostic_eager_probe(&self.cfg, &self.protector).await;
                 let pipe = diagnostic_pipe_probe(&self.cfg, &self.protector).await;
-                let http_status = LAST_HTTP_STATUS.lock().map(|s| s.clone()).unwrap_or_default();
+                let http_status = main_http_status;
                 let http_label = if http_status.is_empty() {
                     if self.cfg.transport_mode.trim().eq_ignore_ascii_case("direct") {
                         "direct=no-banner-5s".to_string()
