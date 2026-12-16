@@ -663,6 +663,125 @@ fn render_payload_steps(
     steps
 }
 
+
+pub(crate) async fn diagnostic_eager_probe(
+    cfg: &SshBridgeConfig,
+    protector: &SocketProtector,
+) -> String {
+    let started = Instant::now();
+    let result = timeout(Duration::from_secs(3), async {
+        let mut stream = open_transport(cfg, protector).await?;
+        stream.write_all(b"SSH-2.0-RustRayProbe\r\n").await?;
+        stream.flush().await?;
+        let mut line = Vec::new();
+        let mut byte = [0u8; 1];
+        loop {
+            match stream.read(&mut byte).await {
+                Ok(0) => return Ok::<String, io::Error>(format!("none,{}ms,close", started.elapsed().as_millis())),
+                Ok(_) => {
+                    line.push(byte[0]);
+                    if line.ends_with(b"\n") {
+                        let text = String::from_utf8_lossy(&line).trim().to_string();
+                        if text.starts_with("SSH-") {
+                            return Ok(format!("{},{}ms", sanitize_probe_text(&text), started.elapsed().as_millis()));
+                        }
+                        line.clear();
+                    }
+                    if line.len() > 512 { line.clear(); }
+                }
+                Err(e) => return Err(e),
+            }
+        }
+    }).await;
+    match result {
+        Ok(Ok(value)) => value,
+        Ok(Err(error)) => format!("none,{}ms,{}", started.elapsed().as_millis(), sanitize_probe_text(&error.to_string())),
+        Err(_) => format!("none,{}ms,open", started.elapsed().as_millis()),
+    }
+}
+
+pub(crate) async fn diagnostic_pipe_probe(
+    cfg: &SshBridgeConfig,
+    protector: &SocketProtector,
+) -> String {
+    let started = Instant::now();
+    let result = timeout(Duration::from_secs(3), async {
+        let mode = cfg.transport_mode.trim().to_ascii_lowercase();
+        let proxy = cfg.parsed_proxy();
+        let (dial_host, dial_port) = match (&mode[..], &proxy) {
+            ("direct" | "", _) => (cfg.host.as_str(), cfg.port),
+            (_, Some(p)) => (p.host.as_str(), p.port),
+            (_, None) => (cfg.host.as_str(), cfg.port),
+        };
+        let tcp = connect_protected_tcp(dial_host, dial_port, cfg.enhanced, protector).await?;
+        let mut stream: BoxedStream = Box::new(tcp);
+        let steps = render_payload_steps(&cfg.payload, cfg, proxy.as_ref());
+        let mut payload = Vec::new();
+        let mut response_blocks = 0usize;
+        for step in steps {
+            if let PayloadStep::Write(chunk) = step {
+                let trimmed = chunk.trim_start();
+                if response_blocks > 0 && trimmed.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("HTTP/")) {
+                    continue;
+                }
+                response_blocks += chunk.matches("\r\n\r\n").count();
+                payload.extend_from_slice(chunk.as_bytes());
+            }
+        }
+        payload.extend_from_slice(b"SSH-2.0-RustRayProbe\r\n");
+        stream.write_all(&payload).await?;
+        stream.flush().await?;
+
+        let mut received = Vec::new();
+        let mut byte = [0u8; 1];
+        let mut status = "none".to_string();
+        let mut headers_skipped = 0usize;
+        loop {
+            match stream.read(&mut byte).await? {
+                0 => return Ok::<String, io::Error>(format!("status={status},server=none,{}ms,close", started.elapsed().as_millis())),
+                _ => received.push(byte[0]),
+            }
+            if received.len() > 16384 { received.drain(..8192); }
+            while let Some(end) = find_header_end(&received) {
+                let block = received.drain(..end).collect::<Vec<_>>();
+                let text = String::from_utf8_lossy(&block);
+                if headers_skipped == 0 {
+                    status = text.lines().next().unwrap_or("none").trim().to_string();
+                }
+                headers_skipped += 1;
+            }
+            if headers_skipped > 0 {
+                if let Some(pos) = find_subslice(&received, b"SSH-") {
+                    let tail = &received[pos..];
+                    if let Some(nl) = tail.iter().position(|b| *b == b'\n') {
+                        let ident = String::from_utf8_lossy(&tail[..nl]).trim().to_string();
+                        if ident.starts_with("SSH-") {
+                            return Ok(format!("status={},server={},{}ms", sanitize_probe_text(&status), sanitize_probe_text(&ident), started.elapsed().as_millis()));
+                        }
+                    }
+                }
+            }
+        }
+    }).await;
+    match result {
+        Ok(Ok(value)) => value,
+        Ok(Err(error)) => format!("status=none,server=none,{}ms,{}", started.elapsed().as_millis(), sanitize_probe_text(&error.to_string())),
+        Err(_) => format!("status=none,server=none,{}ms,open", started.elapsed().as_millis()),
+    }
+}
+
+fn sanitize_probe_text(value: &str) -> String {
+    value.chars().map(|c| if c.is_control() || c == ';' { ' ' } else { c }).collect()
+}
+
+fn find_header_end(bytes: &[u8]) -> Option<usize> {
+    bytes.windows(4).position(|w| w == b"\r\n\r\n").map(|p| p + 4)
+}
+
+fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack.windows(needle.len()).position(|w| w == needle)
+}
+
 /// HTTP Custom-style response handler:
 /// - Immediately hands off to SSH on `101 Switching Protocols` (protocol upgraded).
 /// - Handles stacked HTTP responses (`200`, `400`, `302`, `101`) including `Transfer-Encoding: chunked`
