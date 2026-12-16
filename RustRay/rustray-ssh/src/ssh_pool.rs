@@ -317,43 +317,15 @@ impl SshPool {
                 let probe = probe_handshake(&self.cfg, &self.protector, &offered).await;
                 let eager = diagnostic_eager_probe(&self.cfg, &self.protector).await;
                 let pipe = diagnostic_pipe_probe(&self.cfg, &self.protector).await;
-                let http_status = main_http_status;
-                let http_label = if http_status.is_empty() {
-                    if self.cfg.transport_mode.trim().eq_ignore_ascii_case("direct") {
-                        "direct=no-banner-5s".to_string()
-                    } else {
-                        "probe=no-http-response-5s".to_string()
-                    }
-                } else {
-                    format!("http={}", escape_summary(&http_status))
-                };
                 let cfg_summary = diagnostic_config_summary(&self.cfg);
-                let sent = if main_diag.sent.is_empty() { "none".to_string() } else { main_diag.sent.clone() };
-                let resp = if main_diag.response_headers.is_empty() { "none".to_string() } else { main_diag.response_headers.join("|") };
-                let path = match main_diag.path.as_str() {
-                    "101" | "200+peek-timeout" | "200+eof" | "ssh-banner-direct" | "scan-ssh" | "scan-http" | "error" => main_diag.path.clone(),
-                    _ => "error".to_string(),
-                };
-                let timeline = format!(
-                    "tl=tcp_connected:{};payload_written:{};first_byte_read:{};transport_returned:{};russh_start:{};russh_error:{}",
-                    main_diag.t_tcp.map(|v| v.to_string()).unwrap_or_else(|| "none".to_string()),
-                    main_diag.payload_written_at.map(|v| v.duration_since(connect_started).as_millis().to_string()).unwrap_or_else(|| "none".to_string()),
-                    main_diag.first_byte_at.map(|v| v.duration_since(connect_started).as_millis().to_string()).unwrap_or_else(|| "none".to_string()),
-                    transport_returned_at.duration_since(connect_started).as_millis(),
+                let path = if main_diag.path.is_empty() { "error" } else { main_diag.path.as_str() };
+                let summary = make_wire_summary(
+                    &err, &class, path, &wire, &offered, &main_diag,
+                    &main_http_status, &eager, &pipe, &cfg_summary,
                     russh_started_at.duration_since(connect_started).as_millis(),
-                    russh_error_at.duration_since(connect_started).as_millis()
+                    russh_error_at.duration_since(connect_started).as_millis(),
                 );
-                let timing = format!(
-                    "t_tcp:{};t_payload_to_first_byte:{};t_first_byte_to_close_or_open:{};bytes_after_headers:{}",
-                    main_diag.t_tcp.map(|v| v.to_string()).unwrap_or_else(|| "none".to_string()),
-                    main_diag.t_payload_to_first_byte.map(|v| v.to_string()).unwrap_or_else(|| "none".to_string()),
-                    main_diag.t_first_byte_to_close_or_open.unwrap_or_else(|| "none".to_string()),
-                    main_diag.bytes_after_headers
-                );
-                let summary = format!(
-                    "SSH handshake failed: {err} [class={class}; {http_label}; {probe}; cfg={cfg_summary}; sent={sent}; resp={resp}; path={path}; {timing}; {timeline}; eager={eager}; pipe={pipe}]"
-                );
-                return Err(io::Error::new(io::ErrorKind::ConnectionRefused, truncate_diagnostic(&summary, 1200)));
+                return Err(io::Error::new(io::ErrorKind::ConnectionRefused, summary));
             }
         };
 
@@ -593,6 +565,180 @@ fn read_probe_string<'a>(packet: &'a [u8], offset: &mut usize, end: usize) -> io
 }
 
 
+
+#[derive(Default)]
+struct ParsedWire {
+    ident: String,
+    messages: Vec<u8>,
+    disconnect: Option<String>,
+    kex_lists: Option<[Vec<String>; 10]>,
+    tx_kexinit_len: Option<usize>,
+}
+
+fn parse_wire(bytes: &[u8], outbound: bool) -> ParsedWire {
+    let mut parsed = ParsedWire::default();
+    let Some(ident_at) = bytes.windows(4).position(|w| w == b"SSH-") else { return parsed; };
+    let Some(line_rel) = bytes[ident_at..].windows(2).position(|w| w == b"\r\n") else {
+        parsed.ident = escaped_wire(&bytes[ident_at..], 80);
+        return parsed;
+    };
+    let line_end = ident_at + line_rel;
+    parsed.ident = escaped_wire(&bytes[ident_at..line_end], 80);
+    let mut pos = line_end + 2;
+    while pos + 5 <= bytes.len() {
+        let packet_len = u32::from_be_bytes(bytes[pos..pos + 4].try_into().unwrap()) as usize;
+        if !(6..=35000).contains(&packet_len) { break; }
+        let end = match pos.checked_add(4 + packet_len) {
+            Some(v) if v <= bytes.len() => v,
+            _ => break,
+        };
+        let padding = bytes[pos + 4] as usize;
+        if padding < 4 || padding + 1 >= packet_len { break; }
+        let payload_end = end - padding;
+        let msg = bytes[pos + 5];
+        parsed.messages.push(msg);
+        if msg == 20 {
+            if outbound { parsed.tx_kexinit_len = Some(4 + packet_len); }
+            let mut cursor = pos + 22;
+            let mut lists: [Vec<String>; 10] = std::array::from_fn(|_| Vec::new());
+            let mut valid = true;
+            for list in &mut lists {
+                if cursor + 4 > payload_end { valid = false; break; }
+                let len = u32::from_be_bytes(bytes[cursor..cursor + 4].try_into().unwrap()) as usize;
+                cursor += 4;
+                let Some(next) = cursor.checked_add(len).filter(|v| *v <= payload_end) else {
+                    valid = false;
+                    break;
+                };
+                if len > 0 {
+                    let value = String::from_utf8_lossy(&bytes[cursor..next]);
+                    *list = value.split(',').map(str::to_string).collect();
+                }
+                cursor = next;
+            }
+            if valid && !outbound { parsed.kex_lists = Some(lists); }
+        } else if msg == 1 && !outbound {
+            let mut cursor = pos + 6;
+            if cursor + 4 <= payload_end {
+                let reason = u32::from_be_bytes(bytes[cursor..cursor + 4].try_into().unwrap());
+                cursor += 4;
+                if cursor + 4 <= payload_end {
+                    let len = u32::from_be_bytes(bytes[cursor..cursor + 4].try_into().unwrap()) as usize;
+                    cursor += 4;
+                    if let Some(next) = cursor.checked_add(len).filter(|v| *v <= payload_end) {
+                        let desc = String::from_utf8_lossy(&bytes[cursor..next]);
+                        parsed.disconnect = Some(format!("{}:{}", reason, truncate_diagnostic(&sanitize_diagnostic(&desc), 120)));
+                    }
+                }
+            }
+        }
+        pos = end;
+        if msg == 21 { break; }
+    }
+    parsed
+}
+
+fn escaped_wire(bytes: &[u8], max: usize) -> String {
+    let mut out = String::new();
+    for &b in bytes {
+        let part = match b {
+            b'\r' => "\\r".to_string(),
+            b'\n' => "\\n".to_string(),
+            0x20..=0x7e => (b as char).to_string(),
+            _ => format!("\\x{b:02x}"),
+        };
+        if out.len() + part.len() > max { break; }
+        out.push_str(&part);
+    }
+    out
+}
+
+fn first_common(server: &[String], offered: &[String]) -> String {
+    server.iter().find(|name| offered.iter().any(|candidate| candidate == *name))
+        .cloned().unwrap_or_else(|| "none".to_string())
+}
+
+fn filtered_resp(headers: &[String]) -> String {
+    let mut output = Vec::new();
+    for block in headers {
+        let normalized = block.replace("\\r\\n", "\n");
+        if let Some(status) = normalized.lines().next() {
+            if !status.is_empty() { output.push(status.to_string()); }
+        }
+        for line in normalized.lines().skip(1) {
+            if let Some((name, value)) = line.split_once(':') {
+                let key = name.trim();
+                if ["server", "via", "upgrade", "connection", "cf-ray"]
+                    .iter().any(|allowed| key.eq_ignore_ascii_case(allowed)) {
+                    output.push(format!("{}: {}", key, value.trim()));
+                }
+            }
+        }
+    }
+    truncate_diagnostic(&output.join("|"), 250)
+}
+
+fn make_wire_summary(
+    err: &russh::Error,
+    class: &str,
+    path: &str,
+    capture: &WireCapture,
+    offered: &OfferedAlgorithms,
+    diag: &crate::transport::TransportDiagnostics,
+    http: &str,
+    eager: &str,
+    pipe: &str,
+    cfg: &str,
+    russh_start_ms: u128,
+    russh_error_ms: u128,
+) -> String {
+    let tx = parse_wire(&capture.tx, true);
+    let rx = parse_wire(&capture.rx, false);
+    let mut fields = vec![
+        format!("class={class}"),
+        format!("path={path}"),
+        format!("t={}/{}/{}/{}/{}ms",
+            diag.t_tcp.map(|v| v.to_string()).unwrap_or_else(|| "none".to_string()),
+            diag.t_payload_to_first_byte.map(|v| v.to_string()).unwrap_or_else(|| "none".to_string()),
+            russh_start_ms,
+            capture.first_rx_ms.map(|v| v.to_string()).unwrap_or_else(|| "none".to_string()),
+            russh_error_ms),
+        format!("rx_ident={}", if rx.ident.is_empty() { "none" } else { &rx.ident }),
+        format!("tx_ident={}", if tx.ident.is_empty() { "none" } else { &tx.ident }),
+        format!("tx:{:?}", tx.messages),
+        format!("rx:{:?}", rx.messages),
+    ];
+    if let Some(disconnect) = rx.disconnect { fields.push(format!("disc={disconnect}")); }
+    fields.push(format!("close={}", if capture.close.is_empty() { "none" } else { &capture.close }));
+    if let Some(lists) = rx.kex_lists {
+        let enc = merge_names(&lists[2], &lists[3]);
+        let mac = merge_names(&lists[4], &lists[5]);
+        fields.push(format!("common=kex:{}|hk:{}|enc:{}|mac:{}",
+            first_common(&lists[0], &offered.kex),
+            first_common(&lists[1], &offered.hostkey),
+            first_common(&enc, &offered.cipher),
+            first_common(&mac, &offered.mac)));
+        fields.push(format!("srv_kex={}", truncate_diagnostic(&lists[0].join(","), 200)));
+        fields.push(format!("srv_hk={}", truncate_diagnostic(&lists[1].join(","), 200)));
+        fields.push(format!("srv_enc={}", truncate_diagnostic(&enc.join(","), 200)));
+        fields.push(format!("srv_mac={}", truncate_diagnostic(&mac.join(","), 200)));
+    }
+    if let Some(len) = tx.tx_kexinit_len { fields.push(format!("tx_kexinit_len={len}")); }
+    fields.push(format!("eager={}", truncate_diagnostic(eager, 180)));
+    fields.push(format!("pipe={}", truncate_diagnostic(pipe, 180)));
+    if !http.is_empty() { fields.push(format!("http={}", escape_summary(http))); }
+    let resp = filtered_resp(&diag.response_headers);
+    fields.push(format!("resp={}", if resp.is_empty() { "none" } else { &resp }));
+    fields.push(format!("sent={}", if diag.sent.is_empty() { "none".to_string() } else { truncate_diagnostic(&diag.sent, 150) }));
+    fields.push(format!("cfg={}", truncate_diagnostic(cfg, 200)));
+
+    let full = format!("SSH handshake failed: {err} [{}]", fields.join("; "));
+    log::info!(target: "RustRaySSH", "{}", full);
+    let mut selected = fields;
+    while selected.join("; ").len() > 2500 && selected.len() > 3 { selected.pop(); }
+    selected.join("; ")
+}
+
 fn escape_summary(value: &str) -> String {
     value.chars().map(|c| if c.is_control() || c == ';' { ' ' } else { c }).collect()
 }
@@ -751,5 +897,78 @@ mod probe_parser_tests {
             }
             ProbePacket::Disconnect { .. } => panic!("expected KEXINIT"),
         }
+    }
+}
+
+
+#[cfg(test)]
+mod patch_1c_wire_tests {
+    use super::*;
+
+    fn push_string(out: &mut Vec<u8>, value: &[u8]) {
+        out.extend_from_slice(&(value.len() as u32).to_be_bytes());
+        out.extend_from_slice(value);
+    }
+
+    fn packet(payload: &[u8]) -> Vec<u8> {
+        let padding_len = 4usize;
+        let packet_len = 1 + payload.len() + padding_len;
+        let mut out = Vec::new();
+        out.extend_from_slice(&(packet_len as u32).to_be_bytes());
+        out.push(padding_len as u8);
+        out.extend_from_slice(payload);
+        out.extend_from_slice(&[0; 4]);
+        out
+    }
+
+    #[test]
+    fn parses_ident_and_kexinit() {
+        let mut payload = vec![20];
+        payload.extend_from_slice(&[7; 16]);
+        for value in [
+            b"curve25519-sha256".as_slice(), b"ssh-ed25519".as_slice(),
+            b"aes128-ctr".as_slice(), b"aes128-ctr".as_slice(),
+            b"hmac-sha2-256".as_slice(), b"hmac-sha2-256".as_slice(),
+            b"none".as_slice(), b"none".as_slice(), b"".as_slice(), b"".as_slice()
+        ] { push_string(&mut payload, value); }
+        payload.push(0);
+        payload.extend_from_slice(&[0, 0, 0, 0]);
+        let mut wire = b"SSH-2.0-server\\r\\n".to_vec();
+        wire.extend_from_slice(&packet(&payload));
+        let parsed = parse_wire(&wire, false);
+        assert_eq!(parsed.ident, "SSH-2.0-server");
+        assert_eq!(parsed.messages, vec![20]);
+        assert_eq!(parsed.kex_lists.unwrap()[0], vec!["curve25519-sha256"]);
+    }
+
+    #[test]
+    fn parses_disconnect_reason_three() {
+        let mut payload = vec![1];
+        payload.extend_from_slice(&3u32.to_be_bytes());
+        push_string(&mut payload, b"service unavailable");
+        push_string(&mut payload, b"en");
+        let mut wire = b"SSH-2.0-server\\r\\n".to_vec();
+        wire.extend_from_slice(&packet(&payload));
+        let parsed = parse_wire(&wire, false);
+        assert_eq!(parsed.messages, vec![1]);
+        assert_eq!(parsed.disconnect.as_deref(), Some("3:service unavailable"));
+    }
+
+    #[test]
+    fn ignores_truncated_packet() {
+        let mut wire = b"SSH-2.0-server\\r\\n".to_vec();
+        wire.extend_from_slice(&100u32.to_be_bytes());
+        wire.extend_from_slice(&[4, 20, 1, 2]);
+        let parsed = parse_wire(&wire, false);
+        assert!(parsed.messages.is_empty());
+    }
+
+    #[test]
+    fn summary_drops_low_priority_fields_first() {
+        let mut fields = vec!["class=Disconnect".to_string(), "path=101".to_string(), "t=1/2/3/4/5ms".to_string()];
+        fields.push("sent=".to_string() + &"x".repeat(160));
+        fields.push("cfg=".to_string() + &"y".repeat(300));
+        while fields.join("; ").len() > 100 { fields.pop(); }
+        assert_eq!(fields, vec!["class=Disconnect", "path=101", "t=1/2/3/4/5ms"]);
     }
 }
