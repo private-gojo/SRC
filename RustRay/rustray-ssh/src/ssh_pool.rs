@@ -396,6 +396,7 @@ impl SshPool {
     pub async fn open_tcp_channel(&self, dst_host: &str, dst_port: u16) -> io::Result<Channel<Msg>> {
         let idx = self.rr.fetch_add(1, Ordering::Relaxed) % self.tcp_slots.len();
         let requested_slot = &self.tcp_slots[idx];
+        let mut reconnect_started: Option<Instant> = None;
 
         for attempt in 0..2 {
             let (handle, used_slot) = match self.get_or_connect_slot(requested_slot).await {
@@ -407,6 +408,9 @@ impl SshPool {
                 }
                 Err(err) => return Err(err),
             };
+            if let Some(started) = reconnect_started.take() {
+                emit(LogLevel::Info, format!("SSH session re-established ({} ms)", started.elapsed().as_millis()));
+            }
 
             let error = match timeout(
                 SSH_CHANNEL_OPEN_TIMEOUT,
@@ -428,6 +432,11 @@ impl SshPool {
             if !should_evict_channel_session(class) {
                 return Err(error);
             }
+            emit(LogLevel::Warn, format!("SSH session lost ({})", class.label()));
+            if attempt == 0 {
+                emit(LogLevel::Info, "Reconnecting SSH session...");
+                reconnect_started = Some(Instant::now());
+            }
 
             let mut guard = used_slot.lock().await;
             if guard.as_ref().is_some_and(|current| Arc::ptr_eq(current, &handle)) {
@@ -446,6 +455,7 @@ impl SshPool {
         let port = self.cfg.udpgw_port;
         let use_dedicated = self.tcp_slots.len() >= 2;
         let requested_slot = if use_dedicated { &self.udpgw_slot } else { &self.tcp_slots[0] };
+        let mut reconnect_started: Option<Instant> = None;
 
         for attempt in 0..2 {
             let (handle, used_slot) = match self.get_or_connect_slot(requested_slot).await {
@@ -457,6 +467,9 @@ impl SshPool {
                 }
                 Err(err) => return Err(err),
             };
+            if let Some(started) = reconnect_started.take() {
+                emit(LogLevel::Info, format!("SSH session re-established ({} ms)", started.elapsed().as_millis()));
+            }
 
             let error = match timeout(
                 SSH_CHANNEL_OPEN_TIMEOUT,
@@ -480,6 +493,11 @@ impl SshPool {
             let class = classify_channel_io_error(&error);
             if !should_evict_channel_session(class) {
                 return Err(error);
+            }
+            emit(LogLevel::Warn, format!("SSH session lost ({})", class.label()));
+            if attempt == 0 {
+                emit(LogLevel::Info, "Reconnecting SSH session...");
+                reconnect_started = Some(Instant::now());
             }
 
             let mut guard = used_slot.lock().await;
