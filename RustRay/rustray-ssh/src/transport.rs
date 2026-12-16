@@ -554,13 +554,7 @@ async fn connect_protected_tcp(
     let error = last_err.unwrap_or_else(|| {
         io::Error::new(io::ErrorKind::TimedOut, "TCP connection timed out")
     });
-    let kind = if error.kind() == io::ErrorKind::TimedOut {
-        "timeout"
-    } else if matches!(error.kind(), io::ErrorKind::ConnectionRefused) {
-        "refused"
-    } else {
-        "failed"
-    };
+    let kind = tcp_error_label(error.kind());
     emit(LogLevel::Error, format!("Cannot connect to server ({kind})"));
     emit(LogLevel::Debug, format!("TCP connection to {host}:{port} failed: {error}"));
     Err(error)
@@ -1034,6 +1028,26 @@ fn find_header_end(bytes: &[u8]) -> Option<usize> {
 
 fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack.windows(needle.len()).position(|w| w == needle)
+}
+
+fn tcp_error_label(kind: io::ErrorKind) -> &'static str {
+    match kind {
+        io::ErrorKind::TimedOut => "timeout",
+        io::ErrorKind::ConnectionRefused => "refused",
+        _ => "failed",
+    }
+}
+
+#[cfg(test)]
+mod friendly_error_tests {
+    use super::*;
+
+    #[test]
+    fn tcp_errors_map_to_short_labels() {
+        assert_eq!(tcp_error_label(io::ErrorKind::TimedOut), "timeout");
+        assert_eq!(tcp_error_label(io::ErrorKind::ConnectionRefused), "refused");
+        assert_eq!(tcp_error_label(io::ErrorKind::Other), "failed");
+    }
 }
 
 /// HTTP Custom-style response handler:
