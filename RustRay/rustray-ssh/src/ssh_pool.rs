@@ -641,6 +641,7 @@ impl SshPool {
                 "Authentication failed - check username/password or account expiry",
             ));
         }
+        emit(LogLevel::Info, "Authentication successful");
         emit(LogLevel::Info, format!("SSH session ready ({} ms)", connect_started.elapsed().as_millis()));
         Ok(session)
     }
