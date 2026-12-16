@@ -1114,19 +1114,20 @@ async fn read_exact_or_partial(stream: &mut BoxedStream, buf: &mut [u8]) -> io::
 
 
 #[cfg(test)]
+#[cfg(test)]
 mod diagnostic_tests {
     use super::*;
 
     #[test]
     fn escapes_payload_control_bytes_and_split_marker() {
-        assert_eq!(escaped_diagnostic(b"GET /\\r\\nX: y\\0", 100), "GET /\\\\r\\\\nX: y<NUL>");
+        assert_eq!(escaped_diagnostic(b"GET /\r\nX: y\0", 100), "GET /\\r\\nX: y<NUL>");
     }
 
     #[test]
     fn finds_complete_http_header_block() {
-        let bytes = b"HTTP/1.1 200 OK\\r\\nServer: edge\\r\\n\\r\\nSSH-2.0-test";
+        let bytes = b"HTTP/1.1 200 OK\r\nServer: edge\r\n\r\nSSH-2.0-test";
         let end = find_header_end(bytes).expect("header terminator");
-        assert_eq!(&bytes[..end], b"HTTP/1.1 200 OK\\r\\nServer: edge\\r\\n\\r\\n");
+        assert_eq!(&bytes[..end], b"HTTP/1.1 200 OK\r\nServer: edge\r\n\r\n");
         assert_eq!(&bytes[end..], b"SSH-2.0-test");
     }
 }
