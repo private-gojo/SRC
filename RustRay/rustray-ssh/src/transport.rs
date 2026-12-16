@@ -856,6 +856,7 @@ async fn consume_http_responses(
         };
 
         if first_read >= 4 && &probe[..4] == b"SSH-" {
+            if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() { d.path = "ssh-banner-direct".to_string(); }
             return Ok(PrefixedStream::new(probe[..first_read].to_vec(), stream));
         }
 
@@ -888,7 +889,7 @@ async fn consume_http_responses(
         let (code, status_line, content_len, is_chunked) = parse_http_meta(&header);
         if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
             d.response_headers.push(escaped_diagnostic(&header, 600));
-            d.path = if code == 101 { "101".to_string() } else if code == 200 { "200".to_string() } else { "scan-http".to_string() };
+            if d.path != "scan-http" { d.path = if code == 101 { "101".to_string() } else if code == 200 { "200".to_string() } else { "error".to_string() }; }
         }
         log::info!("HTTP transport response #{}: {}", responses_seen + 1, status_line);
         responses_seen += 1;
