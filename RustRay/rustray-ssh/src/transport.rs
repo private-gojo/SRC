@@ -1,3 +1,4 @@
+use std::future::Future;
 use std::io;
 use std::net::SocketAddr;
 use std::os::fd::AsRawFd;
@@ -13,7 +14,7 @@ use rustls::{ClientConfig, DigitallySignedStruct, Error as TlsError, SignatureSc
 use socket2::{Domain, Protocol, Socket, Type};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::net::{lookup_host, TcpStream};
-use tokio::time::{sleep, timeout};
+use tokio::time::{sleep, timeout, Sleep};
 use tokio_rustls::TlsConnector;
 
 use crate::config::{ParsedProxy, SshBridgeConfig};
@@ -167,6 +168,196 @@ impl AsyncWrite for PrefixedStream {
         Pin::new(&mut *self.inner).poll_shutdown(cx)
     }
 }
+
+
+const DEFERRED_WRITE_LIMIT: usize = 64 * 1024;
+const DEFERRED_READ_CHUNK: usize = 8192;
+
+/// Buffers russh's initial client identification until a server banner arrives
+/// or the hold timer expires. The timer is polled by every read/write/flush path.
+pub(crate) struct DeferredFirstWrite {
+    inner: BoxedStream,
+    pending_write: Vec<u8>,
+    write_offset: usize,
+    pending_read: Vec<u8>,
+    read_offset: usize,
+    hold: Pin<Box<Sleep>>,
+    released: bool,
+}
+
+impl DeferredFirstWrite {
+    pub(crate) fn new(inner: BoxedStream, hold: Duration) -> Self {
+        Self {
+            inner,
+            pending_write: Vec::with_capacity(128),
+            write_offset: 0,
+            pending_read: Vec::with_capacity(256),
+            read_offset: 0,
+            hold: Box::pin(sleep(hold)),
+            released: false,
+        }
+    }
+
+    fn poll_hold(&mut self, cx: &mut Context<'_>) {
+        if !self.released && self.hold.as_mut().poll(cx).is_ready() {
+            self.released = true;
+        }
+    }
+
+    fn poll_drain_write(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        while self.write_offset < self.pending_write.len() {
+            match Pin::new(&mut *self.inner)
+                .poll_write(cx, &self.pending_write[self.write_offset..])
+            {
+                Poll::Ready(Ok(0)) => {
+                    return Poll::Ready(Err(io::Error::new(
+                        io::ErrorKind::WriteZero,
+                        "deferred SSH identification write returned zero",
+                    )));
+                }
+                Poll::Ready(Ok(written)) => self.write_offset += written,
+                Poll::Ready(Err(error)) => return Poll::Ready(Err(error)),
+                Poll::Pending => return Poll::Pending,
+            }
+        }
+
+        if !self.pending_write.is_empty() {
+            self.pending_write.clear();
+            self.write_offset = 0;
+        }
+        Poll::Ready(Ok(()))
+    }
+
+    fn copy_pending_read(&mut self, buf: &mut ReadBuf<'_>) -> bool {
+        if self.read_offset >= self.pending_read.len() {
+            return false;
+        }
+        let count = (self.pending_read.len() - self.read_offset).min(buf.remaining());
+        buf.put_slice(&self.pending_read[self.read_offset..self.read_offset + count]);
+        self.read_offset += count;
+        if self.read_offset == self.pending_read.len() {
+            self.pending_read.clear();
+            self.read_offset = 0;
+        }
+        true
+    }
+}
+
+impl AsyncRead for DeferredFirstWrite {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let this = self.as_mut().get_mut();
+        if buf.remaining() == 0 {
+            return Poll::Ready(Ok(()));
+        }
+
+        this.poll_hold(cx);
+        if this.released {
+            match this.poll_drain_write(cx) {
+                Poll::Ready(Ok(())) => {}
+                Poll::Ready(Err(error)) => return Poll::Ready(Err(error)),
+                Poll::Pending => return Poll::Pending,
+            }
+        }
+
+        if this.copy_pending_read(buf) {
+            return Poll::Ready(Ok(()));
+        }
+
+        let mut scratch = [0u8; DEFERRED_READ_CHUNK];
+        let mut read_buf = ReadBuf::new(&mut scratch);
+        match Pin::new(&mut *this.inner).poll_read(cx, &mut read_buf) {
+            Poll::Ready(Ok(())) => {
+                let received = read_buf.filled();
+                if received.is_empty() {
+                    return Poll::Ready(Ok(()));
+                }
+
+                // A real or PrefixedStream-peeked server banner releases the client ID.
+                this.pending_read.extend_from_slice(received);
+                this.released = true;
+                match this.poll_drain_write(cx) {
+                    Poll::Ready(Ok(())) => {}
+                    Poll::Ready(Err(error)) => return Poll::Ready(Err(error)),
+                    Poll::Pending => return Poll::Pending,
+                }
+                let _ = this.copy_pending_read(buf);
+                Poll::Ready(Ok(()))
+            }
+            Poll::Ready(Err(error)) => Poll::Ready(Err(error)),
+            Poll::Pending => Poll::Pending,
+        }
+    }
+}
+
+impl AsyncWrite for DeferredFirstWrite {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        data: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        let this = self.as_mut().get_mut();
+        if data.is_empty() {
+            return Poll::Ready(Ok(0));
+        }
+
+        this.poll_hold(cx);
+        if !this.released {
+            if this.pending_write.len().saturating_add(data.len()) > DEFERRED_WRITE_LIMIT {
+                return Poll::Ready(Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "deferred SSH write buffer exceeded 64KB",
+                )));
+            }
+            this.pending_write.extend_from_slice(data);
+            return Poll::Ready(Ok(data.len()));
+        }
+
+        match this.poll_drain_write(cx) {
+            Poll::Ready(Ok(())) => Pin::new(&mut *this.inner).poll_write(cx, data),
+            Poll::Ready(Err(error)) => Poll::Ready(Err(error)),
+            Poll::Pending => Poll::Pending,
+        }
+    }
+
+    fn poll_flush(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<io::Result<()>> {
+        let this = self.as_mut().get_mut();
+        this.poll_hold(cx);
+        if !this.released {
+            // Register the timer waker, but never block russh's initial write/flush.
+            return Poll::Ready(Ok(()));
+        }
+        match this.poll_drain_write(cx) {
+            Poll::Ready(Ok(())) => Pin::new(&mut *this.inner).poll_flush(cx),
+            Poll::Ready(Err(error)) => Poll::Ready(Err(error)),
+            Poll::Pending => Poll::Pending,
+        }
+    }
+
+    fn poll_shutdown(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<io::Result<()>> {
+        let this = self.as_mut().get_mut();
+        this.released = true;
+        match this.poll_drain_write(cx) {
+            Poll::Ready(Ok(())) => match Pin::new(&mut *this.inner).poll_flush(cx) {
+                Poll::Ready(Ok(())) => Pin::new(&mut *this.inner).poll_shutdown(cx),
+                Poll::Ready(Err(error)) => Poll::Ready(Err(error)),
+                Poll::Pending => Poll::Pending,
+            },
+            Poll::Ready(Err(error)) => Poll::Ready(Err(error)),
+            Poll::Pending => Poll::Pending,
+        }
+    }
+}
+
 
 #[derive(Debug)]
 struct NoCertVerify;
@@ -1170,5 +1361,106 @@ mod diagnostic_tests {
         let end = find_header_end(bytes).expect("header terminator");
         assert_eq!(&bytes[..end], b"HTTP/1.1 200 OK\r\nServer: edge\r\n\r\n");
         assert_eq!(&bytes[end..], b"SSH-2.0-test");
+    }
+}
+
+
+#[cfg(test)]
+mod deferred_first_write_tests {
+    use super::*;
+    use tokio::io::{duplex, AsyncReadExt, AsyncWriteExt};
+
+    fn wrap(client: tokio::io::DuplexStream, hold: Duration) -> DeferredFirstWrite {
+        DeferredFirstWrite::new(Box::new(client), hold)
+    }
+
+    #[tokio::test]
+    async fn write_is_buffered_until_server_sends_banner() {
+        let (client, mut server) = duplex(1024);
+        let mut client = wrap(client, Duration::from_secs(5));
+        client.write_all(b"SSH-2.0-client\r\n").await.unwrap();
+
+        let mut byte = [0u8; 1];
+        assert!(timeout(Duration::from_millis(30), server.read(&mut byte)).await.is_err());
+
+        server.write_all(b"S").await.unwrap();
+        client.read_exact(&mut byte).await.unwrap();
+        assert_eq!(&byte, b"S");
+
+        let mut ident = [0u8; 17];
+        server.read_exact(&mut ident).await.unwrap();
+        assert_eq!(&ident, b"SSH-2.0-client\r\n");
+    }
+
+    #[tokio::test]
+    async fn hold_timeout_releases_buffer_while_server_is_silent() {
+        let (client, mut server) = duplex(1024);
+        let mut client = wrap(client, Duration::from_millis(35));
+        client.write_all(b"delayed").await.unwrap();
+
+        let reader = tokio::spawn(async move {
+            let mut one = [0u8; 1];
+            let _ = client.read(&mut one).await;
+        });
+
+        let mut received = [0u8; 7];
+        timeout(Duration::from_secs(1), server.read_exact(&mut received))
+            .await
+            .expect("hold timer must release queued write")
+            .unwrap();
+        assert_eq!(&received, b"delayed");
+        reader.abort();
+    }
+
+    #[tokio::test]
+    async fn preserves_multiple_write_order() {
+        let (client, mut server) = duplex(1024);
+        let mut client = wrap(client, Duration::from_secs(5));
+        client.write_all(b"first-").await.unwrap();
+        client.write_all(b"second").await.unwrap();
+        server.write_all(b"SSH-").await.unwrap();
+
+        let mut banner = [0u8; 4];
+        client.read_exact(&mut banner).await.unwrap();
+        assert_eq!(&banner, b"SSH-");
+
+        let mut received = [0u8; 12];
+        server.read_exact(&mut received).await.unwrap();
+        assert_eq!(&received, b"first-second");
+    }
+
+    #[tokio::test]
+    async fn flush_returns_without_waiting_for_hold() {
+        let (client, mut server) = duplex(1024);
+        let mut client = wrap(client, Duration::from_secs(5));
+        client.write_all(b"queued").await.unwrap();
+        timeout(Duration::from_millis(40), client.flush())
+            .await
+            .expect("pre-release flush must not block")
+            .unwrap();
+
+        let mut byte = [0u8; 1];
+        assert!(timeout(Duration::from_millis(30), server.read(&mut byte)).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn russh_write_then_read_sequence_does_not_deadlock() {
+        let (client, mut server) = duplex(1024);
+        let server_task = tokio::spawn(async move {
+            server.write_all(b"SSH-2.0-server\r\n").await.unwrap();
+            let mut ident = [0u8; 14];
+            server.read_exact(&mut ident).await.unwrap();
+            ident
+        });
+
+        let mut client = wrap(client, Duration::from_millis(35));
+        client.write_all(b"SSH-2.0-client\r\n").await.unwrap();
+        let mut banner = [0u8; 18];
+        timeout(Duration::from_secs(1), client.read_exact(&mut banner))
+            .await
+            .expect("write-ident then read must not deadlock")
+            .unwrap();
+        assert_eq!(&banner, b"SSH-2.0-server\r\n");
+        assert_eq!(&server_task.await.unwrap(), b"SSH-2.0-client");
     }
 }
