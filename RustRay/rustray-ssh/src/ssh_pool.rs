@@ -75,6 +75,7 @@ fn should_retry_attempt(failure: &AttemptFailure, server_banner_seen: bool) -> b
                 io::ErrorKind::UnexpectedEof
                     | io::ErrorKind::ConnectionReset
                     | io::ErrorKind::BrokenPipe
+                    | io::ErrorKind::ConnectionAborted
                     | io::ErrorKind::NotConnected
             ),
             _ => false,
@@ -91,6 +92,8 @@ fn attempt_failure_name(failure: &AttemptFailure) -> &'static str {
         AttemptFailure::Handshake(russh::Error::IO(error)) if error.kind() == io::ErrorKind::UnexpectedEof => "UnexpectedEof",
         AttemptFailure::Handshake(russh::Error::IO(error)) if error.kind() == io::ErrorKind::ConnectionReset => "ConnectionReset",
         AttemptFailure::Handshake(russh::Error::IO(error)) if error.kind() == io::ErrorKind::BrokenPipe => "BrokenPipe",
+        AttemptFailure::Handshake(russh::Error::IO(error)) if error.kind() == io::ErrorKind::ConnectionAborted => "ConnectionAborted",
+        AttemptFailure::Handshake(russh::Error::IO(error)) if error.kind() == io::ErrorKind::NotConnected => "NotConnected",
         AttemptFailure::Handshake(russh::Error::NoCommonAlgo { .. }) => "NoCommonAlgo",
         AttemptFailure::Handshake(_) => "handshake-error",
         AttemptFailure::Timeout => "timeout",
@@ -377,7 +380,7 @@ impl SshPool {
         let connect_started = Instant::now();
         let direct_mode = self.cfg.transport_mode.trim().eq_ignore_ascii_case("direct");
 
-        let mut session = if direct_mode {
+        let session = if direct_mode {
             // Direct mode stays a single raw attempt with russh's default client identity.
             begin_transport_diagnostics(connect_started);
             let stream = open_transport(&self.cfg, &self.protector).await?;
