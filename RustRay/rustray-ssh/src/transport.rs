@@ -444,7 +444,7 @@ pub async fn open_transport(
     let tcp_started = Instant::now();
     let tcp = connect_protected_tcp(dial_host, dial_port, cfg.enhanced, protector).await?;
     if let Ok(peer) = tcp.peer_addr() {
-        emit(LogLevel::Info, format!("Resolved {dial_host} -> {}", peer.ip()));
+        emit(LogLevel::Debug, format!("Resolved {dial_host} -> {}", peer.ip()));
     }
     emit(LogLevel::Info, format!("TCP connected ({} ms)", tcp_started.elapsed().as_millis()));
     if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
@@ -462,16 +462,31 @@ pub async fn open_transport(
             send_ws_upgrade(stream, cfg, proxy.as_ref()).await
         }
         "ssl" => {
-            let tls = wrap_tls(tcp, &cfg.effective_sni()).await?;
+            let sni = cfg.effective_sni();
+            let tls = wrap_tls(tcp, &sni).await.map_err(|error| {
+                emit(LogLevel::Error, "TLS handshake failed");
+                emit(LogLevel::Debug, format!("TLS handshake failed (SNI {sni}): {error}"));
+                error
+            })?;
             Ok(Box::new(tls))
         }
         "ssl_payload" | "v2ray_ssl_payload" => {
-            let tls = wrap_tls(tcp, &cfg.effective_sni()).await?;
+            let sni = cfg.effective_sni();
+            let tls = wrap_tls(tcp, &sni).await.map_err(|error| {
+                emit(LogLevel::Error, "TLS handshake failed");
+                emit(LogLevel::Debug, format!("TLS handshake failed (SNI {sni}): {error}"));
+                error
+            })?;
             let stream: BoxedStream = Box::new(tls);
             send_http_payload(stream, cfg, proxy.as_ref()).await
         }
         "ssl_ws" => {
-            let tls = wrap_tls(tcp, &cfg.effective_sni()).await?;
+            let sni = cfg.effective_sni();
+            let tls = wrap_tls(tcp, &sni).await.map_err(|error| {
+                emit(LogLevel::Error, "TLS handshake failed");
+                emit(LogLevel::Debug, format!("TLS handshake failed (SNI {sni}): {error}"));
+                error
+            })?;
             let stream: BoxedStream = Box::new(tls);
             send_ws_upgrade(stream, cfg, proxy.as_ref()).await
         }
@@ -488,14 +503,19 @@ async fn connect_protected_tcp(
     enhanced: bool,
     protector: &SocketProtector,
 ) -> io::Result<TcpStream> {
-    let resolved = timeout(DNS_LOOKUP_TIMEOUT, lookup_host((host, port)))
-        .await
-        .map_err(|_| {
-            io::Error::new(
-                io::ErrorKind::TimedOut,
-                format!("DNS lookup timed out ({host}:{port})"),
-            )
-        })??;
+    let resolved = match timeout(DNS_LOOKUP_TIMEOUT, lookup_host((host, port))).await {
+        Ok(Ok(addresses)) => addresses,
+        Ok(Err(error)) => {
+            emit(LogLevel::Error, "DNS lookup failed");
+            emit(LogLevel::Debug, format!("DNS lookup failed for {host}:{port}: {error}"));
+            return Err(error);
+        }
+        Err(_) => {
+            emit(LogLevel::Error, "DNS lookup failed");
+            emit(LogLevel::Debug, format!("DNS lookup timed out for {host}:{port}"));
+            return Err(io::Error::new(io::ErrorKind::TimedOut, "DNS lookup failed"));
+        }
+    };
     let mut addrs: Vec<SocketAddr> = Vec::new();
     for addr in resolved {
         if !addrs.contains(&addr) {
@@ -503,10 +523,9 @@ async fn connect_protected_tcp(
         }
     }
     if addrs.is_empty() {
-        return Err(io::Error::new(
-            io::ErrorKind::AddrNotAvailable,
-            format!("DNS returned no address for {host}:{port}"),
-        ));
+        emit(LogLevel::Error, "DNS lookup failed");
+        emit(LogLevel::Debug, format!("DNS returned no address for {host}:{port}"));
+        return Err(io::Error::new(io::ErrorKind::AddrNotAvailable, "DNS lookup failed"));
     }
 
     // Prioritize IPv4 before IPv6 so 5G/dual-stack networks with blackholed IPv6
@@ -532,12 +551,19 @@ async fn connect_protected_tcp(
         }
     }
 
-    Err(last_err.unwrap_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::TimedOut,
-            format!("TCP connect timed out ({host}:{port})"),
-        )
-    }))
+    let error = last_err.unwrap_or_else(|| {
+        io::Error::new(io::ErrorKind::TimedOut, "TCP connection timed out")
+    });
+    let kind = if error.kind() == io::ErrorKind::TimedOut {
+        "timeout"
+    } else if matches!(error.kind(), io::ErrorKind::ConnectionRefused) {
+        "refused"
+    } else {
+        "failed"
+    };
+    emit(LogLevel::Error, format!("Cannot connect to server ({kind})"));
+    emit(LogLevel::Debug, format!("TCP connection to {host}:{port} failed: {error}"));
+    Err(error)
 }
 
 async fn connect_single_addr(
