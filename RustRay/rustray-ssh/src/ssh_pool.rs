@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 use std::io;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::pin::Pin;
 use std::task::{Context, Poll};
@@ -35,14 +35,16 @@ struct WireCapture {
 struct TeeStream {
     inner: crate::transport::BoxedStream,
     capture: Arc<std::sync::Mutex<WireCapture>>,
+    active: Arc<AtomicBool>,
     started: Instant,
 }
 
 impl TeeStream {
-    fn new(inner: crate::transport::BoxedStream, capture: Arc<std::sync::Mutex<WireCapture>>, started: Instant) -> Self {
-        Self { inner, capture, started }
+    fn new(inner: crate::transport::BoxedStream, capture: Arc<std::sync::Mutex<WireCapture>>, active: Arc<AtomicBool>, started: Instant) -> Self {
+        Self { inner, capture, active, started }
     }
     fn record(&self, rx: bool, bytes: &[u8]) {
+        if !self.active.load(Ordering::Relaxed) { return; }
         if let Ok(mut c) = self.capture.lock() {
             let target = if rx { &mut c.rx } else { &mut c.tx };
             if target.len() < WIRE_CAPTURE_LIMIT {
@@ -54,6 +56,7 @@ impl TeeStream {
         }
     }
     fn close(&self, reason: String) {
+        if !self.active.load(Ordering::Relaxed) { return; }
         if let Ok(mut c) = self.capture.lock() { c.close = reason; }
     }
 }
@@ -268,7 +271,8 @@ impl SshPool {
         let stream = open_transport(&self.cfg, &self.protector).await?;
         let transport_returned_at = Instant::now();
         let wire_capture = Arc::new(std::sync::Mutex::new(WireCapture::default()));
-        let tee_stream = TeeStream::new(stream, wire_capture.clone(), connect_started);
+        let wire_active = Arc::new(AtomicBool::new(true));
+        let tee_stream = TeeStream::new(stream, wire_capture.clone(), wire_active.clone(), connect_started);
 
         let mut preferred = Preferred::default();
         preferred.cipher = Cow::Borrowed(&[
@@ -306,7 +310,14 @@ impl SshPool {
                     "SSH handshake timed out",
                 ));
             }
-            Ok(Ok(session)) => session,
+            Ok(Ok(session)) => {
+                wire_active.store(false, Ordering::Relaxed);
+                if let Ok(mut capture) = wire_capture.lock() {
+                    capture.rx.clear();
+                    capture.tx.clear();
+                }
+                session
+            },
             Ok(Err(err)) => {
                 let russh_error_at = Instant::now();
                 let class = classify_handshake_error(&err);
