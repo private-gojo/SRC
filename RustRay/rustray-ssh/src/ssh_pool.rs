@@ -387,6 +387,10 @@ impl SshPool {
         self.cfg.enhanced
     }
 
+    pub fn udpgw_port(&self) -> u16 {
+        self.cfg.udpgw_port
+    }
+
     /// Connects the primary SSH slot eagerly so handshake/auth errors surface immediately on start.
     pub async fn warmup(&self) -> io::Result<()> {
         let _ = self.get_or_connect_slot(&self.tcp_slots[0]).await?;
