@@ -8,7 +8,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream, UdpSocket};
 use tokio::sync::{mpsc, watch, Mutex};
 
-use crate::ssh_pool::SshPool;
+use crate::ssh_pool::{classify_channel_io_error, ChannelFailureClass, SshPool};
 use crate::stats::BridgeStats;
 use crate::udpgw_client::UdpgwClient;
 
@@ -79,7 +79,14 @@ async fn handle_socks5_client(
                 }
                 Err(err) => {
                     stats.tcp_failed.fetch_add(1, Ordering::Relaxed);
-                    let _ = send_socks_reply(&mut stream, 0x05, SocketAddr::from(([0, 0, 0, 0], 0))).await;
+                    let class = classify_channel_io_error(&err);
+                    let destination = format!("{dst_host}:{dst_port}");
+                    stats.record_tcp_channel_failure(class, &destination, &err.to_string());
+                    let _ = send_socks_reply(
+                        &mut stream,
+                        class.socks_reply(),
+                        SocketAddr::from(([0, 0, 0, 0], 0)),
+                    ).await;
                     return Err(err);
                 }
             };
@@ -312,4 +319,21 @@ fn encode_socks5_udp_header(out: &mut Vec<u8>, src: SocketAddr, payload: &[u8]) 
     }
     out.extend_from_slice(&src.port().to_be_bytes());
     out.extend_from_slice(payload);
+}
+
+
+#[cfg(test)]
+mod channel_failure_reply_tests {
+    use super::*;
+
+    #[test]
+    fn channel_failure_classes_map_to_socks5_reply_codes() {
+        assert_eq!(ChannelFailureClass::ConnectFailed.socks_reply(), 0x05);
+        assert_eq!(ChannelFailureClass::AdministrativelyProhibited.socks_reply(), 0x02);
+        assert_eq!(ChannelFailureClass::Timeout.socks_reply(), 0x06);
+        assert_eq!(ChannelFailureClass::ResourceShortage.socks_reply(), 0x01);
+        assert_eq!(ChannelFailureClass::UnknownChannelType.socks_reply(), 0x01);
+        assert_eq!(ChannelFailureClass::SessionDead.socks_reply(), 0x01);
+        assert_eq!(ChannelFailureClass::Other.socks_reply(), 0x01);
+    }
 }
