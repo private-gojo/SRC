@@ -7,11 +7,12 @@ use std::time::Duration;
 use russh::client::{self, Handle, Msg};
 use russh::keys::PublicKeyOrCertificate;
 use russh::{cipher, compression, Channel, Preferred};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::Mutex;
 use tokio::time::timeout;
 
 use crate::config::SshBridgeConfig;
-use crate::transport::{open_transport, SocketProtector};
+use crate::transport::{open_transport, SocketProtector, LAST_HTTP_STATUS};
 
 const SSH_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
 const SSH_AUTH_TIMEOUT: Duration = Duration::from_secs(20);
@@ -204,13 +205,32 @@ impl SshPool {
             ..Default::default()
         });
 
-        let mut session = timeout(
+        let offered = OfferedAlgorithms::from_preferred(&config.preferred);
+        let mut session = match timeout(
             SSH_HANDSHAKE_TIMEOUT,
             client::connect_stream(config, stream, ClientHandler),
         )
         .await
-        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "SSH handshake timed out"))?
-        .map_err(|e| io::Error::new(io::ErrorKind::ConnectionRefused, format!("SSH handshake failed: {e}")))?;
+        {
+            Err(_) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "SSH handshake timed out",
+                ));
+            }
+            Ok(Ok(session)) => session,
+            Ok(Err(err)) => {
+                let class = classify_handshake_error(&err);
+                let probe = probe_handshake(&self.cfg, &self.protector, &offered).await;
+                let summary = format!(
+                    "SSH handshake failed: {err} [class={class}; {probe}]"
+                );
+                return Err(io::Error::new(
+                    io::ErrorKind::ConnectionRefused,
+                    truncate_diagnostic(&summary, 700),
+                ));
+            }
+        };
 
         let auth = timeout(
             SSH_AUTH_TIMEOUT,
@@ -227,5 +247,328 @@ impl SshPool {
             ));
         }
         Ok(session)
+    }
+}
+
+
+#[derive(Default)]
+struct OfferedAlgorithms {
+    kex: Vec<String>,
+    hostkey: Vec<String>,
+    cipher: Vec<String>,
+    mac: Vec<String>,
+}
+
+impl OfferedAlgorithms {
+    fn from_preferred(preferred: &Preferred) -> Self {
+        Self {
+            kex: preferred.kex.iter().map(ToString::to_string).collect(),
+            hostkey: preferred.key.iter().map(|algorithm| algorithm.as_str().to_string()).collect(),
+            cipher: preferred.cipher.iter().map(ToString::to_string).collect(),
+            mac: preferred.mac.iter().map(ToString::to_string).collect(),
+        }
+    }
+}
+
+#[derive(Default)]
+struct ServerAlgorithms {
+    lists: [Vec<String>; 10],
+}
+
+enum ProbePacket {
+    KexInit(ServerAlgorithms),
+    Disconnect { reason: u32, description: String },
+}
+
+#[derive(Default)]
+struct ProbeDetails {
+    http_status: String,
+    server_ident: String,
+    algorithms: Option<ServerAlgorithms>,
+    disconnect: Option<String>,
+    error: Option<String>,
+}
+
+fn classify_handshake_error(error: &russh::Error) -> String {
+    match error {
+        russh::Error::Disconnect => "Disconnect".to_string(),
+        russh::Error::HUP => "HUP".to_string(),
+        russh::Error::NoCommonAlgo { kind, .. } => format!("NoCommonAlgo:{kind:?}"),
+        russh::Error::ConnectionTimeout => "ConnectionTimeout".to_string(),
+        other => format!("Other:{other:?}"),
+    }
+}
+
+async fn probe_handshake(
+    cfg: &SshBridgeConfig,
+    protector: &SocketProtector,
+    offered: &OfferedAlgorithms,
+) -> String {
+    let probe = timeout(Duration::from_secs(5), async {
+        let transport = open_transport(cfg, protector).await;
+        let http_status = LAST_HTTP_STATUS
+            .lock()
+            .map(|status| status.clone())
+            .unwrap_or_default();
+        let mut details = ProbeDetails {
+            http_status,
+            ..ProbeDetails::default()
+        };
+
+        let mut stream = match transport {
+            Ok(stream) => stream,
+            Err(error) => {
+                details.error = Some(format!("transport:{error}"));
+                return details;
+            }
+        };
+
+        match read_server_identification(&mut stream).await {
+            Ok(ident) => details.server_ident = ident,
+            Err(error) => {
+                details.error = Some(format!("ident:{error}"));
+                return details;
+            }
+        }
+
+        if let Err(error) = stream.write_all(b"SSH-2.0-RustRayProbe\r\n").await {
+            details.error = Some(format!("client-ident:{error}"));
+            return details;
+        }
+        if let Err(error) = stream.flush().await {
+            details.error = Some(format!("client-ident-flush:{error}"));
+            return details;
+        }
+
+        match read_probe_packet(&mut stream).await {
+            Ok(ProbePacket::KexInit(algorithms)) => {
+                details.algorithms = Some(algorithms);
+            }
+            Ok(ProbePacket::Disconnect { reason, description }) => {
+                details.disconnect = Some(format!("{reason}:{}", sanitize_diagnostic(&description)));
+            }
+            Err(error) => details.error = Some(format!("packet:{error}")),
+        }
+        details
+    })
+    .await;
+
+    match probe {
+        Err(_) => "http=probe-timeout".to_string(),
+        Ok(details) => format_probe_summary(details, offered),
+    }
+}
+
+async fn read_server_identification(stream: &mut crate::transport::BoxedStream) -> io::Result<String> {
+    let mut total = 0usize;
+    loop {
+        let mut line = Vec::with_capacity(128);
+        loop {
+            let mut byte = [0u8; 1];
+            stream.read_exact(&mut byte).await?;
+            total += 1;
+            if total > 4096 {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, "identification preamble exceeded 4KB"));
+            }
+            if byte[0] == b'\n' {
+                break;
+            }
+            if line.len() >= 255 {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, "SSH identification line exceeded 255 bytes"));
+            }
+            line.push(byte[0]);
+        }
+        if line.last() == Some(&b'\r') {
+            line.pop();
+        }
+        let text = String::from_utf8_lossy(&line).trim().to_string();
+        if text.starts_with("SSH-") {
+            return Ok(text);
+        }
+    }
+}
+
+async fn read_probe_packet(stream: &mut crate::transport::BoxedStream) -> io::Result<ProbePacket> {
+    let mut length_bytes = [0u8; 4];
+    stream.read_exact(&mut length_bytes).await?;
+    let packet_length = u32::from_be_bytes(length_bytes) as usize;
+    if !(6..=35_000).contains(&packet_length) {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, format!("SSH packet length out of range: {packet_length}")));
+    }
+    let mut packet = vec![0u8; packet_length];
+    stream.read_exact(&mut packet).await?;
+    parse_probe_packet(&length_bytes, &packet)
+}
+
+fn parse_probe_packet(length_bytes: &[u8; 4], packet: &[u8]) -> io::Result<ProbePacket> {
+    let packet_length = u32::from_be_bytes(*length_bytes) as usize;
+    if packet_length != packet.len() || !(6..=35_000).contains(&packet_length) {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid SSH packet length"));
+    }
+    let padding_length = packet[0] as usize;
+    if padding_length < 4 || padding_length + 1 >= packet.len() {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid SSH packet padding"));
+    }
+    let payload_end = packet.len() - padding_length;
+    let message = packet[1];
+    match message {
+        20 => {
+            if payload_end < 18 {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, "truncated SSH_MSG_KEXINIT"));
+            }
+            let mut offset = 17usize;
+            let mut lists: [Vec<String>; 10] = std::array::from_fn(|_| Vec::new());
+            for list in &mut lists {
+                let value = read_probe_string(packet, &mut offset, payload_end)?;
+                let text = std::str::from_utf8(value)
+                    .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "non-UTF8 SSH name-list"))?;
+                if !text.is_empty() {
+                    *list = text.split(',').map(str::to_string).collect();
+                }
+            }
+            if offset + 5 > payload_end {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, "truncated SSH_MSG_KEXINIT trailer"));
+            }
+            Ok(ProbePacket::KexInit(ServerAlgorithms { lists }))
+        }
+        1 => {
+            let mut offset = 2usize;
+            if offset + 4 > payload_end {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, "truncated SSH_MSG_DISCONNECT reason"));
+            }
+            let reason = u32::from_be_bytes(packet[offset..offset + 4].try_into().unwrap());
+            offset += 4;
+            let description = String::from_utf8_lossy(read_probe_string(packet, &mut offset, payload_end)?).to_string();
+            let _language = read_probe_string(packet, &mut offset, payload_end)?;
+            Ok(ProbePacket::Disconnect { reason, description })
+        }
+        other => Err(io::Error::new(io::ErrorKind::InvalidData, format!("unexpected SSH message type {other}"))),
+    }
+}
+
+fn read_probe_string<'a>(packet: &'a [u8], offset: &mut usize, end: usize) -> io::Result<&'a [u8]> {
+    if *offset + 4 > end {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "truncated SSH string length"));
+    }
+    let length = u32::from_be_bytes(packet[*offset..*offset + 4].try_into().unwrap()) as usize;
+    *offset += 4;
+    let string_end = offset.checked_add(length)
+        .filter(|value| *value <= end)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "SSH string exceeds packet boundary"))?;
+    let value = &packet[*offset..string_end];
+    *offset = string_end;
+    Ok(value)
+}
+
+fn format_probe_summary(details: ProbeDetails, offered: &OfferedAlgorithms) -> String {
+    let mut fields = vec![
+        format!("http={}", if details.http_status.is_empty() { "none" } else { &details.http_status }),
+        format!("server={}", if details.server_ident.is_empty() { "none" } else { &details.server_ident }),
+    ];
+    if let Some(disconnect) = details.disconnect {
+        fields.push(format!("disconnect={disconnect}"));
+    }
+    if let Some(error) = details.error {
+        fields.push(format!("probe_error={}", sanitize_diagnostic(&error)));
+    }
+    if let Some(server) = details.algorithms {
+        let kex = &server.lists[0];
+        let hostkey = &server.lists[1];
+        let ciphers = merge_names(&server.lists[2], &server.lists[3]);
+        let macs = merge_names(&server.lists[4], &server.lists[5]);
+        fields.push(format!("kex_common={}", intersection(kex, &offered.kex)));
+        fields.push(format!("hostkey_common={}", intersection(hostkey, &offered.hostkey)));
+        fields.push(format!("cipher_common={}", intersection(&ciphers, &offered.cipher)));
+        fields.push(format!("mac_common={}", intersection(&macs, &offered.mac)));
+        fields.push(format!("server_kex={}", compact_names(kex)));
+        fields.push(format!("server_mac={}", compact_names(&macs)));
+    }
+    truncate_diagnostic(&fields.join("; "), 680)
+}
+
+fn merge_names(first: &[String], second: &[String]) -> Vec<String> {
+    let mut merged = first.to_vec();
+    for name in second {
+        if !merged.contains(name) {
+            merged.push(name.clone());
+        }
+    }
+    merged
+}
+
+fn intersection(server: &[String], offered: &[String]) -> String {
+    let common: Vec<&str> = server.iter()
+        .filter(|name| offered.iter().any(|candidate| candidate == *name))
+        .map(String::as_str)
+        .collect();
+    if common.is_empty() { "none".to_string() } else { common.join(",") }
+}
+
+fn compact_names(names: &[String]) -> String {
+    let joined = names.iter().take(8).cloned().collect::<Vec<_>>().join(",");
+    if names.len() > 8 { format!("{joined},...") } else { joined }
+}
+
+fn sanitize_diagnostic(value: &str) -> String {
+    value.chars()
+        .map(|ch| if ch.is_control() || ch == ';' { ' ' } else { ch })
+        .collect::<String>()
+}
+
+fn truncate_diagnostic(value: &str, max_chars: usize) -> String {
+    let mut output = value.to_string();
+    if output.chars().count() > max_chars {
+        let mut end = 0usize;
+        for (index, ch) in output.char_indices().take_while(|(_, _)| true).take(max_chars - 3) {
+            end = index + ch.len_utf8();
+        }
+        output.truncate(end);
+        output.push_str("...");
+    }
+    output
+}
+
+#[cfg(test)]
+mod probe_parser_tests {
+    use super::*;
+
+    fn push_string(output: &mut Vec<u8>, value: &[u8]) {
+        output.extend_from_slice(&(value.len() as u32).to_be_bytes());
+        output.extend_from_slice(value);
+    }
+
+    #[test]
+    fn parses_synthetic_kexinit_packet() {
+        let names = [
+            b"curve25519-sha256,diffie-hellman-group14-sha1".as_slice(),
+            b"ssh-ed25519,ssh-rsa".as_slice(),
+            b"aes128-ctr".as_slice(),
+            b"aes256-ctr".as_slice(),
+            b"hmac-sha2-256".as_slice(),
+            b"hmac-sha1".as_slice(),
+            b"none".as_slice(),
+            b"none".as_slice(),
+            b"".as_slice(),
+            b"".as_slice(),
+        ];
+        let mut packet = vec![4u8, 20u8];
+        packet.extend_from_slice(&[0xA5; 16]);
+        for name_list in names {
+            push_string(&mut packet, name_list);
+        }
+        packet.push(0); // first_kex_packet_follows
+        packet.extend_from_slice(&[0, 0, 0, 0]); // reserved
+        packet.extend_from_slice(&[0xEE; 4]); // padding
+        let length = (packet.len() as u32).to_be_bytes();
+        let parsed = parse_probe_packet(&length, &packet).expect("synthetic KEXINIT should parse");
+        match parsed {
+            ProbePacket::KexInit(parsed) => {
+                assert_eq!(parsed.lists[0], ["curve25519-sha256", "diffie-hellman-group14-sha1"]);
+                assert_eq!(parsed.lists[1], ["ssh-ed25519", "ssh-rsa"]);
+                assert_eq!(parsed.lists[4], ["hmac-sha2-256"]);
+                assert_eq!(parsed.lists[5], ["hmac-sha1"]);
+            }
+            ProbePacket::Disconnect { .. } => panic!("expected KEXINIT"),
+        }
     }
 }
