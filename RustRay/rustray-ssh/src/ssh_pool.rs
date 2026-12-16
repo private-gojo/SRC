@@ -1270,6 +1270,17 @@ mod patch_2_ladder_tests {
             ))),
             false,
         ));
+        for kind in [
+            io::ErrorKind::ConnectionReset,
+            io::ErrorKind::BrokenPipe,
+            io::ErrorKind::ConnectionAborted,
+            io::ErrorKind::NotConnected,
+        ] {
+            assert!(should_retry_attempt(
+                &AttemptFailure::Handshake(russh::Error::IO(io::Error::new(kind, "early close"))),
+                false,
+            ));
+        }
     }
 
     #[test]
