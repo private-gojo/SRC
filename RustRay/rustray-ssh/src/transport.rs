@@ -499,7 +499,7 @@ async fn send_http_payload(
                     sleep(INSTANT_SPLIT_GAP).await;
                 }
                 if !sent_diag.is_empty() && !sent_diag.ends_with("<DSPLIT>") { sent_diag.push_str("<SPLIT>"); }
-                sent_diag.push_str(&chunk.replace("\\r", "\\r").replace("\\n", "\\n"));
+                sent_diag.push_str(&chunk.replace("\r", "\\r").replace("\n", "\\n"));
                 stream.write_all(chunk.as_bytes()).await?;
                 stream.flush().await?;
                 completed_blocks += chunk.matches("\r\n\r\n").count();
@@ -1122,7 +1122,6 @@ async fn read_exact_or_partial(stream: &mut BoxedStream, buf: &mut [u8]) -> io::
 }
 
 
-#[cfg(test)]
 #[cfg(test)]
 mod diagnostic_tests {
     use super::*;
