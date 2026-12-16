@@ -416,7 +416,7 @@ fn parse_probe_packet(length_bytes: &[u8; 4], packet: &[u8]) -> io::Result<Probe
             if payload_end < 18 {
                 return Err(io::Error::new(io::ErrorKind::InvalidData, "truncated SSH_MSG_KEXINIT"));
             }
-            let mut offset = 17usize;
+            let mut offset = 18usize;
             let mut lists: [Vec<String>; 10] = std::array::from_fn(|_| Vec::new());
             for list in &mut lists {
                 let value = read_probe_string(packet, &mut offset, payload_end)?;
@@ -452,7 +452,7 @@ fn read_probe_string<'a>(packet: &'a [u8], offset: &mut usize, end: usize) -> io
     }
     let length = u32::from_be_bytes(packet[*offset..*offset + 4].try_into().unwrap()) as usize;
     *offset += 4;
-    let string_end = offset.checked_add(length)
+    let string_end = (*offset).checked_add(length)
         .filter(|value| *value <= end)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "SSH string exceeds packet boundary"))?;
     let value = &packet[*offset..string_end];
