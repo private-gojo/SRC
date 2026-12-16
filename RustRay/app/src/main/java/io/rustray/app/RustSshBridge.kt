@@ -50,6 +50,9 @@ object RustSshBridge {
 
         val port = nativeStart(payload, vpnService)
         check(port in 1..65535) { "SSH bridge returned invalid local SOCKS port: $port" }
+        nativeGetConnectInfo().takeIf { it.isNotBlank() }?.let {
+            EventLog.info("SSH", "Handshake $it")
+        }
         return port
     }
 
@@ -111,6 +114,9 @@ object RustSshBridge {
 
     @JvmStatic
     private external fun nativeRebind()
+
+    @JvmStatic
+    private external fun nativeGetConnectInfo(): String
 
     @JvmStatic
     private external fun nativeGetStats(): String
