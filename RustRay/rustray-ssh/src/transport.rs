@@ -498,7 +498,7 @@ async fn send_http_payload(
                 if prev_was_write {
                     sleep(INSTANT_SPLIT_GAP).await;
                 }
-                if !sent_diag.is_empty() { sent_diag.push_str("<SPLIT>"); }
+                if !sent_diag.is_empty() && !sent_diag.ends_with("<DSPLIT>") { sent_diag.push_str("<SPLIT>"); }
                 sent_diag.push_str(&chunk.replace("\\r", "\\r").replace("\\n", "\\n"));
                 stream.write_all(chunk.as_bytes()).await?;
                 stream.flush().await?;
@@ -506,6 +506,7 @@ async fn send_http_payload(
                 prev_was_write = true;
             }
             PayloadStep::Delay(dur) => {
+                if !sent_diag.is_empty() { sent_diag.push_str("<DSPLIT>"); }
                 sleep(dur).await;
                 prev_was_write = false;
             }
@@ -812,7 +813,7 @@ async fn consume_http_responses(
                 if last_code == 101 || last_code == 200 {
                     if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
                         d.path = if last_code == 101 { "101".to_string() } else { "200+eof".to_string() };
-                        d.t_first_byte_to_close_or_open = Some("close".to_string());
+                        d.t_first_byte_to_close_or_open = Some(format!("{}ms,close", d.first_byte_at.map(|t| t.elapsed().as_millis()).unwrap_or(0)));
                     }
                     return Ok(stream);
                 }
@@ -826,6 +827,9 @@ async fn consume_http_responses(
                 ));
             }
             Ok(Ok(n)) => {
+                if responses_seen > 0 {
+                    if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() { d.bytes_after_headers = d.bytes_after_headers.saturating_add(n); }
+                }
                 if n > 0 && !first_byte_seen {
                     first_byte_seen = true;
                     if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
@@ -840,7 +844,7 @@ async fn consume_http_responses(
                 if last_code == 101 || last_code == 200 {
                     if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
                         d.path = if last_code == 101 { "101".to_string() } else { "200+peek-timeout".to_string() };
-                        d.t_first_byte_to_close_or_open = Some("open".to_string());
+                        d.t_first_byte_to_close_or_open = Some(format!("{}ms,open", d.first_byte_at.map(|t| t.elapsed().as_millis()).unwrap_or(0)));
                     }
                     return Ok(stream);
                 }
@@ -860,8 +864,8 @@ async fn consume_http_responses(
         } else {
             // Some CDN/proxy setups emit a chunked/text body before the next HTTP header or SSH banner.
             match scan_for_http_or_ssh(&mut stream, &probe[..first_read]).await? {
-                ScanHit::Ssh(prefix) => return Ok(PrefixedStream::new(prefix, stream)),
-                ScanHit::Http(prefix) => read_http_header_remainder(&mut stream, prefix).await?,
+                ScanHit::Ssh(prefix) => { if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() { d.path = "scan-ssh".to_string(); } return Ok(PrefixedStream::new(prefix, stream)); },
+                ScanHit::Http(prefix) => { if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() { d.path = "scan-http".to_string(); } read_http_header_remainder(&mut stream, prefix).await? },
                 ScanHit::None => {
                     if last_code == 101 || last_code == 200 {
                         return Ok(stream);
@@ -896,7 +900,7 @@ async fn consume_http_responses(
 
         // Once 101 Switching Protocols is received, the stream is upgraded to raw SSH/WS tunnel.
         if code == 101 {
-            if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() { d.path = "101".to_string(); }
+            if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() { d.path = "101".to_string(); d.t_first_byte_to_close_or_open = Some(format!("{}ms,open", d.first_byte_at.map(|t| t.elapsed().as_millis()).unwrap_or(0))); }
             return Ok(stream);
         }
 
@@ -1106,4 +1110,23 @@ async fn read_exact_or_partial(stream: &mut BoxedStream, buf: &mut [u8]) -> io::
         read_total += n;
     }
     Ok(read_total)
+}
+
+
+#[cfg(test)]
+mod diagnostic_tests {
+    use super::*;
+
+    #[test]
+    fn escapes_payload_control_bytes_and_split_marker() {
+        assert_eq!(escaped_diagnostic(b"GET /\\r\\nX: y\\0", 100), "GET /\\\\r\\\\nX: y<NUL>");
+    }
+
+    #[test]
+    fn finds_complete_http_header_block() {
+        let bytes = b"HTTP/1.1 200 OK\\r\\nServer: edge\\r\\n\\r\\nSSH-2.0-test";
+        let end = find_header_end(bytes).expect("header terminator");
+        assert_eq!(&bytes[..end], b"HTTP/1.1 200 OK\\r\\nServer: edge\\r\\n\\r\\n");
+        assert_eq!(&bytes[end..], b"SSH-2.0-test");
+    }
 }
