@@ -1,8 +1,57 @@
 package io.rustray.app
 
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicBoolean
 
 object RustSshBridge {
+
+    private val logDrainActive = AtomicBoolean(false)
+
+    @Volatile
+    private var logDrainThread: Thread? = null
+
+    private fun startLogDrain() {
+        if (!logDrainActive.compareAndSet(false, true)) return
+        val thread = Thread({
+            while (logDrainActive.get()) {
+                drainNativeLogsToEventLog()
+                try {
+                    Thread.sleep(if (VpnState.phase == VpnPhase.CONNECTED) 1000L else 200L)
+                } catch (_: InterruptedException) {
+                    break
+                }
+            }
+        }, "rustray-ssh-log-drain").apply { isDaemon = true }
+        logDrainThread = thread
+        thread.start()
+    }
+
+    private fun stopLogDrain() {
+        logDrainActive.set(false)
+        val thread = logDrainThread
+        thread?.interrupt()
+        if (thread != null && thread !== Thread.currentThread()) {
+            runCatching { thread.join(300L) }
+        }
+        logDrainThread = null
+        drainNativeLogsToEventLog()
+    }
+
+    private fun drainNativeLogsToEventLog() {
+        val batch = runCatching { nativeDrainLogs() }.getOrDefault("")
+        if (batch.isBlank()) return
+        for (line in batch.lineSequence()) {
+            val fields = line.split('|', limit = 3)
+            if (fields.size != 3) continue
+            val message = fields[2]
+            when (fields[0]) {
+                "INFO" -> EventLog.info("SSH", message)
+                "WARN" -> EventLog.warning("SSH", message)
+                "ERROR" -> EventLog.error("SSH", message)
+                "DEBUG" -> EventLog.debug("SSH", message)
+            }
+        }
+    }
 
     @Volatile
     private var libraryLoaded = false
@@ -48,12 +97,18 @@ object RustSshBridge {
             .put("rrBlobBase64", profile.rrBlobBase64)
             .toString()
 
-        val port = nativeStart(payload, vpnService)
-        check(port in 1..65535) { "SSH bridge returned invalid local SOCKS port: $port" }
-        nativeGetConnectInfo().takeIf { it.isNotBlank() }?.let {
-            EventLog.info("SSH", "Handshake $it")
+        startLogDrain()
+        try {
+            val port = nativeStart(payload, vpnService)
+            check(port in 1..65535) { "SSH bridge returned invalid local SOCKS port: $port" }
+            nativeGetConnectInfo().takeIf { it.isNotBlank() }?.let {
+                EventLog.info("SSH", "Handshake $it")
+            }
+            return port
+        } catch (error: Throwable) {
+            stopLogDrain()
+            throw error
         }
-        return port
     }
 
     fun startPayloadBridge(profile: Profile, vpnService: AppVpnService): Int {
@@ -80,6 +135,7 @@ object RustSshBridge {
 
     fun stop() {
         if (!libraryLoaded) return
+        stopLogDrain()
         runCatching { nativeStop() }
     }
 
@@ -108,6 +164,9 @@ object RustSshBridge {
 
     @JvmStatic
     private external fun nativeStartPayloadBridge(configJson: String, vpnService: AppVpnService): Int
+
+    @JvmStatic
+    private external fun nativeDrainLogs(): String
 
     @JvmStatic
     private external fun nativeStop()
