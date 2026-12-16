@@ -545,7 +545,7 @@ async fn connect_protected_tcp(
             Ok(tcp) => return Ok(tcp),
             Err(err) if err.kind() == io::ErrorKind::PermissionDenied => return Err(err),
             Err(err) => {
-                log::warn!("TCP connect to {host}:{port} ({addr}) failed: {err}");
+                emit(LogLevel::Debug, format!("TCP connect to {host}:{port} ({addr}) failed: {err}"));
                 last_err = Some(err);
             }
         }
@@ -1068,6 +1068,7 @@ async fn consume_http_responses(
     let mut last_code: u16 = 0;
 
     for attempt in 0..6usize {
+        let response_started = Instant::now();
         let mut probe = [0u8; 4];
         let wait_dur = if attempt == 0 || responses_seen < expected_responses {
             HANDSHAKE_TIMEOUT
@@ -1162,9 +1163,7 @@ async fn consume_http_responses(
             d.response_headers.push(compact_http_response(&header));
             if d.path != "scan-http" { d.path = if code == 101 { "101".to_string() } else if code == 200 { "200".to_string() } else { "error".to_string() }; }
         }
-        let response_ms = TRANSPORT_DIAGNOSTICS.lock().ok()
-            .and_then(|d| d.payload_written_at.map(|started| started.elapsed().as_millis()))
-            .unwrap_or(0);
+        let response_ms = response_started.elapsed().as_millis();
         emit(LogLevel::Info, format!("Response: {} ({} ms)", status_line, response_ms));
         emit(LogLevel::Debug, format!("Response headers: {}", compact_http_response(&header)));
         responses_seen += 1;
