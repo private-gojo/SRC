@@ -839,8 +839,7 @@ impl SshPool {
             } else {
                 format!("Server closed the connection before the SSH banner (tried {} client identities)", attempts.len())
             };
-            let friendly = friendly_message.as_str();
-            return Err(io::Error::new(io::ErrorKind::ConnectionRefused, friendly));
+            return Err(io::Error::new(io::ErrorKind::ConnectionRefused, friendly_message));
         }
 
         Err(io::Error::new(
