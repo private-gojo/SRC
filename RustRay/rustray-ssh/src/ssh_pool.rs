@@ -16,6 +16,25 @@ use tokio::time::timeout;
 
 use crate::config::SshBridgeConfig;
 use crate::logging::{emit, LogLevel};
+
+fn friendly_transport_error(error: io::Error) -> io::Error {
+    let detail = error.to_string();
+    let friendly = if detail.starts_with("Payload rejected:") {
+        detail.clone()
+    } else if detail.contains("DNS lookup failed") || error.kind() == io::ErrorKind::AddrNotAvailable {
+        "DNS lookup failed".to_string()
+    } else if detail.contains("TLS handshake failed") {
+        "TLS handshake failed".to_string()
+    } else if error.kind() == io::ErrorKind::TimedOut {
+        "Cannot connect to server (timeout)".to_string()
+    } else if error.kind() == io::ErrorKind::ConnectionRefused {
+        "Cannot connect to server (refused)".to_string()
+    } else {
+        "SSH transport connection failed".to_string()
+    };
+    emit(LogLevel::Debug, format!("Transport failure detail: {detail}"));
+    io::Error::new(error.kind(), friendly)
+}
 use crate::transport::{begin_transport_diagnostics, diagnostic_eager_probe, diagnostic_pipe_probe, open_transport, transport_diagnostics, BoxedStream, DeferredFirstWrite, SocketProtector, LAST_HTTP_STATUS};
 
 const SSH_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
@@ -546,7 +565,7 @@ impl SshPool {
         let mut session = if direct_mode {
             // Direct mode stays a single raw attempt with russh's default client identity.
             begin_transport_diagnostics(connect_started);
-            let stream = open_transport(&self.cfg, &self.protector).await?;
+            let stream = open_transport(&self.cfg, &self.protector).await.map_err(friendly_transport_error)?;
             let wire_capture = Arc::new(std::sync::Mutex::new(WireCapture::default()));
             let wire_active = Arc::new(AtomicBool::new(true));
             let tee_stream = TeeStream::new(stream, wire_capture.clone(), wire_active.clone(), connect_started);
@@ -606,7 +625,6 @@ impl SshPool {
                     } else {
                         "Server closed the connection before the SSH banner (tried 1 client identity)"
                     };
-                    emit(LogLevel::Error, friendly);
                     return Err(io::Error::new(io::ErrorKind::ConnectionRefused, friendly));
                 }
             }
@@ -621,25 +639,25 @@ impl SshPool {
         )
         .await
         .map_err(|_| {
-            emit(LogLevel::Error, "Authentication failed - check username/password or account expiry");
             io::Error::new(io::ErrorKind::TimedOut, "Authentication failed - check username/password or account expiry")
         })?
         .map_err(|e| {
             emit(LogLevel::Debug, format!("Authentication detail: {e}"));
-            emit(LogLevel::Error, "Authentication failed - check username/password or account expiry");
             io::Error::new(io::ErrorKind::PermissionDenied, "Authentication failed - check username/password or account expiry")
         })?;
 
         if !auth.success() {
             if let russh::client::AuthResult::Failure { remaining_methods, .. } = &auth {
-                emit(LogLevel::Error, format!("Authentication failed - server accepts: {remaining_methods:?}"));
+                emit(LogLevel::Debug, format!("Authentication rejected; server accepts: {remaining_methods:?}"));
             } else {
-                emit(LogLevel::Error, "Authentication failed - check username/password or account expiry");
+                emit(LogLevel::Debug, "Authentication rejected by server");
             }
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "Authentication failed - check username/password or account expiry",
-            ));
+            let message = match &auth {
+                russh::client::AuthResult::Failure { remaining_methods, .. } =>
+                    format!("Authentication failed - server accepts: {remaining_methods:?}"),
+                _ => "Authentication failed - check username/password or account expiry".to_string(),
+            };
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, message));
         }
         emit(LogLevel::Info, "Authentication successful");
         emit(LogLevel::Info, format!("SSH session ready ({} ms)", connect_started.elapsed().as_millis()));
@@ -681,6 +699,7 @@ impl SshPool {
             let attempt_future = async {
                 let stream = open_transport(&self.cfg, &self.protector)
                     .await
+                    .map_err(friendly_transport_error)
                     .map_err(AttemptFailure::Transport)?;
                 let tee_stream: BoxedStream = Box::new(TeeStream::new(
                     stream,
@@ -767,14 +786,10 @@ impl SshPool {
                         }
                         AttemptFailure::Transport(error) => {
                             let detail = error.to_string();
-                            log::warn!(target: "RustRaySSH", "SSH transport setup failed; attempts=[{}]", attempts.join("|"));
-                            return Err(io::Error::new(
-                                error.kind(),
-                                format!("SSH transport failed: {detail}; attempts=[{}]", attempts.join("|")),
-                            ));
+                            emit(LogLevel::Debug, format!("SSH transport failed; attempts=[{}]", attempts.join("|")));
+                            return Err(io::Error::new(error.kind(), detail));
                         }
                         AttemptFailure::Timeout => {
-                            emit(LogLevel::Error, "SSH handshake timed out");
                             emit(LogLevel::Debug, format!("SSH handshake timed out; attempts=[{}]", attempts.join("|")));
                             return Err(io::Error::new(io::ErrorKind::TimedOut, "SSH handshake timed out"));
                         }
@@ -825,7 +840,6 @@ impl SshPool {
                 format!("Server closed the connection before the SSH banner (tried {} client identities)", attempts.len())
             };
             let friendly = friendly_message.as_str();
-            emit(LogLevel::Error, friendly);
             return Err(io::Error::new(io::ErrorKind::ConnectionRefused, friendly));
         }
 
