@@ -904,7 +904,7 @@ async fn consume_http_responses(
 
         let (code, status_line, content_len, is_chunked) = parse_http_meta(&header);
         if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
-            d.response_headers.push(escaped_diagnostic(&header, 600));
+            d.response_headers.push(compact_http_response(&header));
             if d.path != "scan-http" { d.path = if code == 101 { "101".to_string() } else if code == 200 { "200".to_string() } else { "error".to_string() }; }
         }
         log::info!("HTTP transport response #{}: {}", responses_seen + 1, status_line);
@@ -986,6 +986,24 @@ async fn read_http_header_remainder(
     .await
     .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "HTTP header read timed out"))??;
     Ok(header)
+}
+
+fn compact_http_response(header: &[u8]) -> String {
+    let text = String::from_utf8_lossy(header);
+    let mut lines = text.lines();
+    let mut selected = Vec::new();
+    if let Some(status) = lines.next() {
+        selected.push(status.trim().to_string());
+    }
+    for line in lines {
+        let Some((name, value)) = line.split_once(':') else { continue; };
+        let key = name.trim();
+        if ["server", "via", "upgrade", "connection", "cf-ray"]
+            .iter().any(|allowed| key.eq_ignore_ascii_case(allowed)) {
+            selected.push(format!("{}: {}", key, value.trim()));
+        }
+    }
+    escaped_diagnostic(selected.join("\r\n").as_bytes(), 250)
 }
 
 fn parse_http_meta(header: &[u8]) -> (u16, String, usize, bool) {
