@@ -1368,7 +1368,7 @@ mod diagnostic_tests {
 #[cfg(test)]
 mod deferred_first_write_tests {
     use super::*;
-    use tokio::io::{duplex, AsyncReadExt, AsyncWriteExt};
+    use tokio::io::duplex;
 
     fn wrap(client: tokio::io::DuplexStream, hold: Duration) -> DeferredFirstWrite {
         DeferredFirstWrite::new(Box::new(client), hold)
@@ -1387,7 +1387,7 @@ mod deferred_first_write_tests {
         client.read_exact(&mut byte).await.unwrap();
         assert_eq!(&byte, b"S");
 
-        let mut ident = [0u8; 17];
+        let mut ident = [0u8; 16];
         server.read_exact(&mut ident).await.unwrap();
         assert_eq!(&ident, b"SSH-2.0-client\r\n");
     }
@@ -1448,19 +1448,19 @@ mod deferred_first_write_tests {
         let (client, mut server) = duplex(1024);
         let server_task = tokio::spawn(async move {
             server.write_all(b"SSH-2.0-server\r\n").await.unwrap();
-            let mut ident = [0u8; 14];
+            let mut ident = [0u8; 16];
             server.read_exact(&mut ident).await.unwrap();
             ident
         });
 
         let mut client = wrap(client, Duration::from_millis(35));
         client.write_all(b"SSH-2.0-client\r\n").await.unwrap();
-        let mut banner = [0u8; 18];
+        let mut banner = [0u8; 16];
         timeout(Duration::from_secs(1), client.read_exact(&mut banner))
             .await
             .expect("write-ident then read must not deadlock")
             .unwrap();
         assert_eq!(&banner, b"SSH-2.0-server\r\n");
-        assert_eq!(&server_task.await.unwrap(), b"SSH-2.0-client");
+        assert_eq!(&server_task.await.unwrap(), b"SSH-2.0-client\r\n");
     }
 }
