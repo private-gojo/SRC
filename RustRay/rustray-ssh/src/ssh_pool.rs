@@ -1595,3 +1595,33 @@ mod patch_2_ladder_tests {
         ));
     }
 }
+
+
+#[cfg(test)]
+mod friendly_transport_error_tests {
+    use super::*;
+
+    #[test]
+    fn transport_errors_map_to_friendly_messages() {
+        assert_eq!(
+            friendly_transport_error(io::Error::new(io::ErrorKind::AddrNotAvailable, "DNS lookup failed")).to_string(),
+            "DNS lookup failed"
+        );
+        assert_eq!(
+            friendly_transport_error(io::Error::new(io::ErrorKind::TimedOut, "socket timeout")).to_string(),
+            "Cannot connect to server (timeout)"
+        );
+        assert_eq!(
+            friendly_transport_error(io::Error::new(io::ErrorKind::ConnectionRefused, "refused")).to_string(),
+            "Cannot connect to server (refused)"
+        );
+        assert_eq!(
+            friendly_transport_error(io::Error::new(io::ErrorKind::Other, "TLS handshake failed")).to_string(),
+            "TLS handshake failed"
+        );
+        assert_eq!(
+            friendly_transport_error(io::Error::new(io::ErrorKind::ConnectionRefused, "Payload rejected: HTTP/1.1 403 Forbidden")).to_string(),
+            "Payload rejected: HTTP/1.1 403 Forbidden"
+        );
+    }
+}
