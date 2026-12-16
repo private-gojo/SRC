@@ -242,7 +242,7 @@ pub async fn open_transport(
     let tcp_started = Instant::now();
     let tcp = connect_protected_tcp(dial_host, dial_port, cfg.enhanced, protector).await?;
     if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
-        d.t_tcp = Some(tcp_started.elapsed().as_millis());
+        d.t_tcp = Some(d.started.map(|started| started.elapsed().as_millis()).unwrap_or_else(|| tcp_started.elapsed().as_millis()));
     }
 
     match mode.as_str() {
@@ -884,7 +884,6 @@ async fn consume_http_responses(
         let (code, status_line, content_len, is_chunked) = parse_http_meta(&header);
         if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
             d.response_headers.push(escaped_diagnostic(&header, 600));
-            d.bytes_after_headers = d.bytes_after_headers.saturating_add(header.len());
             d.path = if code == 101 { "101".to_string() } else if code == 200 { "200".to_string() } else { "scan-http".to_string() };
         }
         log::info!("HTTP transport response #{}: {}", responses_seen + 1, status_line);
