@@ -262,10 +262,10 @@ struct OfferedAlgorithms {
 impl OfferedAlgorithms {
     fn from_preferred(preferred: &Preferred) -> Self {
         Self {
-            kex: preferred.kex.iter().map(ToString::to_string).collect(),
+            kex: preferred.kex.iter().map(|name| name.as_ref().to_owned()).collect(),
             hostkey: preferred.key.iter().map(|algorithm| algorithm.as_str().to_string()).collect(),
-            cipher: preferred.cipher.iter().map(ToString::to_string).collect(),
-            mac: preferred.mac.iter().map(ToString::to_string).collect(),
+            cipher: preferred.cipher.iter().map(|name| name.as_ref().to_owned()).collect(),
+            mac: preferred.mac.iter().map(|name| name.as_ref().to_owned()).collect(),
         }
     }
 }
