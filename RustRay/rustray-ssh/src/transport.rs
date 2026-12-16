@@ -4,7 +4,7 @@ use std::os::fd::AsRawFd;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use base64::Engine;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -26,6 +26,75 @@ pub type SocketProtector = Arc<dyn Fn(i32) -> bool + Send + Sync>;
 
 pub(crate) static LAST_HTTP_STATUS: std::sync::Mutex<String> =
     std::sync::Mutex::new(String::new());
+
+#[derive(Clone, Default)]
+pub(crate) struct TransportDiagnostics {
+    pub t_tcp: Option<u128>,
+    pub t_payload_to_first_byte: Option<u128>,
+    pub t_first_byte_to_close_or_open: Option<String>,
+    pub bytes_after_headers: usize,
+    pub response_headers: Vec<String>,
+    pub path: String,
+    pub sent: String,
+    pub started: Option<Instant>,
+    pub payload_written_at: Option<Instant>,
+    pub first_byte_at: Option<Instant>,
+}
+pub(crate) static TRANSPORT_DIAGNOSTICS: std::sync::Mutex<TransportDiagnostics> =
+    std::sync::Mutex::new(TransportDiagnostics {
+        t_tcp: None,
+        t_payload_to_first_byte: None,
+        t_first_byte_to_close_or_open: None,
+        bytes_after_headers: 0,
+        response_headers: Vec::new(),
+        path: String::new(),
+        sent: String::new(),
+        started: None,
+        payload_written_at: None,
+        first_byte_at: None,
+    });
+
+pub(crate) fn begin_transport_diagnostics(started: Instant) {
+    if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
+        *d = TransportDiagnostics { started: Some(started), ..TransportDiagnostics::default() };
+    }
+}
+
+pub(crate) fn transport_diagnostics() -> TransportDiagnostics {
+    TRANSPORT_DIAGNOSTICS.lock().map(|d| d.clone()).unwrap_or_default()
+}
+
+fn escaped_diagnostic(bytes: &[u8], max: usize) -> String {
+    let mut out = String::new();
+    for &b in bytes {
+        let part = match b {
+            b'\\r' => "\\\\r".to_string(),
+            b'\\n' => "\\\\n".to_string(),
+            0 => "<NUL>".to_string(),
+            b'\\t' => "\\\\t".to_string(),
+            0x20..=0x7e => (b as char).to_string(),
+            _ => format!("\\\\x{b:02x}"),
+        };
+        if out.len() + part.len() > max { break; }
+        out.push_str(&part);
+    }
+    out
+}
+
+fn safe_payload_for_diagnostics(value: &str) -> String {
+    let mut safe = value.to_string();
+    let lower = safe.to_ascii_lowercase();
+    let mut start = 0usize;
+    while let Some(pos) = lower[start..].find("proxy-authorization:") {
+        let value_start = start + pos + "proxy-authorization:".len();
+        let end = safe[value_start..].find("\\r\\n").map(|n| value_start+n).unwrap_or(safe.len());
+        safe.replace_range(value_start..end, " ***");
+        start = value_start + 4;
+        if start >= safe.len() { break; }
+    }
+    safe = safe.replace("[auth]", "***");
+    safe
+}
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(12);
 const MULTI_ADDR_CONNECT_TIMEOUT: Duration = Duration::from_secs(6);
@@ -170,7 +239,11 @@ pub async fn open_transport(
         (_, None) => (cfg.host.as_str(), cfg.port),
     };
 
+    let tcp_started = Instant::now();
     let tcp = connect_protected_tcp(dial_host, dial_port, cfg.enhanced, protector).await?;
+    if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
+        d.t_tcp = Some(tcp_started.elapsed().as_millis());
+    }
 
     match mode.as_str() {
         "direct" | "" => Ok(Box::new(tcp)),
@@ -370,6 +443,7 @@ async fn send_http_payload(
     proxy: Option<&ParsedProxy>,
 ) -> io::Result<BoxedStream> {
     let steps = render_payload_steps(&cfg.payload, cfg, proxy);
+    let mut sent_diag = String::new();
     let mut http_blocks = 0usize;
     let mut first_req_is_head = false;
     let mut saw_first_write = false;
@@ -424,6 +498,8 @@ async fn send_http_payload(
                 if prev_was_write {
                     sleep(INSTANT_SPLIT_GAP).await;
                 }
+                if !sent_diag.is_empty() { sent_diag.push_str("<SPLIT>"); }
+                sent_diag.push_str(&chunk.replace("\\r", "\\\\r").replace("\\n", "\\\\n"));
                 stream.write_all(chunk.as_bytes()).await?;
                 stream.flush().await?;
                 completed_blocks += chunk.matches("\r\n\r\n").count();
@@ -434,6 +510,10 @@ async fn send_http_payload(
                 prev_was_write = false;
             }
         }
+    }
+    if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
+        d.sent = truncate_diagnostic(&safe_payload_for_diagnostics(&sent_diag), 500);
+        d.payload_written_at = Some(Instant::now());
     }
     consume_http_responses(stream, expected_responses, first_req_is_head).await
 }
@@ -596,6 +676,7 @@ async fn consume_http_responses(
     first_req_is_head: bool,
 ) -> io::Result<BoxedStream> {
     let mut responses_seen = 0usize;
+    let mut first_byte_seen = false;
     let mut last_status_line = String::new();
     let mut last_code: u16 = 0;
 
@@ -610,6 +691,10 @@ async fn consume_http_responses(
         let first_read = match timeout(wait_dur, read_exact_or_partial(&mut stream, &mut probe)).await {
             Ok(Ok(0)) => {
                 if last_code == 101 || last_code == 200 {
+                    if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
+                        d.path = if last_code == 101 { "101".to_string() } else { "200+eof".to_string() };
+                        d.t_first_byte_to_close_or_open = Some("close".to_string());
+                    }
                     return Ok(stream);
                 }
                 return Err(io::Error::new(
@@ -621,10 +706,23 @@ async fn consume_http_responses(
                     },
                 ));
             }
-            Ok(Ok(n)) => n,
+            Ok(Ok(n)) => {
+                if n > 0 && !first_byte_seen {
+                    first_byte_seen = true;
+                    if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
+                        d.first_byte_at = Some(Instant::now());
+                        d.t_payload_to_first_byte = d.payload_written_at.map(|t| t.elapsed().as_millis());
+                    }
+                }
+                n
+            },
             Ok(Err(e)) => return Err(e),
             Err(_) => {
                 if last_code == 101 || last_code == 200 {
+                    if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
+                        d.path = if last_code == 101 { "101".to_string() } else { "200+peek-timeout".to_string() };
+                        d.t_first_byte_to_close_or_open = Some("open".to_string());
+                    }
                     return Ok(stream);
                 }
                 return Err(io::Error::new(
@@ -665,6 +763,11 @@ async fn consume_http_responses(
         };
 
         let (code, status_line, content_len, is_chunked) = parse_http_meta(&header);
+        if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() {
+            d.response_headers.push(escaped_diagnostic(&header, 600));
+            d.bytes_after_headers = d.bytes_after_headers.saturating_add(header.len());
+            d.path = if code == 101 { "101".to_string() } else if code == 200 { "200".to_string() } else { "scan-http".to_string() };
+        }
         log::info!("HTTP transport response #{}: {}", responses_seen + 1, status_line);
         responses_seen += 1;
         last_status_line = status_line.clone();
@@ -675,6 +778,7 @@ async fn consume_http_responses(
 
         // Once 101 Switching Protocols is received, the stream is upgraded to raw SSH/WS tunnel.
         if code == 101 {
+            if let Ok(mut d) = TRANSPORT_DIAGNOSTICS.lock() { d.path = "101".to_string(); }
             return Ok(stream);
         }
 
