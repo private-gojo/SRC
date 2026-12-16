@@ -75,6 +75,108 @@ fn remember_attempt(key: String, index: usize) {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChannelFailureClass {
+    ConnectFailed,
+    AdministrativelyProhibited,
+    ResourceShortage,
+    UnknownChannelType,
+    Timeout,
+    SessionDead,
+    Other,
+}
+
+impl ChannelFailureClass {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::ConnectFailed => "cf",
+            Self::AdministrativelyProhibited => "ap",
+            Self::ResourceShortage => "rs",
+            Self::UnknownChannelType => "uc",
+            Self::Timeout => "to",
+            Self::SessionDead => "dead",
+            Self::Other => "other",
+        }
+    }
+
+    pub fn socks_reply(self) -> u8 {
+        match self {
+            Self::ConnectFailed => 0x05,
+            Self::AdministrativelyProhibited => 0x02,
+            Self::Timeout => 0x06,
+            Self::ResourceShortage | Self::UnknownChannelType | Self::SessionDead | Self::Other => 0x01,
+        }
+    }
+}
+
+#[derive(Debug)]
+struct ChannelOpenError {
+    class: ChannelFailureClass,
+    message: String,
+}
+
+impl std::fmt::Display for ChannelOpenError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.message)
+    }
+}
+
+impl std::error::Error for ChannelOpenError {}
+
+fn channel_open_io_error(class: ChannelFailureClass, message: String) -> io::Error {
+    let kind = match class {
+        ChannelFailureClass::Timeout => io::ErrorKind::TimedOut,
+        ChannelFailureClass::SessionDead => io::ErrorKind::BrokenPipe,
+        _ => io::ErrorKind::Other,
+    };
+    io::Error::new(kind, ChannelOpenError { class, message })
+}
+
+pub fn classify_channel_io_error(error: &io::Error) -> ChannelFailureClass {
+    error.get_ref()
+        .and_then(|source| source.downcast_ref::<ChannelOpenError>())
+        .map(|source| source.class)
+        .unwrap_or_else(|| {
+            if error.kind() == io::ErrorKind::TimedOut {
+                ChannelFailureClass::Timeout
+            } else {
+                ChannelFailureClass::Other
+            }
+        })
+}
+
+fn classify_russh_channel_error(error: &russh::Error, handle_closed: bool) -> ChannelFailureClass {
+    if handle_closed || matches!(
+        error,
+        russh::Error::Disconnect
+            | russh::Error::HUP
+            | russh::Error::SendError
+            | russh::Error::RecvError
+    ) {
+        return ChannelFailureClass::SessionDead;
+    }
+    match error {
+        russh::Error::ChannelOpenFailure(russh::ChannelOpenFailure::ConnectFailed) => ChannelFailureClass::ConnectFailed,
+        russh::Error::ChannelOpenFailure(russh::ChannelOpenFailure::AdministrativelyProhibited) => ChannelFailureClass::AdministrativelyProhibited,
+        russh::Error::ChannelOpenFailure(russh::ChannelOpenFailure::ResourceShortage) => ChannelFailureClass::ResourceShortage,
+        russh::Error::ChannelOpenFailure(russh::ChannelOpenFailure::UnknownChannelType) => ChannelFailureClass::UnknownChannelType,
+        russh::Error::ChannelOpenFailure(_) => ChannelFailureClass::Other,
+        russh::Error::IO(error) if matches!(
+            error.kind(),
+            io::ErrorKind::UnexpectedEof
+                | io::ErrorKind::BrokenPipe
+                | io::ErrorKind::ConnectionReset
+                | io::ErrorKind::ConnectionAborted
+                | io::ErrorKind::NotConnected
+            ) => ChannelFailureClass::SessionDead,
+        _ => ChannelFailureClass::Other,
+    }
+}
+
+fn should_evict_channel_session(class: ChannelFailureClass) -> bool {
+    matches!(class, ChannelFailureClass::SessionDead | ChannelFailureClass::Timeout)
+}
+
 enum AttemptFailure {
     Transport(io::Error),
     Handshake(russh::Error),
@@ -288,40 +390,48 @@ impl SshPool {
 
     pub async fn open_tcp_channel(&self, dst_host: &str, dst_port: u16) -> io::Result<Channel<Msg>> {
         let idx = self.rr.fetch_add(1, Ordering::Relaxed) % self.tcp_slots.len();
-        let slot = &self.tcp_slots[idx];
+        let requested_slot = &self.tcp_slots[idx];
 
         for attempt in 0..2 {
-            let handle = match self.get_or_connect_slot(slot).await {
-                Ok(h) => h,
+            let (handle, used_slot) = match self.get_or_connect_slot(requested_slot).await {
+                Ok(handle) => (handle, requested_slot),
                 Err(err) if idx != 0 => {
-                    // Fallback to primary slot if secondary SSH session is rejected (e.g. single-login server)
-                    log::warn!("SSH secondary slot {idx} failed ({err}), falling back to slot 0");
-                    self.get_or_connect_slot(&self.tcp_slots[0]).await?
+                    log::warn!(target: "RustRaySSH", "secondary SSH slot {idx} unavailable ({err}); using primary slot");
+                    let primary = &self.tcp_slots[0];
+                    (self.get_or_connect_slot(primary).await?, primary)
                 }
                 Err(err) => return Err(err),
             };
-            let channel_result = match timeout(
+
+            let result = match timeout(
                 SSH_CHANNEL_OPEN_TIMEOUT,
                 handle.channel_open_direct_tcpip(dst_host, dst_port as u32, "127.0.0.1", 0),
-            )
-            .await
-            {
-                Ok(Ok(channel)) => Ok(channel),
-                Ok(Err(err)) => Err(io::Error::new(io::ErrorKind::BrokenPipe, err.to_string())),
-                Err(_) => Err(io::Error::new(io::ErrorKind::TimedOut, "SSH TCP channel open timed out")),
-            };
-            match channel_result {
-                Ok(ch) => return Ok(ch),
-                Err(err) => {
-                    log::warn!("SSH TCP channel open failed (attempt {}): {}", attempt + 1, err);
-                    let mut guard = slot.lock().await;
-                    if guard.as_ref().is_some_and(|h| Arc::ptr_eq(h, &handle)) {
-                        *guard = None;
-                    }
-                    if attempt == 1 {
-                        return Err(io::Error::new(io::ErrorKind::BrokenPipe, err.to_string()));
-                    }
+            ).await {
+                Ok(Ok(channel)) => return Ok(channel),
+                Ok(Err(error)) => {
+                    let class = classify_russh_channel_error(&error, handle.is_closed());
+                    Err(channel_open_io_error(class, error.to_string()))
                 }
+                Err(_) => Err(channel_open_io_error(
+                    ChannelFailureClass::Timeout,
+                    "SSH TCP channel open timed out".to_string(),
+                )),
+            };
+
+            let error = result.expect_err("successful channel returns above");
+            let class = classify_channel_io_error(&error);
+            if !should_evict_channel_session(class) {
+                return Err(error);
+            }
+
+            let mut guard = used_slot.lock().await;
+            if guard.as_ref().is_some_and(|current| Arc::ptr_eq(current, &handle)) {
+                *guard = None;
+            }
+            drop(guard);
+
+            if attempt == 1 {
+                return Err(error);
             }
         }
         unreachable!()
@@ -329,51 +439,52 @@ impl SshPool {
 
     pub async fn open_udpgw_channel(&self) -> io::Result<Channel<Msg>> {
         let port = self.cfg.udpgw_port;
-        // When pool_size == 1, multiplex UDPGW directly on the already-connected primary SSH session
-        // (zero extra handshake latency, works on strict 1-session SSH accounts/proxies).
-        // When pool_size >= 2, prefer a dedicated SSH session for UDPGW to eliminate TCP HOL blocking,
-        // with automatic fallback to primary slot if the server rejects a second login.
         let use_dedicated = self.tcp_slots.len() >= 2;
-        let primary_slot = if use_dedicated {
-            &self.udpgw_slot
-        } else {
-            &self.tcp_slots[0]
-        };
+        let requested_slot = if use_dedicated { &self.udpgw_slot } else { &self.tcp_slots[0] };
 
         for attempt in 0..2 {
-            let handle = match self.get_or_connect_slot(primary_slot).await {
-                Ok(h) => h,
+            let (handle, used_slot) = match self.get_or_connect_slot(requested_slot).await {
+                Ok(handle) => (handle, requested_slot),
                 Err(err) if use_dedicated => {
-                    log::warn!("Dedicated UDPGW SSH session failed ({err}), falling back to primary session");
-                    self.get_or_connect_slot(&self.tcp_slots[0]).await?
+                    log::warn!(target: "RustRaySSH", "dedicated UDPGW SSH slot unavailable ({err}); using primary slot");
+                    let primary = &self.tcp_slots[0];
+                    (self.get_or_connect_slot(primary).await?, primary)
                 }
                 Err(err) => return Err(err),
             };
-            let channel_result = match timeout(
+
+            let result = match timeout(
                 SSH_CHANNEL_OPEN_TIMEOUT,
                 handle.channel_open_direct_tcpip("127.0.0.1", port as u32, "127.0.0.1", 0),
-            )
-            .await
-            {
-                Ok(Ok(channel)) => Ok(channel),
-                Ok(Err(err)) => Err(io::Error::new(io::ErrorKind::BrokenPipe, err.to_string())),
-                Err(_) => Err(io::Error::new(io::ErrorKind::TimedOut, "SSH UDPGW channel open timed out")),
+            ).await {
+                Ok(Ok(channel)) => {
+                    log::info!(target: "RustRaySSH", "UDPGW channel opened to 127.0.0.1:{port}");
+                    return Ok(channel);
+                }
+                Ok(Err(error)) => {
+                    let class = classify_russh_channel_error(&error, handle.is_closed());
+                    Err(channel_open_io_error(class, error.to_string()))
+                }
+                Err(_) => Err(channel_open_io_error(
+                    ChannelFailureClass::Timeout,
+                    "SSH UDPGW channel open timed out".to_string(),
+                )),
             };
-            match channel_result {
-                Ok(ch) => {
-                    log::info!("UDPGW channel opened to 127.0.0.1:{port}");
-                    return Ok(ch);
-                }
-                Err(err) => {
-                    log::warn!("SSH UDPGW channel open failed (attempt {}): {}", attempt + 1, err);
-                    let mut guard = primary_slot.lock().await;
-                    if guard.as_ref().is_some_and(|h| Arc::ptr_eq(h, &handle)) {
-                        *guard = None;
-                    }
-                    if attempt == 1 {
-                        return Err(io::Error::new(io::ErrorKind::BrokenPipe, err.to_string()));
-                    }
-                }
+
+            let error = result.expect_err("successful channel returns above");
+            let class = classify_channel_io_error(&error);
+            if !should_evict_channel_session(class) {
+                return Err(error);
+            }
+
+            let mut guard = used_slot.lock().await;
+            if guard.as_ref().is_some_and(|current| Arc::ptr_eq(current, &handle)) {
+                *guard = None;
+            }
+            drop(guard);
+
+            if attempt == 1 {
+                return Err(error);
             }
         }
         unreachable!()
@@ -1279,6 +1390,31 @@ mod patch_1c_wire_tests {
 #[cfg(test)]
 mod patch_2_ladder_tests {
     use super::*;
+
+    #[test]
+    fn channel_failure_classifier_maps_russh_variants() {
+        use russh::ChannelOpenFailure as F;
+        assert_eq!(classify_russh_channel_error(&russh::Error::ChannelOpenFailure(F::ConnectFailed), false), ChannelFailureClass::ConnectFailed);
+        assert_eq!(classify_russh_channel_error(&russh::Error::ChannelOpenFailure(F::AdministrativelyProhibited), false), ChannelFailureClass::AdministrativelyProhibited);
+        assert_eq!(classify_russh_channel_error(&russh::Error::ChannelOpenFailure(F::ResourceShortage), false), ChannelFailureClass::ResourceShortage);
+        assert_eq!(classify_russh_channel_error(&russh::Error::ChannelOpenFailure(F::UnknownChannelType), false), ChannelFailureClass::UnknownChannelType);
+        assert_eq!(classify_russh_channel_error(&russh::Error::Disconnect, false), ChannelFailureClass::SessionDead);
+        assert_eq!(classify_russh_channel_error(&russh::Error::HUP, false), ChannelFailureClass::SessionDead);
+        assert_eq!(classify_russh_channel_error(&russh::Error::SendError, false), ChannelFailureClass::SessionDead);
+        assert_eq!(classify_russh_channel_error(&russh::Error::RecvError, false), ChannelFailureClass::SessionDead);
+        assert_eq!(classify_russh_channel_error(&russh::Error::KexInit, false), ChannelFailureClass::Other);
+        assert_eq!(classify_russh_channel_error(&russh::Error::KexInit, true), ChannelFailureClass::SessionDead);
+    }
+
+    #[test]
+    fn only_dead_sessions_and_timeouts_are_evicted() {
+        for class in [ChannelFailureClass::SessionDead, ChannelFailureClass::Timeout] {
+            assert!(should_evict_channel_session(class));
+        }
+        for class in [ChannelFailureClass::ConnectFailed, ChannelFailureClass::AdministrativelyProhibited, ChannelFailureClass::ResourceShortage, ChannelFailureClass::UnknownChannelType, ChannelFailureClass::Other] {
+            assert!(!should_evict_channel_session(class));
+        }
+    }
 
     #[test]
     fn ladder_order_is_proven_identity_first() {
