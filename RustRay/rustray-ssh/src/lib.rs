@@ -194,6 +194,7 @@ pub extern "system" fn Java_io_rustray_app_RustSshBridge_nativeStart(
     });
 
     stop_existing();
+    crate::ssh_pool::clear_last_connect_info();
 
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -422,6 +423,17 @@ pub extern "system" fn Java_io_rustray_app_RustSshBridge_nativeRebind(
             });
         }
     }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_rustray_app_RustSshBridge_nativeGetConnectInfo(
+    env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    let text = crate::ssh_pool::last_connect_info();
+    env.new_string(text)
+        .map(|value| value.into_raw())
+        .unwrap_or(std::ptr::null_mut())
 }
 
 #[no_mangle]
