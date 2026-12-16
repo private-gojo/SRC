@@ -15,6 +15,7 @@ use tokio::sync::Mutex;
 use tokio::time::timeout;
 
 use crate::config::SshBridgeConfig;
+use crate::logging::{emit, LogLevel};
 use crate::transport::{begin_transport_diagnostics, diagnostic_eager_probe, diagnostic_pipe_probe, open_transport, transport_diagnostics, BoxedStream, DeferredFirstWrite, SocketProtector, LAST_HTTP_STATUS};
 
 const SSH_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
@@ -348,8 +349,12 @@ impl client::Handler for ClientHandler {
 
     async fn check_server_key(
         &mut self,
-        _server_public_key: &PublicKeyOrCertificate,
+        server_public_key: &PublicKeyOrCertificate,
     ) -> Result<bool, Self::Error> {
+        let fingerprint = server_public_key
+            .public_key()
+            .fingerprint(russh::keys::HashAlg::Sha256);
+        emit(LogLevel::Info, format!("Fingerprint: {fingerprint}"));
         Ok(true)
     }
 }
@@ -539,6 +544,12 @@ impl SshPool {
                 }
                 Ok(Ok(session)) => {
                     wire_active.store(false, Ordering::Relaxed);
+                    if let Ok(capture) = wire_capture.lock() {
+                        let server_ident = parse_wire(&capture.rx, false).ident;
+                        if !server_ident.is_empty() {
+                            emit(LogLevel::Info, format!("Server version: {server_ident}"));
+                        }
+                    }
                     if let Ok(mut capture) = wire_capture.lock() {
                         capture.rx.clear();
                         capture.tx.clear();
@@ -572,20 +583,34 @@ impl SshPool {
             self.connect_session_ladder(connect_started).await?
         };
 
+        emit(LogLevel::Info, "Authenticating...");
         let auth = timeout(
             SSH_AUTH_TIMEOUT,
             session.authenticate_password(&self.cfg.username, &self.cfg.password),
         )
         .await
-        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "SSH authentication timed out"))?
-        .map_err(|e| io::Error::new(io::ErrorKind::PermissionDenied, format!("SSH auth error: {e}")))?;
+        .map_err(|_| {
+            emit(LogLevel::Error, "Authentication failed - check username/password or account expiry");
+            io::Error::new(io::ErrorKind::TimedOut, "Authentication failed - check username/password or account expiry")
+        })?
+        .map_err(|e| {
+            emit(LogLevel::Debug, format!("Authentication detail: {e}"));
+            emit(LogLevel::Error, "Authentication failed - check username/password or account expiry");
+            io::Error::new(io::ErrorKind::PermissionDenied, "Authentication failed - check username/password or account expiry")
+        })?;
 
         if !auth.success() {
+            if let russh::client::AuthResult::Failure { remaining_methods, .. } = &auth {
+                emit(LogLevel::Error, format!("Authentication failed - server accepts: {remaining_methods:?}"));
+            } else {
+                emit(LogLevel::Error, "Authentication failed - check username/password or account expiry");
+            }
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
-                "SSH authentication rejected",
+                "Authentication failed - check username/password or account expiry",
             ));
         }
+        emit(LogLevel::Info, format!("SSH session ready ({} ms)", connect_started.elapsed().as_millis()));
         Ok(session)
     }
 
@@ -637,6 +662,12 @@ impl SshPool {
                     tee_stream
                 };
                 let config = build_client_config(&self.cfg, attempt.client_id);
+                let client_ident = attempt.client_id.unwrap_or("SSH-2.0-russh_0.65.4");
+                emit(LogLevel::Info, format!(
+                    "Client identity: {} (attempt {})",
+                    client_ident.strip_prefix("SSH-2.0-").unwrap_or(client_ident),
+                    attempt.name
+                ));
                 russh_start_ms = attempt_started.elapsed().as_millis();
                 match timeout(
                     SSH_HANDSHAKE_TIMEOUT,
@@ -670,7 +701,11 @@ impl SshPool {
                     let elapsed = attempt_started.elapsed().as_millis();
                     let wire = wire_capture.lock().map(|c| c.clone()).unwrap_or_default();
                     wire_active.store(false, Ordering::Relaxed);
-                    let banner_seen = !parse_wire(&wire.rx, false).ident.is_empty();
+                    let server_ident = parse_wire(&wire.rx, false).ident;
+                    if !server_ident.is_empty() {
+                        emit(LogLevel::Info, format!("Server version: {server_ident}"));
+                    }
+                    let banner_seen = !server_ident.is_empty();
                     let failure_name = attempt_failure_name(&failure);
                     attempts.push(format!(
                         "{}:fail({},rx {},{}ms)",
@@ -746,7 +781,15 @@ impl SshPool {
                 &http_status, "not-run", "not-run", &cfg_summary,
                 russh_start_ms, error_ms, Some(&attempts_summary),
             );
-            return Err(io::Error::new(io::ErrorKind::ConnectionRefused, summary));
+            emit(LogLevel::Debug, format!("SSH handshake diagnostics: {summary}"));
+            let banner_seen = !parse_wire(&wire.rx, false).ident.is_empty();
+            let friendly = if banner_seen {
+                "SSH handshake failed"
+            } else {
+                "Server closed the connection before the SSH banner (tried 4 client identities)"
+            };
+            emit(LogLevel::Error, friendly);
+            return Err(io::Error::new(io::ErrorKind::ConnectionRefused, friendly));
         }
 
         Err(io::Error::new(
