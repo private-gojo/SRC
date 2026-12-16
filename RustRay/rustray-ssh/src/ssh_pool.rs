@@ -95,6 +95,8 @@ fn attempt_failure_name(failure: &AttemptFailure) -> &'static str {
         AttemptFailure::Handshake(russh::Error::IO(error)) if error.kind() == io::ErrorKind::ConnectionAborted => "ConnectionAborted",
         AttemptFailure::Handshake(russh::Error::IO(error)) if error.kind() == io::ErrorKind::NotConnected => "NotConnected",
         AttemptFailure::Handshake(russh::Error::NoCommonAlgo { .. }) => "NoCommonAlgo",
+        AttemptFailure::Handshake(russh::Error::ConnectionTimeout) => "timeout",
+        AttemptFailure::Handshake(russh::Error::IO(error)) if error.kind() == io::ErrorKind::TimedOut => "timeout",
         AttemptFailure::Handshake(_) => "handshake-error",
         AttemptFailure::Timeout => "timeout",
         AttemptFailure::Authentication(_) => "authentication",
