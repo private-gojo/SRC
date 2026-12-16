@@ -83,14 +83,15 @@ fn escaped_diagnostic(bytes: &[u8], max: usize) -> String {
 
 fn safe_payload_for_diagnostics(value: &str) -> String {
     let mut safe = value.to_string();
-    let lower = safe.to_ascii_lowercase();
     let mut start = 0usize;
-    while let Some(pos) = lower[start..].find("proxy-authorization:") {
+    loop {
+        if start >= safe.len() { break; }
+        let lower = safe.to_ascii_lowercase();
+        let Some(pos) = lower[start..].find("proxy-authorization:") else { break; };
         let value_start = start + pos + "proxy-authorization:".len();
         let end = safe[value_start..].find("\\r\\n").map(|n| value_start+n).unwrap_or(safe.len());
         safe.replace_range(value_start..end, " ***");
         start = value_start + 4;
-        if start >= safe.len() { break; }
     }
     safe = safe.replace("[auth]", "***");
     safe
