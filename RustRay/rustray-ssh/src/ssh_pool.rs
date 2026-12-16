@@ -1,7 +1,8 @@
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::io;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::pin::Pin;
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
@@ -14,11 +15,112 @@ use tokio::sync::Mutex;
 use tokio::time::timeout;
 
 use crate::config::SshBridgeConfig;
-use crate::transport::{begin_transport_diagnostics, diagnostic_eager_probe, diagnostic_pipe_probe, open_transport, transport_diagnostics, SocketProtector, LAST_HTTP_STATUS};
+use crate::transport::{begin_transport_diagnostics, diagnostic_eager_probe, diagnostic_pipe_probe, open_transport, transport_diagnostics, BoxedStream, DeferredFirstWrite, SocketProtector, LAST_HTTP_STATUS};
 
 const SSH_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
 const SSH_AUTH_TIMEOUT: Duration = Duration::from_secs(20);
 const SSH_CHANNEL_OPEN_TIMEOUT: Duration = Duration::from_secs(15);
+
+const LADDER_BUDGET: Duration = Duration::from_secs(30);
+const DEFERRED_FIRST_WRITE_HOLD: Duration = Duration::from_millis(4000);
+
+// Compatibility identities are fallback-only. A1 always keeps russh's default client ID.
+const OPENSSH_COMPAT_CLIENT_ID: &str = "SSH-2.0-OpenSSH_9.9";
+const DROPBEAR_COMPAT_CLIENT_ID: &str = "SSH-2.0-dropbear_2022.83";
+
+#[derive(Clone, Copy)]
+struct ConnectAttempt {
+    name: &'static str,
+    client_id: Option<&'static str>,
+    hold_first_write: bool,
+}
+
+const CONNECT_ATTEMPTS: [ConnectAttempt; 4] = [
+    ConnectAttempt { name: "A1", client_id: None, hold_first_write: true },
+    ConnectAttempt { name: "A2", client_id: Some(OPENSSH_COMPAT_CLIENT_ID), hold_first_write: true },
+    ConnectAttempt { name: "A3", client_id: Some(OPENSSH_COMPAT_CLIENT_ID), hold_first_write: false },
+    ConnectAttempt { name: "A4", client_id: Some(DROPBEAR_COMPAT_CLIENT_ID), hold_first_write: true },
+];
+
+static WINNING_ATTEMPTS: OnceLock<std::sync::Mutex<HashMap<String, usize>>> = OnceLock::new();
+
+fn remembered_attempt(key: &str) -> usize {
+    WINNING_ATTEMPTS.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
+        .lock().ok().and_then(|entries| entries.get(key).copied())
+        .unwrap_or(0) % CONNECT_ATTEMPTS.len()
+}
+
+fn remember_attempt(key: String, index: usize) {
+    if let Ok(mut entries) = WINNING_ATTEMPTS.get_or_init(|| std::sync::Mutex::new(HashMap::new())).lock() {
+        entries.insert(key, index % CONNECT_ATTEMPTS.len());
+    }
+}
+
+enum AttemptFailure {
+    Transport(io::Error),
+    Handshake(russh::Error),
+    Timeout,
+    Authentication(io::Error),
+}
+
+fn should_retry_attempt(failure: &AttemptFailure, server_banner_seen: bool) -> bool {
+    if server_banner_seen {
+        return false;
+    }
+    match failure {
+        AttemptFailure::Handshake(russh::Error::Disconnect | russh::Error::HUP) => true,
+        AttemptFailure::Handshake(russh::Error::IO(error)) => matches!(
+            error.kind(),
+            io::ErrorKind::UnexpectedEof | io::ErrorKind::ConnectionReset | io::ErrorKind::BrokenPipe
+        ),
+        AttemptFailure::Transport(_) | AttemptFailure::Timeout | AttemptFailure::Authentication(_) => false,
+        AttemptFailure::Handshake(_) => false,
+    }
+}
+
+fn attempt_failure_name(failure: &AttemptFailure) -> &'static str {
+    match failure {
+        AttemptFailure::Transport(_) => "transport",
+        AttemptFailure::Handshake(russh::Error::Disconnect) => "Disconnect",
+        AttemptFailure::Handshake(russh::Error::HUP) => "HUP",
+        AttemptFailure::Handshake(russh::Error::IO(error)) if error.kind() == io::ErrorKind::UnexpectedEof => "UnexpectedEof",
+        AttemptFailure::Handshake(russh::Error::IO(error)) if error.kind() == io::ErrorKind::ConnectionReset => "ConnectionReset",
+        AttemptFailure::Handshake(russh::Error::IO(error)) if error.kind() == io::ErrorKind::BrokenPipe => "BrokenPipe",
+        AttemptFailure::Handshake(russh::Error::NoCommonAlgo { .. }) => "NoCommonAlgo",
+        AttemptFailure::Handshake(_) => "handshake-error",
+        AttemptFailure::Timeout => "timeout",
+        AttemptFailure::Authentication(_) => "authentication",
+    }
+}
+
+fn build_client_config(cfg: &SshBridgeConfig, client_id: Option<&'static str>) -> Arc<client::Config> {
+    let mut preferred = Preferred::default();
+    preferred.cipher = Cow::Borrowed(&[
+        cipher::AES_128_GCM,
+        cipher::AES_256_GCM,
+        cipher::CHACHA20_POLY1305,
+        cipher::AES_128_CTR,
+        cipher::AES_256_CTR,
+    ]);
+    preferred.compression = Cow::Borrowed(&[compression::NONE]);
+
+    let window_size = if cfg.enhanced { 4 * 1024 * 1024 } else { 2 * 1024 * 1024 };
+    let keepalive_secs = if cfg.enhanced { 8 } else { 15 };
+    let mut config = client::Config {
+        window_size,
+        maximum_packet_size: 32 * 1024,
+        keepalive_interval: Some(Duration::from_secs(keepalive_secs)),
+        keepalive_max: 2,
+        nodelay: true,
+        preferred,
+        ..Default::default()
+    };
+    if let Some(client_id) = client_id {
+        config.client_id = russh::SshId::Standard(Cow::Borrowed(client_id));
+    }
+    Arc::new(config)
+}
+
 
 
 const WIRE_CAPTURE_LIMIT: usize = 600;
@@ -268,77 +370,61 @@ impl SshPool {
 
     async fn connect_session(&self) -> io::Result<Handle<ClientHandler>> {
         let connect_started = Instant::now();
-        begin_transport_diagnostics(connect_started);
-        let stream = open_transport(&self.cfg, &self.protector).await?;
-        let transport_returned_at = Instant::now();
-        let wire_capture = Arc::new(std::sync::Mutex::new(WireCapture::default()));
-        let wire_active = Arc::new(AtomicBool::new(true));
-        let tee_stream = TeeStream::new(stream, wire_capture.clone(), wire_active.clone(), connect_started);
+        let direct_mode = self.cfg.transport_mode.trim().eq_ignore_ascii_case("direct");
 
-        let mut preferred = Preferred::default();
-        preferred.cipher = Cow::Borrowed(&[
-            cipher::AES_128_GCM,
-            cipher::AES_256_GCM,
-            cipher::CHACHA20_POLY1305,
-            cipher::AES_128_CTR,
-            cipher::AES_256_CTR,
-        ]);
-        preferred.compression = Cow::Borrowed(&[compression::NONE]);
+        let mut session = if direct_mode {
+            // Direct mode stays a single raw attempt with russh's default client identity.
+            begin_transport_diagnostics(connect_started);
+            let stream = open_transport(&self.cfg, &self.protector).await?;
+            let wire_capture = Arc::new(std::sync::Mutex::new(WireCapture::default()));
+            let wire_active = Arc::new(AtomicBool::new(true));
+            let tee_stream = TeeStream::new(stream, wire_capture.clone(), wire_active.clone(), connect_started);
+            let config = build_client_config(&self.cfg, None);
+            let offered = OfferedAlgorithms::from_preferred(&config.preferred);
+            let russh_started_at = Instant::now();
 
-        let window_size = if self.cfg.enhanced { 4 * 1024 * 1024 } else { 2 * 1024 * 1024 };
-        let keepalive_secs = if self.cfg.enhanced { 8 } else { 15 };
-        let config = Arc::new(client::Config {
-            window_size,
-            maximum_packet_size: 32 * 1024,
-            keepalive_interval: Some(Duration::from_secs(keepalive_secs)),
-            keepalive_max: 2,
-            nodelay: true,
-            preferred,
-            ..Default::default()
-        });
-
-        let offered = OfferedAlgorithms::from_preferred(&config.preferred);
-        let russh_started_at = Instant::now();
-        let mut session = match timeout(
-            SSH_HANDSHAKE_TIMEOUT,
-            client::connect_stream(config, tee_stream, ClientHandler),
-        )
-        .await
-        {
-            Err(_) => {
-                return Err(io::Error::new(
-                    io::ErrorKind::TimedOut,
-                    "SSH handshake timed out",
-                ));
-            }
-            Ok(Ok(session)) => {
-                wire_active.store(false, Ordering::Relaxed);
-                if let Ok(mut capture) = wire_capture.lock() {
-                    capture.rx.clear();
-                    capture.tx.clear();
+            match timeout(
+                SSH_HANDSHAKE_TIMEOUT,
+                client::connect_stream(config, Box::new(tee_stream), ClientHandler),
+            )
+            .await
+            {
+                Err(_) => {
+                    wire_active.store(false, Ordering::Relaxed);
+                    return Err(io::Error::new(io::ErrorKind::TimedOut, "SSH handshake timed out"));
                 }
-                session
-            },
-            Ok(Err(err)) => {
-                let russh_error_at = Instant::now();
-                let class = classify_handshake_error(&err);
-                let main_diag = transport_diagnostics();
-                let wire = wire_capture.lock().map(|c| c.clone()).unwrap_or_default();
-                wire_active.store(false, Ordering::Relaxed);
-                let main_http_status = LAST_HTTP_STATUS.lock().map(|s| s.clone()).unwrap_or_default();
-                let _probe = probe_handshake(&self.cfg, &self.protector, &offered).await;
-                let eager = diagnostic_eager_probe(&self.cfg, &self.protector).await;
-                let pipe = diagnostic_pipe_probe(&self.cfg, &self.protector).await;
-                let cfg_summary = diagnostic_config_summary(&self.cfg);
-                let path = if main_diag.path.is_empty() { "error" } else { main_diag.path.as_str() };
-                let summary = make_wire_summary(
-                    &err, &class, path, &wire, &offered, &main_diag,
-                    &main_http_status, &eager, &pipe, &cfg_summary,
-                    russh_started_at.duration_since(connect_started).as_millis(),
-                    russh_error_at.duration_since(connect_started).as_millis(),
-                );
-                return Err(io::Error::new(io::ErrorKind::ConnectionRefused, summary));
+                Ok(Ok(session)) => {
+                    wire_active.store(false, Ordering::Relaxed);
+                    if let Ok(mut capture) = wire_capture.lock() {
+                        capture.rx.clear();
+                        capture.tx.clear();
+                    }
+                    session
+                }
+                Ok(Err(err)) => {
+                    let russh_error_at = Instant::now();
+                    let class = classify_handshake_error(&err);
+                    let main_diag = transport_diagnostics();
+                    let wire = wire_capture.lock().map(|c| c.clone()).unwrap_or_default();
+                    wire_active.store(false, Ordering::Relaxed);
+                    let main_http_status = LAST_HTTP_STATUS.lock().map(|s| s.clone()).unwrap_or_default();
+                    let _probe = probe_handshake(&self.cfg, &self.protector, &offered).await;
+                    let eager = diagnostic_eager_probe(&self.cfg, &self.protector).await;
+                    let pipe = diagnostic_pipe_probe(&self.cfg, &self.protector).await;
+                    let cfg_summary = diagnostic_config_summary(&self.cfg);
+                    let path = if main_diag.path.is_empty() { "error" } else { main_diag.path.as_str() };
+                    let summary = make_wire_summary(
+                        &err, &class, path, &wire, &offered, &main_diag,
+                        &main_http_status, &eager, &pipe, &cfg_summary,
+                        russh_started_at.duration_since(connect_started).as_millis(),
+                        russh_error_at.duration_since(connect_started).as_millis(),
+                        None,
+                    );
+                    return Err(io::Error::new(io::ErrorKind::ConnectionRefused, summary));
+                }
             }
+        } else {
+            self.connect_session_ladder(connect_started).await?
         };
 
         let auth = timeout(
@@ -357,7 +443,174 @@ impl SshPool {
         }
         Ok(session)
     }
-}
+
+    async fn connect_session_ladder(&self, connect_started: Instant) -> io::Result<Handle<ClientHandler>> {
+        let cache_key = format!("{}:{}:{}", self.cfg.host, self.cfg.port, self.cfg.transport_mode);
+        let first_index = remembered_attempt(&cache_key);
+        let deadline = connect_started + LADDER_BUDGET;
+        let mut attempts = Vec::new();
+        let mut final_handshake: Option<(
+            russh::Error,
+            WireCapture,
+            crate::transport::TransportDiagnostics,
+            String,
+            u128,
+            u128,
+        )> = None;
+
+        for offset in 0..CONNECT_ATTEMPTS.len() {
+            let index = (first_index + offset) % CONNECT_ATTEMPTS.len();
+            let attempt = CONNECT_ATTEMPTS[index];
+            let attempt_started = Instant::now();
+            let remaining = deadline.saturating_duration_since(attempt_started);
+            if remaining.is_zero() {
+                break;
+            }
+
+            begin_transport_diagnostics(attempt_started);
+            if let Ok(mut status) = LAST_HTTP_STATUS.lock() {
+                status.clear();
+            }
+
+            let wire_capture = Arc::new(std::sync::Mutex::new(WireCapture::default()));
+            let wire_active = Arc::new(AtomicBool::new(true));
+            let mut russh_start_ms = 0u128;
+
+            let attempt_future = async {
+                let stream = open_transport(&self.cfg, &self.protector)
+                    .await
+                    .map_err(AttemptFailure::Transport)?;
+                let tee_stream: BoxedStream = Box::new(TeeStream::new(
+                    stream,
+                    wire_capture.clone(),
+                    wire_active.clone(),
+                    attempt_started,
+                ));
+                let stream: BoxedStream = if attempt.hold_first_write {
+                    Box::new(DeferredFirstWrite::new(tee_stream, DEFERRED_FIRST_WRITE_HOLD))
+                } else {
+                    tee_stream
+                };
+                let config = build_client_config(&self.cfg, attempt.client_id);
+                russh_start_ms = attempt_started.elapsed().as_millis();
+                match timeout(
+                    SSH_HANDSHAKE_TIMEOUT,
+                    client::connect_stream(config, stream, ClientHandler),
+                )
+                .await
+                {
+                    Err(_) => Err(AttemptFailure::Timeout),
+                    Ok(Err(error)) => Err(AttemptFailure::Handshake(error)),
+                    Ok(Ok(session)) => Ok(session),
+                }
+            };
+
+            let result = timeout(remaining, attempt_future).await;
+            match result {
+                Err(_) => {
+                    wire_active.store(false, Ordering::Relaxed);
+                    attempts.push(format!(
+                        "{}:fail(total-budget,rx none,{}ms)",
+                        attempt.name,
+                        attempt_started.elapsed().as_millis()
+                    ));
+                    log::warn!(target: "RustRaySSH", "SSH compatibility ladder exhausted its 30s budget; attempts=[{}]",
+                        attempts.join("|"));
+                    return Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        format!("SSH compatibility ladder timed out; attempts=[{}]", attempts.join("|")),
+                    ));
+                }
+                Ok(Err(failure)) => {
+                    let elapsed = attempt_started.elapsed().as_millis();
+                    let wire = wire_capture.lock().map(|c| c.clone()).unwrap_or_default();
+                    wire_active.store(false, Ordering::Relaxed);
+                    let banner_seen = !parse_wire(&wire.rx, false).ident.is_empty();
+                    let failure_name = attempt_failure_name(&failure);
+                    attempts.push(format!(
+                        "{}:fail({},rx {},{}ms)",
+                        attempt.name,
+                        failure_name,
+                        if banner_seen { "seen" } else { "none" },
+                        elapsed
+                    ));
+
+                    match failure {
+                        AttemptFailure::Handshake(error) => {
+                            let retry = should_retry_attempt(
+                                &AttemptFailure::Handshake(error_for_retry(&error)),
+                                banner_seen,
+                            );
+                            let diagnostics = transport_diagnostics();
+                            let http_status = LAST_HTTP_STATUS.lock().map(|s| s.clone()).unwrap_or_default();
+                            final_handshake = Some((
+                                error,
+                                wire,
+                                diagnostics,
+                                http_status,
+                                russh_start_ms,
+                                elapsed,
+                            ));
+                            if retry {
+                                continue;
+                            }
+                            break;
+                        }
+                        AttemptFailure::Transport(error) => {
+                            let detail = error.to_string();
+                            log::warn!(target: "RustRaySSH", "SSH transport setup failed; attempts=[{}]", attempts.join("|"));
+                            return Err(io::Error::new(
+                                error.kind(),
+                                format!("SSH transport failed: {detail}; attempts=[{}]", attempts.join("|")),
+                            ));
+                        }
+                        AttemptFailure::Timeout => {
+                            log::warn!(target: "RustRaySSH", "SSH handshake timed out; attempts=[{}]", attempts.join("|"));
+                            return Err(io::Error::new(
+                                io::ErrorKind::TimedOut,
+                                format!("SSH handshake timed out; attempts=[{}]", attempts.join("|")),
+                            ));
+                        }
+                        AttemptFailure::Authentication(error) => {
+                            return Err(io::Error::new(error.kind(), error));
+                        }
+                    }
+                }
+                Ok(Ok(session)) => {
+                    wire_active.store(false, Ordering::Relaxed);
+                    if let Ok(mut capture) = wire_capture.lock() {
+                        capture.rx.clear();
+                        capture.tx.clear();
+                    }
+                    attempts.push(format!("{}:ok", attempt.name));
+                    remember_attempt(cache_key.clone(), index);
+                    log::info!(target: "RustRaySSH", "SSH handshake succeeded; attempts=[{}]; ok={}",
+                        attempts.join("|"), attempt.name);
+                    return Ok(session);
+                }
+            }
+        }
+
+        if let Some((error, wire, diagnostics, http_status, russh_start_ms, error_ms)) = final_handshake {
+            let class = classify_handshake_error(&error);
+            let cfg_summary = diagnostic_config_summary(&self.cfg);
+            let path = if diagnostics.path.is_empty() { "error" } else { diagnostics.path.as_str() };
+            let attempts_summary = format!("[{}]", attempts.join("|"));
+            let summary = make_wire_summary(
+                &error, &class, path, &wire, &OfferedAlgorithms::from_preferred(
+                    &build_client_config(&self.cfg, None).preferred
+                ), &diagnostics,
+                &http_status, "not-run", "not-run", &cfg_summary,
+                russh_start_ms, error_ms, Some(&attempts_summary),
+            );
+            return Err(io::Error::new(io::ErrorKind::ConnectionRefused, summary));
+        }
+
+        Err(io::Error::new(
+            io::ErrorKind::TimedOut,
+            format!("SSH compatibility ladder exhausted; attempts=[{}]", attempts.join("|")),
+        ))
+    }
 
 
 #[derive(Default)]
