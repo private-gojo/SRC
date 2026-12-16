@@ -65,8 +65,7 @@ impl AsyncRead for TeeStream {
             Poll::Ready(Ok(())) => {
                 let after = buf.filled().len();
                 if after > before {
-                    let data = buf.filled()[before..after].to_vec();
-                    self.record(true, &data);
+                    self.record(true, &buf.filled()[before..after]);
                 } else { self.close("eof".to_string()); }
                 Poll::Ready(Ok(()))
             }
@@ -662,9 +661,6 @@ fn filtered_resp(headers: &[String]) -> String {
     let mut output = Vec::new();
     for block in headers {
         let normalized = block.replace("\\r\\n", "\n");
-        if let Some(status) = normalized.lines().next() {
-            if !status.is_empty() { output.push(status.to_string()); }
-        }
         for line in normalized.lines().skip(1) {
             if let Some((name, value)) = line.split_once(':') {
                 let key = name.trim();
@@ -676,6 +672,11 @@ fn filtered_resp(headers: &[String]) -> String {
         }
     }
     truncate_diagnostic(&output.join("|"), 250)
+}
+
+fn truncate_summary_fields(mut fields: Vec<String>, max_len: usize) -> Vec<String> {
+    while fields.join("; ").len() > max_len && fields.len() > 3 { fields.pop(); }
+    fields
 }
 
 fn make_wire_summary(
@@ -705,6 +706,7 @@ fn make_wire_summary(
             russh_error_ms),
         format!("rx_ident={}", if rx.ident.is_empty() { "none" } else { &rx.ident }),
         format!("tx_ident={}", if tx.ident.is_empty() { "none" } else { &tx.ident }),
+        format!("tx_at={}ms", capture.first_tx_ms.map(|v| v.to_string()).unwrap_or_else(|| "none".to_string())),
         format!("tx:{:?}", tx.messages),
         format!("rx:{:?}", rx.messages),
     ];
@@ -734,9 +736,7 @@ fn make_wire_summary(
 
     let full = format!("SSH handshake failed: {err} [{}]", fields.join("; "));
     log::info!(target: "RustRaySSH", "{}", full);
-    let mut selected = fields;
-    while selected.join("; ").len() > 2500 && selected.len() > 3 { selected.pop(); }
-    selected.join("; ")
+    truncate_summary_fields(fields, 2500).join("; ")
 }
 
 fn escape_summary(value: &str) -> String {
@@ -965,10 +965,10 @@ mod patch_1c_wire_tests {
 
     #[test]
     fn summary_drops_low_priority_fields_first() {
-        let mut fields = vec!["class=Disconnect".to_string(), "path=101".to_string(), "t=1/2/3/4/5ms".to_string()];
-        fields.push("sent=".to_string() + &"x".repeat(160));
-        fields.push("cfg=".to_string() + &"y".repeat(300));
-        while fields.join("; ").len() > 100 { fields.pop(); }
-        assert_eq!(fields, vec!["class=Disconnect", "path=101", "t=1/2/3/4/5ms"]);
+        let fields = vec!["class=Disconnect".to_string(), "path=101".to_string(), "t=1/2/3/4/5ms".to_string(),
+            "rx_ident=server".to_string(), "tx_ident=client".to_string(),
+            "sent=".to_string() + &"x".repeat(160), "cfg=".to_string() + &"y".repeat(300)];
+        let selected = truncate_summary_fields(fields, 100);
+        assert_eq!(selected, vec!["class=Disconnect", "path=101", "t=1/2/3/4/5ms"]);
     }
 }
