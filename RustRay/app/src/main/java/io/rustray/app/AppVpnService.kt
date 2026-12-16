@@ -170,7 +170,8 @@ class AppVpnService : XrayVpnService() {
                     if (connectGeneration.get() != attemptGen) {
                         return@Thread
                     }
-                    fail("SSH error: ${safeMessage(error)}", error)
+                    EventLog.debug("SSH", "Connection detail: ${error.javaClass.simpleName}: ${error.message.orEmpty()}")
+                    fail(safeMessage(error))
                     return@Thread
                 }
                 if (connectGeneration.get() != attemptGen ||
