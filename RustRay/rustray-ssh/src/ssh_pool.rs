@@ -741,7 +741,7 @@ fn make_wire_summary(
     if let Some(len) = tx.tx_kexinit_len { fields.push(format!("tx_kexinit_len={len}")); }
     fields.push(format!("eager={}", truncate_diagnostic(eager, 180)));
     fields.push(format!("pipe={}", truncate_diagnostic(pipe, 180)));
-    if !http.is_empty() { fields.push(format!("http={}", escape_summary(http))); }
+    fields.push(format!("http={}", if http.is_empty() { "none".to_string() } else { escape_summary(http) }));
     let resp = filtered_resp(&diag.response_headers);
     fields.push(format!("resp={}", if resp.is_empty() { "none" } else { &resp }));
     fields.push(format!("sent={}", if diag.sent.is_empty() { "none".to_string() } else { truncate_diagnostic(&diag.sent, 150) }));
