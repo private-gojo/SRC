@@ -1,4 +1,5 @@
 mod config;
+mod logging;
 mod payload_bridge;
 mod protocol;
 mod rr_crypto;
@@ -306,6 +307,16 @@ pub extern "system" fn Java_io_rustray_app_RustSshBridge_nativeStop(
     _class: JClass,
 ) {
     stop_existing();
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_rustray_app_RustSshBridge_nativeDrainLogs(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    env.new_string(crate::logging::drain())
+        .map(|value| value.into_raw())
+        .unwrap_or(std::ptr::null_mut())
 }
 
 #[no_mangle]
