@@ -403,7 +403,7 @@ impl SshPool {
                 Err(err) => return Err(err),
             };
 
-            let result = match timeout(
+            let error = match timeout(
                 SSH_CHANNEL_OPEN_TIMEOUT,
                 handle.channel_open_direct_tcpip(dst_host, dst_port as u32, "127.0.0.1", 0),
             ).await {
@@ -418,7 +418,7 @@ impl SshPool {
                 )),
             };
 
-            let error = match result { Err(error) => error, Ok(_) => unreachable!("successful channel returns above") };
+            
             let class = classify_channel_io_error(&error);
             if !should_evict_channel_session(class) {
                 return Err(error);
@@ -471,7 +471,7 @@ impl SshPool {
                 )),
             };
 
-            let error = result.expect_err("successful channel returns above");
+            
             let class = classify_channel_io_error(&error);
             if !should_evict_channel_session(class) {
                 return Err(error);
