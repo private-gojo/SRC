@@ -96,11 +96,18 @@ class ProfileAdapter(
                     PingStatus.ERROR -> "error"
                 }
                 pingBadge.setTextColor(android.graphics.Color.parseColor("#E6FFFFFF"))
-                val corner = 8f * context.resources.displayMetrics.density
+                val density = context.resources.displayMetrics.density
+                val topRightCorner = 14f * density
+                val bottomLeftCorner = 8f * density
                 pingBadge.background = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.RECTANGLE
                     setColor(backgroundColor)
-                    cornerRadii = floatArrayOf(0f, 0f, corner, corner, 0f, 0f, corner, corner)
+                    cornerRadii = floatArrayOf(
+                        0f, 0f,
+                        topRightCorner, topRightCorner,
+                        0f, 0f,
+                        bottomLeftCorner, bottomLeftCorner,
+                    )
                 }
                 pingBadge.visibility = View.VISIBLE
             }
