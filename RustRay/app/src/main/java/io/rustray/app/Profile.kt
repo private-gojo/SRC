@@ -92,6 +92,7 @@ data class Profile(
     val rrExpiryEpochMs: Long = 0L,
     val rrNotesHtml: String = "",
     val groupId: String = ProfileGroupStore.DEFAULT_ID,
+    val subscriptionManaged: Boolean = false,
 ) {
     val isRrLocked: Boolean get() = rrLockServer || rrLockPayload
     fun isExpired(nowMs: Long = System.currentTimeMillis()): Boolean =
@@ -104,6 +105,7 @@ data class Profile(
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
         .put("groupId", groupId)
+        .put("subscriptionManaged", subscriptionManaged)
         .put("name", name)
         .put("protocol", protocol.wire)
         .put("server", server)
@@ -143,6 +145,7 @@ data class Profile(
         fun fromJson(json: JSONObject): Profile = Profile(
             id = json.optString("id").ifEmpty { UUID.randomUUID().toString() },
             groupId = json.optString("groupId", ProfileGroupStore.DEFAULT_ID).ifBlank { ProfileGroupStore.DEFAULT_ID },
+            subscriptionManaged = json.optBoolean("subscriptionManaged", false),
             name = json.optString("name"),
             protocol = Protocol.fromWire(json.optString("protocol")),
             server = json.optString("server"),
