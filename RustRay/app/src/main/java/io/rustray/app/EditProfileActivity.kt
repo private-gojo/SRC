@@ -27,6 +27,7 @@ class EditProfileActivity : AppCompatActivity() {
     private var rrLockPayload: Boolean = false
     private var rrExpiryEpochMs: Long = 0L
     private var rrNotesHtml: String = ""
+    private var subscriptionManaged: Boolean = false
 
     private lateinit var toolbar: MaterialToolbar
     private lateinit var scroll: ScrollView
@@ -105,6 +106,7 @@ class EditProfileActivity : AppCompatActivity() {
         val existing = editingId?.let { store.find(it) }
         editingGroupId = existing?.groupId ?: intent.getStringExtra(EXTRA_GROUP_ID) ?: ProfileGroupStore.DEFAULT_ID
         importedConfig = existing?.importedConfig
+        subscriptionManaged = existing?.subscriptionManaged == true
         rrBlobBase64 = existing?.rrBlobBase64.orEmpty()
         rrLockServer = existing?.rrLockServer == true
         rrLockPayload = existing?.rrLockPayload == true
@@ -581,6 +583,7 @@ class EditProfileActivity : AppCompatActivity() {
             rrLockPayload = rrLockPayload,
             rrExpiryEpochMs = rrExpiryEpochMs,
             rrNotesHtml = rrNotesHtml,
+            subscriptionManaged = subscriptionManaged,
         )
         store.upsert(profile)
         if (store.selectedId() == null) store.select(profile.id)
