@@ -6,6 +6,7 @@ on:
       - rustray
       - 'branding/**'
       - 'ui/**'
+      - 'feature/**'
     paths:
       - "RustRay/**"
       - ".github/workflows/rustray.yml"
