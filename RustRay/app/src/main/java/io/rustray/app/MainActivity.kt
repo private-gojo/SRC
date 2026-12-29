@@ -452,60 +452,60 @@ class MainActivity : AppCompatActivity() {
         val menu = popup.menu
         var order = 0
 
-        menu.add(Menu.NONE, Menu.NONE, order++, R.string.filter_sort_by).isEnabled = false
+        menu.add(Menu.NONE, Menu.NONE, order++, getString(R.string.filter_sort_by)).isEnabled = false
         menu.setGroupCheckable(MENU_SORT_GROUP, true, true)
-        menu.add(MENU_SORT_GROUP, MENU_SORT_RECENT, order++, R.string.filter_recently_added).apply {
+        menu.add(MENU_SORT_GROUP, MENU_SORT_RECENT, order++, getString(R.string.filter_recently_added)).apply {
             isCheckable = true
             isChecked = profileSort == ProfileSort.RECENTLY_ADDED
         }
-        menu.add(MENU_SORT_GROUP, MENU_SORT_NAME_ASC, order++, R.string.filter_name_az).apply {
+        menu.add(MENU_SORT_GROUP, MENU_SORT_NAME_ASC, order++, getString(R.string.filter_name_az)).apply {
             isCheckable = true
             isChecked = profileSort == ProfileSort.NAME_ASC
         }
-        menu.add(MENU_SORT_GROUP, MENU_SORT_NAME_DESC, order++, R.string.filter_name_za).apply {
+        menu.add(MENU_SORT_GROUP, MENU_SORT_NAME_DESC, order++, getString(R.string.filter_name_za)).apply {
             isCheckable = true
             isChecked = profileSort == ProfileSort.NAME_DESC
         }
 
-        menu.add(Menu.NONE, Menu.NONE, order++, R.string.filter_protocol).isEnabled = false
+        menu.add(Menu.NONE, Menu.NONE, order++, getString(R.string.filter_protocol)).isEnabled = false
         menu.setGroupCheckable(MENU_PROTOCOL_GROUP, true, true)
-        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_ALL, order++, R.string.filter_all).apply {
+        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_ALL, order++, getString(R.string.filter_all)).apply {
             isCheckable = true
             isChecked = protocolFilter == null
         }
-        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_VLESS, order++, R.string.protocol_vless).apply {
+        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_VLESS, order++, Protocol.VLESS.label).apply {
             isCheckable = true
             isChecked = protocolFilter == Protocol.VLESS
         }
-        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_VMESS, order++, R.string.protocol_vmess).apply {
+        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_VMESS, order++, Protocol.VMESS.label).apply {
             isCheckable = true
             isChecked = protocolFilter == Protocol.VMESS
         }
-        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_TROJAN, order++, R.string.protocol_trojan).apply {
+        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_TROJAN, order++, Protocol.TROJAN.label).apply {
             isCheckable = true
             isChecked = protocolFilter == Protocol.TROJAN
         }
-        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_SSH, order++, R.string.protocol_ssh).apply {
+        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_SSH, order++, Protocol.SSH.label).apply {
             isCheckable = true
             isChecked = protocolFilter == Protocol.SSH
         }
 
-        menu.add(Menu.NONE, Menu.NONE, order++, R.string.filter_status).isEnabled = false
+        menu.add(Menu.NONE, Menu.NONE, order++, getString(R.string.filter_status)).isEnabled = false
         menu.setGroupCheckable(MENU_STATUS_GROUP, true, true)
-        menu.add(MENU_STATUS_GROUP, MENU_STATUS_ALL, order++, R.string.filter_all).apply {
+        menu.add(MENU_STATUS_GROUP, MENU_STATUS_ALL, order++, getString(R.string.filter_all)).apply {
             isCheckable = true
             isChecked = profileStatus == ProfileStatus.ALL
         }
-        menu.add(MENU_STATUS_GROUP, MENU_STATUS_EXPIRED, order++, R.string.badge_expired).apply {
+        menu.add(MENU_STATUS_GROUP, MENU_STATUS_EXPIRED, order++, getString(R.string.badge_expired)).apply {
             isCheckable = true
             isChecked = profileStatus == ProfileStatus.EXPIRED
         }
-        menu.add(MENU_STATUS_GROUP, MENU_STATUS_LOCKED, order++, R.string.badge_locked).apply {
+        menu.add(MENU_STATUS_GROUP, MENU_STATUS_LOCKED, order++, getString(R.string.badge_locked)).apply {
             isCheckable = true
             isChecked = profileStatus == ProfileStatus.LOCKED
         }
 
-        menu.add(Menu.NONE, MENU_RESET_FILTERS, order, R.string.filter_reset)
+        menu.add(Menu.NONE, MENU_RESET_FILTERS, order, getString(R.string.filter_reset))
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 MENU_SORT_RECENT -> profileSort = ProfileSort.RECENTLY_ADDED
