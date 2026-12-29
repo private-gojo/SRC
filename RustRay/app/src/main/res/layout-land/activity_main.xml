@@ -95,7 +95,21 @@
         </LinearLayout>
 
         <ScrollView
-            android:id="@+id/pageRouting"
+            android:id="@+id/pageLogs"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:visibility="gone"
+            android:scrollbars="none">
+            <LinearLayout
+                android:id="@+id/logsContent"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </ScrollView>
+
+        <ScrollView
+            android:id="@+id/pageUsage"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:fillViewport="true"
@@ -103,7 +117,7 @@
             android:scrollbars="none">
 
             <LinearLayout
-                android:id="@+id/routingContent"
+                android:id="@+id/usageContent"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:gravity="center"

@@ -59,8 +59,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var bottomNavigation: BottomNavigationView
     private lateinit var pageHome: View
     private lateinit var pageServers: View
-    private lateinit var pageRouting: View
+    private lateinit var pageUsage: View
+    private lateinit var pageLogs: View
     private lateinit var pageMore: View
+    private lateinit var tvLogs: TextView
     private lateinit var tvProfileCount: TextView
     private lateinit var statusDot: View
     private lateinit var tvStatus: TextView
@@ -148,7 +150,8 @@ class MainActivity : AppCompatActivity() {
         recycler.layoutManager = LinearLayoutManager(this)
         recycler.adapter = adapter
 
-        setupRoutingPage()
+        setupUsagePage()
+        setupLogsPage()
         setupMorePage()
         toolbar.inflateMenu(R.menu.main)
         setupBottomNavigation()
@@ -175,7 +178,8 @@ class MainActivity : AppCompatActivity() {
         bottomNavigation = findViewById(R.id.bottomNavigation)
         pageHome = findViewById(R.id.pageHome)
         pageServers = findViewById(R.id.pageServers)
-        pageRouting = findViewById(R.id.pageRouting)
+        pageUsage = findViewById(R.id.pageUsage)
+        pageLogs = findViewById(R.id.pageLogs)
         pageMore = findViewById(R.id.pageMore)
         tvProfileCount = findViewById(R.id.tvProfileCount)
         statusDot = findViewById(R.id.statusDot)
@@ -267,41 +271,42 @@ class MainActivity : AppCompatActivity() {
             showPage(item.itemId)
             true
         }
-        bottomNavigation.selectedItemId = R.id.nav_home
-        showPage(R.id.nav_home)
+        bottomNavigation.selectedItemId = R.id.nav_connect
+        showPage(R.id.nav_connect)
     }
 
     private fun showPage(pageId: Int) {
-        pageHome.visibility = if (pageId == R.id.nav_home) View.VISIBLE else View.GONE
+        pageHome.visibility = if (pageId == R.id.nav_connect) View.VISIBLE else View.GONE
         pageServers.visibility = if (pageId == R.id.nav_servers) View.VISIBLE else View.GONE
-        pageRouting.visibility = if (pageId == R.id.nav_routing) View.VISIBLE else View.GONE
+        pageLogs.visibility = if (pageId == R.id.nav_logs) View.VISIBLE else View.GONE
+        pageUsage.visibility = if (pageId == R.id.nav_usage) View.VISIBLE else View.GONE
         pageMore.visibility = if (pageId == R.id.nav_more) View.VISIBLE else View.GONE
-
+        if (pageId == R.id.nav_logs) tvLogs.text = buildLogsText()
         toolbar.title = when (pageId) {
-            R.id.nav_home -> getString(R.string.tab_home)
+            R.id.nav_connect -> getString(R.string.tab_home)
             R.id.nav_servers -> getString(R.string.tab_servers)
-            R.id.nav_routing -> getString(R.string.tab_routing)
+            R.id.nav_logs -> getString(R.string.logs)
+            R.id.nav_usage -> getString(R.string.tab_routing)
             else -> getString(R.string.tab_more)
         }
-
         toolbar.menu.findItem(R.id.action_add_profile)?.isVisible = pageId == R.id.nav_servers
         toolbar.menu.findItem(R.id.action_clipboard_import)?.isVisible = pageId == R.id.nav_servers
         toolbar.menu.findItem(R.id.action_more)?.isVisible = pageId == R.id.nav_servers
     }
 
-    private fun setupRoutingPage() {
-        val content = findViewById<LinearLayout>(R.id.routingContent)
+    private fun setupUsagePage() {
+        val content = findViewById<LinearLayout>(R.id.usageContent)
         content.gravity = Gravity.CENTER
         content.setPadding(dp(28), dp(36), dp(28), dp(36))
 
         val icon = ImageView(this).apply {
-            setImageResource(R.drawable.ic_nav_split)
+            setImageResource(R.drawable.ic_nav_speed)
             imageTintList = ColorStateList.valueOf(AppearancePrefs.accentColor(this@MainActivity))
         }
         content.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
 
         content.addView(TextView(this).apply {
-            text = getString(R.string.routing_not_ready)
+            text = getString(R.string.usage_not_ready)
             textSize = 18f
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text))
             gravity = Gravity.CENTER
@@ -309,11 +314,51 @@ class MainActivity : AppCompatActivity() {
         }, LinearLayout.LayoutParams(-1, -2))
 
         content.addView(TextView(this).apply {
-            text = getString(R.string.routing_not_ready_desc)
+            text = getString(R.string.usage_not_ready_desc)
             textSize = 13f
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_dim))
             gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    private fun setupLogsPage() {
+        val content = findViewById<LinearLayout>(R.id.logsContent)
+        content.setPadding(dp(12), dp(8), dp(12), dp(16))
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        }
+        actions.addView(MaterialButton(this).apply {
+            text = getString(R.string.clear)
+            setOnClickListener {
+                EventLog.clear()
+                EventLog.info("LOGS", "Log history cleared")
+                tvLogs.text = buildLogsText()
+                toast(getString(R.string.logs_cleared))
+            }
+        }, LinearLayout.LayoutParams(-2, dp(44)))
+        actions.addView(MaterialButton(this).apply {
+            text = getString(R.string.copy)
+            setOnClickListener {
+                getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                    ClipData.newPlainText("RustRay logs", buildLogsText()),
+                )
+                toast(getString(R.string.logs_copied))
+            }
+        }, LinearLayout.LayoutParams(-2, dp(44)).apply { marginStart = dp(8) })
+        content.addView(actions, LinearLayout.LayoutParams(-1, -2))
+        tvLogs = TextView(this).apply {
+            typeface = android.graphics.Typeface.MONOSPACE
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTextIsSelectable(true)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(
+                this, com.google.android.material.R.attr.colorOnSurface,
+                ContextCompat.getColor(this, R.color.text),
+            ))
+        }
+        content.addView(tvLogs, LinearLayout.LayoutParams(-1, -2))
+        tvLogs.text = buildLogsText()
     }
 
     private fun setupMorePage() {
@@ -324,9 +369,6 @@ class MainActivity : AppCompatActivity() {
         }
         addMoreItem(content, R.drawable.ic_nav_appearance, R.string.nav_appearance, R.string.more_appearance_desc) {
             startActivity(Intent(this, AppearanceActivity::class.java))
-        }
-        addMoreItem(content, R.drawable.ic_nav_logs, R.string.logs, R.string.more_logs_desc) {
-            showLogs()
         }
         addMoreItem(content, R.drawable.ic_nav_split, R.string.nav_split_tunneling, R.string.more_split_desc) {
             startActivity(Intent(this, SettingsActivity::class.java))
@@ -402,7 +444,7 @@ class MainActivity : AppCompatActivity() {
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     R.id.overflow_import_file -> { openRrLauncher.launch(arrayOf("*/*")); true }
-                    R.id.overflow_logs -> { showLogs(); true }
+                    R.id.overflow_logs -> { bottomNavigation.selectedItemId = R.id.nav_logs; true }
                     R.id.overflow_settings -> { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)); true }
                     R.id.overflow_appearance -> { startActivity(Intent(this@MainActivity, AppearanceActivity::class.java)); true }
                     R.id.overflow_about -> { showAboutDialog(); true }
@@ -566,6 +608,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshUi() {
         VpnState.syncFromDisk(this)
+        if (pageLogs.visibility == View.VISIBLE) tvLogs.text = buildLogsText()
         val phase = VpnState.phase
         val color = when (phase) {
             VpnPhase.CONNECTED -> AppearancePrefs.accentColor(this)
@@ -865,75 +908,6 @@ class MainActivity : AppCompatActivity() {
             .setMessage(getString(R.string.about_message, appVersion()))
             .setPositiveButton(R.string.close, null)
             .show().also { AppearanceStyler.applyDialog(it, this) }
-    }
-
-    private fun showLogs() {
-        val density = resources.displayMetrics.density
-        val text = TextView(this).apply {
-            typeface = android.graphics.Typeface.MONOSPACE
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setTextIsSelectable(true)
-            setPadding((16 * density).toInt(), (8 * density).toInt(), (16 * density).toInt(), (8 * density).toInt())
-            setTextColor(com.google.android.material.color.MaterialColors.getColor(
-                context,
-                com.google.android.material.R.attr.colorOnSurface,
-                ContextCompat.getColor(context, R.color.text),
-            ))
-        }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            addView(text)
-        }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.logs)
-            .setView(scroll)
-            .setNegativeButton(R.string.clear, null)
-            .setNeutralButton(R.string.copy, null)
-            .setPositiveButton(R.string.close, null)
-            .create()
-
-        val logHandler = Handler(Looper.getMainLooper())
-        val refreshLogs = object : Runnable {
-            override fun run() {
-                if (!dialog.isShowing) return
-                val wasAtBottom = scroll.childCount > 0 &&
-                    scroll.scrollY + scroll.height >= scroll.getChildAt(0).height - (16 * density).toInt()
-                val previousY = scroll.scrollY
-                text.text = buildLogsText()
-                scroll.post {
-                    if (wasAtBottom) {
-                        scroll.fullScroll(View.FOCUS_DOWN)
-                    } else {
-                        scroll.scrollTo(0, previousY)
-                    }
-                }
-                logHandler.postDelayed(this, 900L)
-            }
-        }
-
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-                EventLog.clear()
-                EventLog.info("LOGS", "Log history cleared")
-                text.text = buildLogsText()
-                scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
-                toast(getString(R.string.logs_cleared))
-            }
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                val content = buildLogsText()
-                getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
-                    ClipData.newPlainText("RustRay logs", content),
-                )
-                toast(getString(R.string.logs_copied))
-            }
-            logHandler.post(refreshLogs)
-        }
-        dialog.setOnDismissListener {
-            logHandler.removeCallbacks(refreshLogs)
-        }
-        text.text = buildLogsText()
-        dialog.show()
-        AppearanceStyler.applyDialog(dialog, this)
     }
 
     private fun buildLogsText(): String {
