@@ -716,60 +716,56 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        val progress = ProgressDialog(this).apply {
-            setTitle(title)
-            setMessage("Pinging 0/${profiles.size}...")
-            setCancelable(false)
-            show()
-        }
         val executor = Executors.newFixedThreadPool(minOf(8, profiles.size))
-        val completion = ExecutorCompletionService<Pair<Profile, Long?>>(executor)
+        val completion = ExecutorCompletionService<Pair<Profile, PingResult>>(executor)
 
         profiles.forEach { profile ->
             completion.submit(Callable { profile to pingTcp(profile) })
         }
 
         Thread {
-            val results = mutableListOf<Pair<Profile, Long?>>()
-            repeat(profiles.size) { index ->
-                runCatching { completion.take().get() }.getOrNull()?.let(results::add)
+            repeat(profiles.size) {
+                val result = runCatching { completion.take().get() }.getOrNull() ?: return@repeat
                 runOnUiThread {
-                    if (!isFinishing) {
-                        progress.setMessage("Pinging ${index + 1}/${profiles.size}...")
+                    if (!isFinishing && !isDestroyed) {
+                        val (profile, ping) = result
+                        val status = when (ping) {
+                            is PingResult.Success -> ProfileAdapter.PingStatus.SUCCESS
+                            PingResult.Timeout -> ProfileAdapter.PingStatus.TIMEOUT
+                            PingResult.Error -> ProfileAdapter.PingStatus.ERROR
+                        }
+                        adapter.setPingResult(
+                            profile.id,
+                            status,
+                            (ping as? PingResult.Success)?.latencyMs,
+                        )
                     }
                 }
             }
             executor.shutdown()
-
-            runOnUiThread {
-                if (isFinishing || isDestroyed) {
-                    progress.dismiss()
-                    return@runOnUiThread
-                }
-                progress.dismiss()
-                val ordered = results.sortedWith(compareBy { it.second ?: Long.MAX_VALUE })
-                val message = ordered.joinToString("\n") { (profile, latency) ->
-                    "${profile.name}: ${latency?.let { "${it} ms" } ?: "Timeout"}"
-                }
-                AlertDialog.Builder(this)
-                    .setTitle("Ping results")
-                    .setMessage(message)
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show()
-            }
         }.start()
     }
 
-    private fun pingTcp(profile: Profile): Long? {
-        if (profile.server.isBlank() || profile.port !in 1..65535) return null
-        return runCatching {
+    private sealed class PingResult {
+        data class Success(val latencyMs: Long) : PingResult()
+        data object Timeout : PingResult()
+        data object Error : PingResult()
+    }
+
+    private fun pingTcp(profile: Profile): PingResult {
+        if (profile.server.isBlank() || profile.port !in 1..65535) return PingResult.Error
+        return try {
             Socket().use { socket ->
                 AppVpnService.instance?.protect(socket)
                 val startedAt = SystemClock.elapsedRealtime()
                 socket.connect(InetSocketAddress(profile.server, profile.port), PING_TIMEOUT_MS)
-                SystemClock.elapsedRealtime() - startedAt
+                PingResult.Success(SystemClock.elapsedRealtime() - startedAt)
             }
-        }.getOrNull()
+        } catch (_: java.net.SocketTimeoutException) {
+            PingResult.Timeout
+        } catch (_: Exception) {
+            PingResult.Error
+        }
     }
 
     private fun findSelectedProfile() {
