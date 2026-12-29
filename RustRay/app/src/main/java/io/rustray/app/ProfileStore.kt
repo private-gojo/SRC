@@ -12,7 +12,7 @@ class ProfileStore(context: Context) {
         migrateLegacyPrefsIfNeeded()
     }
 
-    private fun migrateLegacyPrefsIfNeeded() {
+    private fun migrateLegacyPrefsIfNeeded() = locked {
         if (profilesFile.exists()) return
         runCatching {
             val prefs = appCtx.getSharedPreferences("rustray.profiles", Context.MODE_PRIVATE)
@@ -28,7 +28,7 @@ class ProfileStore(context: Context) {
     }
 
     @Synchronized
-    fun load(): MutableList<Profile> {
+    fun load(): MutableList<Profile> = locked {
         val raw = runCatching {
             if (profilesFile.exists()) profilesFile.readText() else null
         }.getOrNull()
@@ -36,17 +36,17 @@ class ProfileStore(context: Context) {
     }
 
     @Synchronized
-    fun save(profiles: List<Profile>) {
+    fun save(profiles: List<Profile>) = locked {
         writeAtomic(profilesFile, Profile.encodeList(profiles))
     }
 
     @Synchronized
-    fun selectedId(): String? = runCatching {
+    fun selectedId(): String? = locked { runCatching {
         if (selectedFile.exists()) selectedFile.readText().trim().takeIf { it.isNotEmpty() } else null
-    }.getOrNull()
+    }.getOrNull() }
 
     @Synchronized
-    fun select(id: String?) {
+    fun select(id: String?) = locked {
         if (id.isNullOrBlank()) {
             runCatching { selectedFile.delete() }
         } else {
@@ -55,18 +55,19 @@ class ProfileStore(context: Context) {
     }
 
     @Synchronized
-    fun find(id: String?): Profile? =
+    fun find(id: String?): Profile? = locked {
         id?.let { wanted -> load().firstOrNull { it.id == wanted } }
+    }
 
     @Synchronized
-    fun selected(): Profile? {
+    fun selected(): Profile? = locked {
         val profiles = load()
         val id = selectedId()
         return profiles.firstOrNull { it.id == id } ?: profiles.firstOrNull()
     }
 
     @Synchronized
-    fun upsert(profile: Profile) {
+    fun upsert(profile: Profile) = locked {
         val profiles = load()
         val index = profiles.indexOfFirst { it.id == profile.id }
         if (index >= 0) profiles[index] = profile else profiles.add(profile)
@@ -74,7 +75,7 @@ class ProfileStore(context: Context) {
     }
 
     @Synchronized
-    fun updatePingResults(results: Map<String, Pair<String, Long?>>) {
+    fun updatePingResults(results: Map<String, Pair<String, Long?>>) = locked {
         if (results.isEmpty()) return
         val profiles = load()
         var changed = false
@@ -94,7 +95,7 @@ class ProfileStore(context: Context) {
         groupId: String,
         incomingProfiles: List<Profile>,
         protectedProfileId: String?,
-    ): Int {
+    ): Int = locked {
         require(groupId.isNotBlank()) { "Invalid group" }
         require(incomingProfiles.isNotEmpty()) { "Subscription contains no valid profiles" }
 
@@ -138,7 +139,7 @@ class ProfileStore(context: Context) {
         if (selected != null && replacement.none { it.id == selected }) {
             select(replacement.firstOrNull()?.id)
         }
-        return refreshed.size + if (protected != null && refreshed.none { it.id == protected.id }) 1 else 0
+        refreshed.size + if (protected != null && refreshed.none { it.id == protected.id }) 1 else 0
     }
 
     private fun subscriptionIdentity(profile: Profile): String = listOf(
@@ -158,7 +159,7 @@ class ProfileStore(context: Context) {
     ).joinToString("|")
 
     @Synchronized
-    fun delete(id: String) {
+    fun delete(id: String) = locked {
         val profiles = load()
         profiles.removeAll { it.id == id }
         save(profiles)
@@ -176,7 +177,10 @@ class ProfileStore(context: Context) {
         }
     }
 
+    private inline fun <T> locked(block: () -> T): T = synchronized(STORE_LOCK, block)
+
     companion object {
+        private val STORE_LOCK = Any()
         private const val KEY_LIST = "profiles"
         private const val KEY_SELECTED = "selected"
     }
