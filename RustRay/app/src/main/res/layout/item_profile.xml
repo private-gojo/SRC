@@ -50,8 +50,9 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:maxLines="1"
+                    android:ellipsize="marquee"
+                    android:singleLine="true"
+                    android:marqueeRepeatLimit="marquee_forever"
                     android:paddingEnd="6dp"
                     android:text="Profile"
                     android:textColor="?attr/colorOnSurface"
@@ -111,6 +112,18 @@
             android:scaleType="center"
             android:src="@drawable/ic_share"
             app:tint="?attr/colorOnSurfaceVariant" />
+
+        <TextView
+            android:id="@+id/btnMore"
+            android:layout_width="35dp"
+            android:layout_height="35dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/menu_more"
+            android:gravity="center"
+            android:text="⋮"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="24sp"
+            android:visibility="gone" />
 
         <ImageButton
             android:id="@+id/btnDelete"
