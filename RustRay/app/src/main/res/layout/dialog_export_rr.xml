@@ -21,8 +21,10 @@
                 android:id="@+id/etExportName"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:inputType="textNoSuggestions"
-                android:maxLines="1" />
+                android:inputType="text|textNoSuggestions"
+                android:maxLines="1"
+                    android:importantForAutofill="no"
+                />
         </com.google.android.material.textfield.TextInputLayout>
 
         <CheckBox
@@ -87,8 +89,10 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="top|start"
-                android:inputType="textMultiLine|textNoSuggestions"
-                android:minLines="3" />
+                android:inputType="text|textMultiLine|textNoSuggestions"
+                android:minLines="3"
+                    android:importantForAutofill="no"
+                />
         </com.google.android.material.textfield.TextInputLayout>
     </LinearLayout>
 </ScrollView>
