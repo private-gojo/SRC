@@ -54,6 +54,7 @@
     <string name="filter_name_az">Name (A–Z)</string>
     <string name="filter_name_za">Name (Z–A)</string>
     <string name="filter_protocol">Protocol</string>
+    <string name="filter_ping">Ping</string>
     <string name="filter_status">Status</string>
     <string name="filter_all">All</string>
     <string name="filter_reset">Reset filters</string>
