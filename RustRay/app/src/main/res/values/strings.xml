@@ -255,7 +255,7 @@
 
     <string name="group_edit_title">Edit Config Group</string>
     <string name="group_delete_title">Delete Config Group</string>
-    <string name="group_delete_message">Move all profiles in “%1$s” to Default and delete this group?</string>
+    <string name="group_delete_message">Permanently delete all configs in “%1$s” and delete this group?</string>
     <string name="group_subscription_label">Subscription Link (optional)</string>
     <string name="group_subscription_hint">https://example.com/mysub</string>
     <string name="group_subscription_info">Supports URI lists and Base64-encoded subscription content.</string>
