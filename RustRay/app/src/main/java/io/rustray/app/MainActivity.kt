@@ -506,7 +506,7 @@ class MainActivity : AppCompatActivity() {
     private fun showAddGroupDialog() {
         val input = TextInputEditText(this).apply {
             hint = getString(R.string.group_name_label)
-            singleLine = true
+            setSingleLine(true)
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
         val container = LinearLayout(this).apply {
