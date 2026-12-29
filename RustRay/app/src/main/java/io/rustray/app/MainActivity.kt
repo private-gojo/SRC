@@ -690,7 +690,7 @@ class MainActivity : AppCompatActivity() {
                     ProfileSort.PROTOCOL -> filtered.sortedBy { it.protocol.wire }
                 }
             }
-        adapter.submit(visibleProfiles, selectedId)
+        adapter.submit(visibleProfiles, selectedId, gridView)
         tvProfileCount.text = getString(R.string.server_profile_count, profiles.size)
         tvEmpty.text = if (profiles.isEmpty()) {
             getString(R.string.empty_profiles)
