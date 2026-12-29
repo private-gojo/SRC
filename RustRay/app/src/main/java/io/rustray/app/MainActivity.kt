@@ -81,7 +81,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var recycler: RecyclerView
     private lateinit var tvEmpty: TextView
 
-    private enum class ProfileSort { RECENTLY_ADDED, NAME_ASC, NAME_DESC, PROTOCOL }
+    private enum class ProfileSort { RECENTLY_ADDED, NAME_ASC, NAME_DESC, PROTOCOL, PING }
     private enum class ProfileStatus { ALL, EXPIRED, LOCKED }
 
     private var selected: Profile? = null
@@ -653,7 +653,10 @@ class MainActivity : AppCompatActivity() {
         val sortMenu = menu.addSubMenu("Sort by")
         sortMenu.add(Menu.NONE, 2011, 0, "Created / Position").isCheckable = true
         sortMenu.add(Menu.NONE, 2012, 1, "Protocol").isCheckable = true
-        sortMenu.getItem(if (profileSort == ProfileSort.PROTOCOL) 1 else 0).isChecked = true
+        sortMenu.add(Menu.NONE, 2013, 2, getString(R.string.filter_ping)).isCheckable = true
+        sortMenu.findItem(2011).isChecked = profileSort == ProfileSort.RECENTLY_ADDED
+        sortMenu.findItem(2012).isChecked = profileSort == ProfileSort.PROTOCOL
+        sortMenu.findItem(2013).isChecked = profileSort == ProfileSort.PING
 
         val pingMenu = menu.addSubMenu("Ping tool")
         pingMenu.add(Menu.NONE, 2021, 0, "Ping current group")
@@ -682,6 +685,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 2012 -> {
                     profileSort = ProfileSort.PROTOCOL
+                    refreshProfiles()
+                }
+                2013 -> {
+                    profileSort = ProfileSort.PING
                     refreshProfiles()
                 }
                 2021 -> startPing(cachedProfiles.filter { it.groupId == activeGroupId })
@@ -825,6 +832,11 @@ class MainActivity : AppCompatActivity() {
                     ProfileSort.NAME_ASC -> filtered.sortedBy { it.name.lowercase(Locale.ROOT) }
                     ProfileSort.NAME_DESC -> filtered.sortedByDescending { it.name.lowercase(Locale.ROOT) }
                     ProfileSort.PROTOCOL -> filtered.sortedBy { it.protocol.wire }
+                    ProfileSort.PING -> filtered.sortedWith(
+                        compareBy<Profile> {
+                            if (it.pingTested && it.pingStatus == "success" && it.pingLatencyMs != null) 0 else 1
+                        }.thenBy { it.pingLatencyMs ?: Long.MAX_VALUE },
+                    )
                 }
             }
         adapter.submit(visibleProfiles, selectedId, gridView)
