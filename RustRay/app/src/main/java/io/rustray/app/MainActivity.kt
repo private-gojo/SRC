@@ -856,6 +856,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildImportedProfile(link: String): Profile = ShareLinkParser.parse(link)
 
+    private fun appVersion(): String =
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"
+
     private fun showAboutDialog() {
         AlertDialog.Builder(this)
             .setTitle(R.string.nav_about)
