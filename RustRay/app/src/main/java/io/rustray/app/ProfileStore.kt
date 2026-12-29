@@ -13,16 +13,17 @@ class ProfileStore(context: Context) {
     }
 
     private fun migrateLegacyPrefsIfNeeded() = locked {
-        if (profilesFile.exists()) return
-        runCatching {
-            val prefs = appCtx.getSharedPreferences("rustray.profiles", Context.MODE_PRIVATE)
-            val legacyList = prefs.getString(KEY_LIST, null)
-            val legacySelected = prefs.getString(KEY_SELECTED, null)
-            if (!legacyList.isNullOrEmpty()) {
-                writeAtomic(profilesFile, legacyList)
-            }
-            if (!legacySelected.isNullOrEmpty() && !selectedFile.exists()) {
-                writeAtomic(selectedFile, legacySelected)
+        if (!profilesFile.exists()) {
+            runCatching {
+                val prefs = appCtx.getSharedPreferences("rustray.profiles", Context.MODE_PRIVATE)
+                val legacyList = prefs.getString(KEY_LIST, null)
+                val legacySelected = prefs.getString(KEY_SELECTED, null)
+                if (!legacyList.isNullOrEmpty()) {
+                    writeAtomic(profilesFile, legacyList)
+                }
+                if (!legacySelected.isNullOrEmpty() && !selectedFile.exists()) {
+                    writeAtomic(selectedFile, legacySelected)
+                }
             }
         }
     }
@@ -32,7 +33,7 @@ class ProfileStore(context: Context) {
         val raw = runCatching {
             if (profilesFile.exists()) profilesFile.readText() else null
         }.getOrNull()
-        return Profile.decodeList(raw).toMutableList()
+        Profile.decodeList(raw).toMutableList()
     }
 
     @Synchronized
@@ -63,7 +64,7 @@ class ProfileStore(context: Context) {
     fun selected(): Profile? = locked {
         val profiles = load()
         val id = selectedId()
-        return profiles.firstOrNull { it.id == id } ?: profiles.firstOrNull()
+        profiles.firstOrNull { it.id == id } ?: profiles.firstOrNull()
     }
 
     @Synchronized
@@ -76,19 +77,20 @@ class ProfileStore(context: Context) {
 
     @Synchronized
     fun updatePingResults(results: Map<String, Pair<String, Long?>>) = locked {
-        if (results.isEmpty()) return
-        val profiles = load()
-        var changed = false
-        val updated = profiles.map { profile ->
-            val result = results[profile.id] ?: return@map profile
-            changed = true
-            profile.copy(
-                pingTested = true,
-                pingStatus = result.first,
-                pingLatencyMs = result.second,
-            )
+        if (results.isNotEmpty()) {
+            val profiles = load()
+            var changed = false
+            val updated = profiles.map { profile ->
+                val result = results[profile.id] ?: return@map profile
+                changed = true
+                profile.copy(
+                    pingTested = true,
+                    pingStatus = result.first,
+                    pingLatencyMs = result.second,
+                )
+            }
+            if (changed) save(updated)
         }
-        if (changed) save(updated)
     }
     @Synchronized
     fun replaceSubscriptionProfiles(
