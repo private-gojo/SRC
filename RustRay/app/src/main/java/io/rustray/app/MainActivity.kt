@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.TypedValue
+import android.view.Menu
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.ScrollView
@@ -77,8 +78,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var recycler: RecyclerView
     private lateinit var tvEmpty: TextView
 
+    private enum class ProfileSort { RECENTLY_ADDED, NAME_ASC, NAME_DESC }
+    private enum class ProfileStatus { ALL, EXPIRED, LOCKED }
+
     private var selected: Profile? = null
     private var cachedProfiles: List<Profile> = emptyList()
+    private var profileSort = ProfileSort.RECENTLY_ADDED
+    private var protocolFilter: Protocol? = null
+    private var profileStatus = ProfileStatus.ALL
+    private var toolbarIconColor = Color.WHITE
     private var pendingStartId: String? = null
     private var notificationAsked = false
 
@@ -224,7 +232,7 @@ class MainActivity : AppCompatActivity() {
             .isAppearanceLightStatusBars =
             AppearancePrefs.contrastForeground(statusBarBackground) == Color.BLACK
 
-        val toolbarIconColor = if (hasAccent) {
+        toolbarIconColor = if (hasAccent) {
             AppearancePrefs.contrastForeground(headerMiddle)
         } else {
             ContextCompat.getColor(this, R.color.text)
@@ -238,6 +246,7 @@ class MainActivity : AppCompatActivity() {
             toolbar.menu.getItem(index).icon?.mutate()?.setTint(toolbarIconColor)
         }
         toolbar.overflowIcon?.mutate()?.setTint(toolbarIconColor)
+        updateFilterIcon()
     }
 
     private fun statusCardColor(): Int {
@@ -439,19 +448,99 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showMainOverflow() {
-        PopupMenu(this, toolbar.findViewById<View>(R.id.action_more) ?: toolbar).apply {
-            menuInflater.inflate(R.menu.main_overflow, menu)
-            setOnMenuItemClickListener { item ->
-                when (item.itemId) {
-                    R.id.overflow_import_file -> { openRrLauncher.launch(arrayOf("*/*")); true }
-                    R.id.overflow_logs -> { bottomNavigation.selectedItemId = R.id.nav_logs; true }
-                    R.id.overflow_settings -> { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)); true }
-                    R.id.overflow_appearance -> { startActivity(Intent(this@MainActivity, AppearanceActivity::class.java)); true }
-                    R.id.overflow_about -> { showAboutDialog(); true }
-                    else -> false
+        val popup = PopupMenu(this, toolbar.findViewById<View>(R.id.action_more) ?: toolbar)
+        val menu = popup.menu
+        var order = 0
+
+        menu.add(Menu.NONE, Menu.NONE, order++, R.string.filter_sort_by).isEnabled = false
+        menu.setGroupCheckable(MENU_SORT_GROUP, true, true)
+        menu.add(MENU_SORT_GROUP, MENU_SORT_RECENT, order++, R.string.filter_recently_added).apply {
+            isCheckable = true
+            isChecked = profileSort == ProfileSort.RECENTLY_ADDED
+        }
+        menu.add(MENU_SORT_GROUP, MENU_SORT_NAME_ASC, order++, R.string.filter_name_az).apply {
+            isCheckable = true
+            isChecked = profileSort == ProfileSort.NAME_ASC
+        }
+        menu.add(MENU_SORT_GROUP, MENU_SORT_NAME_DESC, order++, R.string.filter_name_za).apply {
+            isCheckable = true
+            isChecked = profileSort == ProfileSort.NAME_DESC
+        }
+
+        menu.add(Menu.NONE, Menu.NONE, order++, R.string.filter_protocol).isEnabled = false
+        menu.setGroupCheckable(MENU_PROTOCOL_GROUP, true, true)
+        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_ALL, order++, R.string.filter_all).apply {
+            isCheckable = true
+            isChecked = protocolFilter == null
+        }
+        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_VLESS, order++, R.string.protocol_vless).apply {
+            isCheckable = true
+            isChecked = protocolFilter == Protocol.VLESS
+        }
+        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_VMESS, order++, R.string.protocol_vmess).apply {
+            isCheckable = true
+            isChecked = protocolFilter == Protocol.VMESS
+        }
+        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_TROJAN, order++, R.string.protocol_trojan).apply {
+            isCheckable = true
+            isChecked = protocolFilter == Protocol.TROJAN
+        }
+        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_SSH, order++, R.string.protocol_ssh).apply {
+            isCheckable = true
+            isChecked = protocolFilter == Protocol.SSH
+        }
+
+        menu.add(Menu.NONE, Menu.NONE, order++, R.string.filter_status).isEnabled = false
+        menu.setGroupCheckable(MENU_STATUS_GROUP, true, true)
+        menu.add(MENU_STATUS_GROUP, MENU_STATUS_ALL, order++, R.string.filter_all).apply {
+            isCheckable = true
+            isChecked = profileStatus == ProfileStatus.ALL
+        }
+        menu.add(MENU_STATUS_GROUP, MENU_STATUS_EXPIRED, order++, R.string.badge_expired).apply {
+            isCheckable = true
+            isChecked = profileStatus == ProfileStatus.EXPIRED
+        }
+        menu.add(MENU_STATUS_GROUP, MENU_STATUS_LOCKED, order++, R.string.badge_locked).apply {
+            isCheckable = true
+            isChecked = profileStatus == ProfileStatus.LOCKED
+        }
+
+        menu.add(Menu.NONE, MENU_RESET_FILTERS, order, R.string.filter_reset)
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                MENU_SORT_RECENT -> profileSort = ProfileSort.RECENTLY_ADDED
+                MENU_SORT_NAME_ASC -> profileSort = ProfileSort.NAME_ASC
+                MENU_SORT_NAME_DESC -> profileSort = ProfileSort.NAME_DESC
+                MENU_PROTOCOL_ALL -> protocolFilter = null
+                MENU_PROTOCOL_VLESS -> protocolFilter = Protocol.VLESS
+                MENU_PROTOCOL_VMESS -> protocolFilter = Protocol.VMESS
+                MENU_PROTOCOL_TROJAN -> protocolFilter = Protocol.TROJAN
+                MENU_PROTOCOL_SSH -> protocolFilter = Protocol.SSH
+                MENU_STATUS_ALL -> profileStatus = ProfileStatus.ALL
+                MENU_STATUS_EXPIRED -> profileStatus = ProfileStatus.EXPIRED
+                MENU_STATUS_LOCKED -> profileStatus = ProfileStatus.LOCKED
+                MENU_RESET_FILTERS -> {
+                    profileSort = ProfileSort.RECENTLY_ADDED
+                    protocolFilter = null
+                    profileStatus = ProfileStatus.ALL
                 }
+                else -> return@setOnMenuItemClickListener false
             }
-            show()
+            refreshProfiles()
+            true
+        }
+        popup.show()
+    }
+
+    private fun isProfileFilterActive(): Boolean =
+        profileSort != ProfileSort.RECENTLY_ADDED ||
+            protocolFilter != null ||
+            profileStatus != ProfileStatus.ALL
+
+    private fun updateFilterIcon() {
+        toolbar.menu.findItem(R.id.action_more)?.apply {
+            setIcon(if (isProfileFilterActive()) R.drawable.ic_filter_list_active else R.drawable.ic_more_vert)
+            icon?.mutate()?.setTint(toolbarIconColor)
         }
     }
 
@@ -504,9 +593,31 @@ class MainActivity : AppCompatActivity() {
             store.select(selectedId)
         }
         selected = profiles.firstOrNull { it.id == selectedId }
-        adapter.submit(profiles, selectedId)
+        val visibleProfiles = profiles
+            .filter { profile ->
+                (protocolFilter == null || profile.protocol == protocolFilter) &&
+                    when (profileStatus) {
+                        ProfileStatus.ALL -> true
+                        ProfileStatus.EXPIRED -> profile.isExpired()
+                        ProfileStatus.LOCKED -> profile.isRrLocked
+                    }
+            }
+            .let { filtered ->
+                when (profileSort) {
+                    ProfileSort.RECENTLY_ADDED -> filtered.reversed()
+                    ProfileSort.NAME_ASC -> filtered.sortedBy { it.name.lowercase(Locale.ROOT) }
+                    ProfileSort.NAME_DESC -> filtered.sortedByDescending { it.name.lowercase(Locale.ROOT) }
+                }
+            }
+        adapter.submit(visibleProfiles, selectedId)
         tvProfileCount.text = getString(R.string.server_profile_count, profiles.size)
-        tvEmpty.visibility = if (profiles.isEmpty()) View.VISIBLE else View.GONE
+        tvEmpty.text = if (profiles.isEmpty()) {
+            getString(R.string.empty_profiles)
+        } else {
+            getString(R.string.empty_profiles_filtered)
+        }
+        tvEmpty.visibility = if (visibleProfiles.isEmpty()) View.VISIBLE else View.GONE
+        updateFilterIcon()
         RustRayWidgetProvider.refreshAll(this)
         TileSync.requestUpdates(this)
     }
@@ -1147,6 +1258,21 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_AUTO_CONNECT = "auto_connect"
         private const val STATE_PENDING_START_ID = "state_pending_start_id"
+        private const val MENU_SORT_GROUP = 100
+        private const val MENU_PROTOCOL_GROUP = 101
+        private const val MENU_STATUS_GROUP = 102
+        private const val MENU_SORT_RECENT = 1001
+        private const val MENU_SORT_NAME_ASC = 1002
+        private const val MENU_SORT_NAME_DESC = 1003
+        private const val MENU_PROTOCOL_ALL = 1100
+        private const val MENU_PROTOCOL_VLESS = 1101
+        private const val MENU_PROTOCOL_VMESS = 1102
+        private const val MENU_PROTOCOL_TROJAN = 1103
+        private const val MENU_PROTOCOL_SSH = 1104
+        private const val MENU_STATUS_ALL = 1200
+        private const val MENU_STATUS_EXPIRED = 1201
+        private const val MENU_STATUS_LOCKED = 1202
+        private const val MENU_RESET_FILTERS = 1300
 
         private val datePickerThemes = intArrayOf(
             R.style.RR_Picker_A00, R.style.RR_Picker_A01,
