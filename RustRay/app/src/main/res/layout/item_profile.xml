@@ -16,6 +16,10 @@
     app:strokeColor="?attr/colorOutline"
     app:strokeWidth="1dp">
 
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -135,4 +139,19 @@
             android:src="@drawable/ic_delete"
             app:tint="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/tvPingBadge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:includeFontPadding="false"
+        android:paddingStart="10dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="2dp"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+    </FrameLayout>
 </com.google.android.material.card.MaterialCardView>
