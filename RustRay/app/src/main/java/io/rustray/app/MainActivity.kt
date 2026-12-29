@@ -81,13 +81,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var recycler: RecyclerView
     private lateinit var tvEmpty: TextView
 
-    private enum class ProfileSort { RECENTLY_ADDED, NAME_ASC, NAME_DESC }
+    private enum class ProfileSort { RECENTLY_ADDED, NAME_ASC, NAME_DESC, PROTOCOL }
     private enum class ProfileStatus { ALL, EXPIRED, LOCKED }
 
     private var selected: Profile? = null
     private var activeGroupId: String = ProfileGroupStore.DEFAULT_ID
     private var cachedProfiles: List<Profile> = emptyList()
     private var profileSort = ProfileSort.RECENTLY_ADDED
+    private var gridView = false
     private var protocolFilter: Protocol? = null
     private var profileStatus = ProfileStatus.ALL
     private var toolbarIconColor = Color.WHITE
@@ -545,86 +546,68 @@ class MainActivity : AppCompatActivity() {
     private fun showMainOverflow() {
         val popup = PopupMenu(this, toolbar.findViewById<View>(R.id.action_more) ?: toolbar)
         val menu = popup.menu
-        var order = 0
 
-        menu.add(Menu.NONE, Menu.NONE, order++, getString(R.string.filter_sort_by)).isEnabled = false
-        menu.setGroupCheckable(MENU_SORT_GROUP, true, true)
-        menu.add(MENU_SORT_GROUP, MENU_SORT_RECENT, order++, getString(R.string.filter_recently_added)).apply {
-            isCheckable = true
-            isChecked = profileSort == ProfileSort.RECENTLY_ADDED
-        }
-        menu.add(MENU_SORT_GROUP, MENU_SORT_NAME_ASC, order++, getString(R.string.filter_name_az)).apply {
-            isCheckable = true
-            isChecked = profileSort == ProfileSort.NAME_ASC
-        }
-        menu.add(MENU_SORT_GROUP, MENU_SORT_NAME_DESC, order++, getString(R.string.filter_name_za)).apply {
-            isCheckable = true
-            isChecked = profileSort == ProfileSort.NAME_DESC
-        }
+        val viewMenu = menu.addSubMenu("View as")
+        viewMenu.add(Menu.NONE, 2001, 0, "List").isCheckable = true
+        viewMenu.add(Menu.NONE, 2002, 1, "Grid").isCheckable = true
+        viewMenu.getItem(if (gridView) 1 else 0).isChecked = true
 
-        menu.add(Menu.NONE, Menu.NONE, order++, getString(R.string.filter_protocol)).isEnabled = false
-        menu.setGroupCheckable(MENU_PROTOCOL_GROUP, true, true)
-        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_ALL, order++, getString(R.string.filter_all)).apply {
-            isCheckable = true
-            isChecked = protocolFilter == null
-        }
-        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_VLESS, order++, Protocol.VLESS.label).apply {
-            isCheckable = true
-            isChecked = protocolFilter == Protocol.VLESS
-        }
-        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_VMESS, order++, Protocol.VMESS.label).apply {
-            isCheckable = true
-            isChecked = protocolFilter == Protocol.VMESS
-        }
-        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_TROJAN, order++, Protocol.TROJAN.label).apply {
-            isCheckable = true
-            isChecked = protocolFilter == Protocol.TROJAN
-        }
-        menu.add(MENU_PROTOCOL_GROUP, MENU_PROTOCOL_SSH, order++, Protocol.SSH.label).apply {
-            isCheckable = true
-            isChecked = protocolFilter == Protocol.SSH
-        }
+        val sortMenu = menu.addSubMenu("Sort by")
+        sortMenu.add(Menu.NONE, 2011, 0, "Created / Position").isCheckable = true
+        sortMenu.add(Menu.NONE, 2012, 1, "Protocol").isCheckable = true
+        sortMenu.getItem(if (profileSort == ProfileSort.PROTOCOL) 1 else 0).isChecked = true
 
-        menu.add(Menu.NONE, Menu.NONE, order++, getString(R.string.filter_status)).isEnabled = false
-        menu.setGroupCheckable(MENU_STATUS_GROUP, true, true)
-        menu.add(MENU_STATUS_GROUP, MENU_STATUS_ALL, order++, getString(R.string.filter_all)).apply {
-            isCheckable = true
-            isChecked = profileStatus == ProfileStatus.ALL
-        }
-        menu.add(MENU_STATUS_GROUP, MENU_STATUS_EXPIRED, order++, getString(R.string.badge_expired)).apply {
-            isCheckable = true
-            isChecked = profileStatus == ProfileStatus.EXPIRED
-        }
-        menu.add(MENU_STATUS_GROUP, MENU_STATUS_LOCKED, order++, getString(R.string.badge_locked)).apply {
-            isCheckable = true
-            isChecked = profileStatus == ProfileStatus.LOCKED
-        }
+        val pingMenu = menu.addSubMenu("Ping tool")
+        pingMenu.add(Menu.NONE, 2021, 0, "Ping current group")
+        pingMenu.add(Menu.NONE, 2022, 1, "Ping current selected")
+        menu.add(Menu.NONE, 2031, 3, "Find selected")
 
-        menu.add(Menu.NONE, MENU_RESET_FILTERS, order, getString(R.string.filter_reset))
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
-                MENU_SORT_RECENT -> profileSort = ProfileSort.RECENTLY_ADDED
-                MENU_SORT_NAME_ASC -> profileSort = ProfileSort.NAME_ASC
-                MENU_SORT_NAME_DESC -> profileSort = ProfileSort.NAME_DESC
-                MENU_PROTOCOL_ALL -> protocolFilter = null
-                MENU_PROTOCOL_VLESS -> protocolFilter = Protocol.VLESS
-                MENU_PROTOCOL_VMESS -> protocolFilter = Protocol.VMESS
-                MENU_PROTOCOL_TROJAN -> protocolFilter = Protocol.TROJAN
-                MENU_PROTOCOL_SSH -> protocolFilter = Protocol.SSH
-                MENU_STATUS_ALL -> profileStatus = ProfileStatus.ALL
-                MENU_STATUS_EXPIRED -> profileStatus = ProfileStatus.EXPIRED
-                MENU_STATUS_LOCKED -> profileStatus = ProfileStatus.LOCKED
-                MENU_RESET_FILTERS -> {
-                    profileSort = ProfileSort.RECENTLY_ADDED
-                    protocolFilter = null
-                    profileStatus = ProfileStatus.ALL
+                2001 -> {
+                    gridView = false
+                    recycler.layoutManager = LinearLayoutManager(this)
+                    refreshProfiles()
                 }
+                2002 -> {
+                    gridView = true
+                    recycler.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, 2)
+                    refreshProfiles()
+                }
+                2011 -> {
+                    profileSort = ProfileSort.RECENTLY_ADDED
+                    refreshProfiles()
+                }
+                2012 -> {
+                    profileSort = ProfileSort.PROTOCOL
+                    refreshProfiles()
+                }
+                2021 -> toast("Group ping is not available yet")
+                2022 -> toast("Selected ping is not available yet")
+                2031 -> findSelectedProfile()
                 else -> return@setOnMenuItemClickListener false
             }
-            refreshProfiles()
             true
         }
         popup.show()
+    }
+
+    private fun findSelectedProfile() {
+        val targetId = store.selectedId() ?: selected?.id
+        val target = cachedProfiles.firstOrNull { it.id == targetId }
+        if (target == null) {
+            toast(getString(R.string.no_profile_selected))
+            return
+        }
+        activeGroupId = target.groupId
+        groupStore.select(activeGroupId)
+        profileSort = ProfileSort.RECENTLY_ADDED
+        protocolFilter = null
+        profileStatus = ProfileStatus.ALL
+        refreshProfiles()
+        val position = cachedProfiles.filter { it.groupId == activeGroupId }
+            .reversed().indexOfFirst { it.id == target.id }
+        if (position >= 0) recycler.post { recycler.scrollToPosition(position) }
     }
 
     private fun isProfileFilterActive(): Boolean =
@@ -704,6 +687,7 @@ class MainActivity : AppCompatActivity() {
                     ProfileSort.RECENTLY_ADDED -> filtered.reversed()
                     ProfileSort.NAME_ASC -> filtered.sortedBy { it.name.lowercase(Locale.ROOT) }
                     ProfileSort.NAME_DESC -> filtered.sortedByDescending { it.name.lowercase(Locale.ROOT) }
+                    ProfileSort.PROTOCOL -> filtered.sortedBy { it.protocol.wire }
                 }
             }
         adapter.submit(visibleProfiles, selectedId)
