@@ -2,7 +2,7 @@ name: Build RustRay Baseline APK
 
 on:
   push:
-    branches: [rustray]
+    branches: [rustray, "branding/**"]
     paths:
       - "RustRay/**"
       - ".github/workflows/rustray.yml"
