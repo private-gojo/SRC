@@ -593,18 +593,51 @@ class MainActivity : AppCompatActivity() {
                             groupStore.select(added.id)
                             refreshProfiles()
                             dialog.dismiss()
+                            if (added.subscriptionUrl.isNotBlank()) updateSubscription(added)
                         }
                     }
                     groupStore.update(group.id, name, subscriptionUrl) -> {
                         renderGroups()
                         refreshProfiles()
                         dialog.dismiss()
+                        groupStore.load().firstOrNull { it.id == group.id }
+                            ?.takeIf { it.subscriptionUrl.isNotBlank() }
+                            ?.let { updateSubscription(it) }
                     }
                 }
             }
         }
         dialog.show()
         AppearanceStyler.applyDialog(dialog, this)
+    }
+
+    private fun updateSubscription(group: ProfileGroup) {
+        val requestedUrl = group.subscriptionUrl
+        if (requestedUrl.isBlank()) return
+        toast(getString(R.string.group_subscription_updating))
+        Thread {
+            try {
+                val downloaded = SubscriptionFetcher.fetch(requestedUrl)
+                runOnUiThread {
+                    val currentGroup = groupStore.load().firstOrNull { it.id == group.id }
+                    if (currentGroup == null || currentGroup.subscriptionUrl != requestedUrl) {
+                        toast(getString(R.string.group_subscription_changed))
+                        return@runOnUiThread
+                    }
+                    VpnState.syncFromDisk(this)
+                    val protectedId = VpnState.profileId.takeIf {
+                        VpnState.phase == VpnPhase.CONNECTED || VpnState.phase == VpnPhase.CONNECTING
+                    }
+                    val count = store.replaceSubscriptionProfiles(group.id, downloaded, protectedId)
+                    refreshProfiles()
+                    toast(getString(R.string.group_subscription_updated, count))
+                }
+            } catch (_: Throwable) {
+                runOnUiThread {
+                    toast(getString(R.string.group_subscription_failed))
+                }
+            }
+        }.start()
     }
 
     private fun showMainOverflow() {
@@ -625,6 +658,9 @@ class MainActivity : AppCompatActivity() {
         pingMenu.add(Menu.NONE, 2021, 0, "Ping current group")
         pingMenu.add(Menu.NONE, 2022, 1, "Ping current selected")
         menu.add(Menu.NONE, 2031, 3, "Find selected")
+        if (groupStore.load().firstOrNull { it.id == activeGroupId }?.subscriptionUrl?.isNotBlank() == true) {
+            menu.add(Menu.NONE, 2041, 4, R.string.group_update_subscription)
+        }
 
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
@@ -649,6 +685,11 @@ class MainActivity : AppCompatActivity() {
                 2021 -> toast("Group ping is not available yet")
                 2022 -> toast("Selected ping is not available yet")
                 2031 -> findSelectedProfile()
+                2041 -> {
+                    groupStore.load().firstOrNull { it.id == activeGroupId }
+                        ?.takeIf { it.subscriptionUrl.isNotBlank() }
+                        ?.let { updateSubscription(it) }
+                }
                 else -> return@setOnMenuItemClickListener false
             }
             true
