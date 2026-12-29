@@ -252,4 +252,16 @@
     <string name="clipboard_link_required">Enter a VLESS, VMess, or Trojan link.</string>
     <string name="placeholder_qr_message">QR code import is not available yet.</string>
     <string name="placeholder_raw_json_message">Raw JSON config import will be added in a later step.</string>
+
+    <string name="group_edit_title">Edit Config Group</string>
+    <string name="group_delete_title">Delete Config Group</string>
+    <string name="group_delete_message">Move all profiles in “%1$s” to Default and delete this group?</string>
+    <string name="group_subscription_label">Subscription Link (optional)</string>
+    <string name="group_subscription_hint">https://example.com/mysub</string>
+    <string name="group_subscription_info">Supports URI lists and Base64-encoded subscription content.</string>
+    <string name="done">DONE</string>
+    <plurals name="group_profile_count">
+        <item quantity="one">%d config</item>
+        <item quantity="other">%d configs</item>
+    </plurals>
 </resources>

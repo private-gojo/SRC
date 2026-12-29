@@ -474,6 +474,11 @@ class MainActivity : AppCompatActivity() {
                 insetBottom = 0
                 cornerRadius = dp(18)
                 setPadding(dp(14), 0, dp(14), 0)
+                if (active && group.id != ProfileGroupStore.DEFAULT_ID) {
+                    setIconResource(android.R.drawable.ic_menu_close_clear_cancel)
+                    iconGravity = MaterialButton.ICON_GRAVITY_TEXT_END
+                    iconPadding = dp(6)
+                }
                 backgroundTintList = ColorStateList.valueOf(
                     if (active) AppearancePrefs.accentColor(this@MainActivity)
                     else com.google.android.material.color.MaterialColors.getColor(
@@ -491,10 +496,18 @@ class MainActivity : AppCompatActivity() {
                     ),
                 )
                 setOnClickListener {
-                    activeGroupId = group.id
-                    groupStore.select(group.id)
-                    recycler.scrollToPosition(0)
-                    refreshProfiles()
+                    if (active && group.id != ProfileGroupStore.DEFAULT_ID) {
+                        confirmDeleteGroup(group)
+                    } else {
+                        activeGroupId = group.id
+                        groupStore.select(group.id)
+                        recycler.scrollToPosition(0)
+                        refreshProfiles()
+                    }
+                }
+                setOnLongClickListener {
+                    showEditGroupDialog(group)
+                    true
                 }
             }
             groupsContainer.addView(button, LinearLayout.LayoutParams(-2, dp(36)).apply {
@@ -503,38 +516,85 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun confirmDeleteGroup(group: ProfileGroup) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.group_delete_title)
+            .setMessage(getString(R.string.group_delete_message, group.name))
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.delete) { _, _ ->
+                val profiles = store.load()
+                store.save(profiles.map {
+                    if (it.groupId == group.id) it.copy(groupId = ProfileGroupStore.DEFAULT_ID) else it
+                })
+                groupStore.remove(group.id)
+                activeGroupId = ProfileGroupStore.DEFAULT_ID
+                groupStore.select(activeGroupId)
+                refreshProfiles()
+                refreshUi()
+            }
+            .show().also { AppearanceStyler.applyDialog(it, this) }
+    }
+
     private fun showAddGroupDialog() {
-        val input = TextInputEditText(this).apply {
-            hint = getString(R.string.group_name_label)
-            setSingleLine(true)
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-        }
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(8), dp(24), 0)
-            addView(input, LinearLayout.LayoutParams(-1, -2))
+        showGroupDialog(null)
+    }
+
+    private fun showEditGroupDialog(group: ProfileGroup) {
+        showGroupDialog(group)
+    }
+
+    private fun showGroupDialog(group: ProfileGroup?) {
+        val view = layoutInflater.inflate(R.layout.dialog_config_group, null)
+        AppearanceStyler.apply(view, this)
+        val tilName = view.findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.tilGroupName)
+        val etName = view.findViewById<TextInputEditText>(R.id.etGroupName)
+        val tilSubscription = view.findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.tilGroupSubscription)
+        val etSubscription = view.findViewById<TextInputEditText>(R.id.etGroupSubscription)
+        val divider = view.findViewById<View>(R.id.groupProfileDivider)
+        val profileCount = view.findViewById<TextView>(R.id.tvGroupProfileCount)
+        etName.setText(group?.name.orEmpty())
+        etSubscription.setText(group?.subscriptionUrl.orEmpty())
+        if (group == null) {
+            divider.visibility = View.GONE
+            profileCount.visibility = View.GONE
+        } else {
+            val count = store.load().count { it.groupId == group.id }
+            profileCount.text = resources.getQuantityString(R.plurals.group_profile_count, count, count)
         }
         val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.group_add_title)
-            .setView(container)
+            .setTitle(if (group == null) R.string.group_add_title else R.string.group_edit_title)
+            .setView(view)
             .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.save, null)
+            .setPositiveButton(R.string.done, null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val name = input.text?.toString()?.trim().orEmpty()
+                val name = etName.text?.toString()?.trim().orEmpty()
+                val subscriptionUrl = etSubscription.text?.toString()?.trim().orEmpty()
                 when {
-                    name.isBlank() -> input.error = getString(R.string.group_name_required)
-                    groupStore.load().any { it.name.equals(name, true) } ->
-                        input.error = getString(R.string.group_name_exists)
-                    else -> {
-                        val group = groupStore.add(name)
-                        if (group != null) {
-                            activeGroupId = group.id
-                            groupStore.select(group.id)
+                    name.isBlank() -> {
+                        tilName.error = getString(R.string.group_name_required)
+                        etName.requestFocus()
+                    }
+                    groupStore.load().any {
+                        it.id != group?.id && it.name.equals(name, true)
+                    } -> {
+                        tilName.error = getString(R.string.group_name_exists)
+                        etName.requestFocus()
+                    }
+                    group == null -> {
+                        val added = groupStore.add(name, subscriptionUrl)
+                        if (added != null) {
+                            activeGroupId = added.id
+                            groupStore.select(added.id)
                             refreshProfiles()
                             dialog.dismiss()
                         }
+                    }
+                    groupStore.update(group.id, name, subscriptionUrl) -> {
+                        renderGroups()
+                        refreshProfiles()
+                        dialog.dismiss()
                     }
                 }
             }
@@ -691,8 +751,9 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         adapter.submit(visibleProfiles, selectedId, gridView)
-        tvProfileCount.text = getString(R.string.server_profile_count, profiles.size)
-        tvEmpty.text = if (profiles.isEmpty()) {
+        val activeGroupProfiles = profiles.filter { it.groupId == activeGroupId }
+        tvProfileCount.text = getString(R.string.server_profile_count, activeGroupProfiles.size)
+        tvEmpty.text = if (activeGroupProfiles.isEmpty()) {
             getString(R.string.empty_profiles)
         } else {
             getString(R.string.empty_profiles_filtered)
@@ -1181,21 +1242,22 @@ class MainActivity : AppCompatActivity() {
                 ?: throw IllegalStateException("Cannot read file")
             val displayName = resolveFileName(uri) ?: "config.rr"
             val result = RrConfigCodec.importFromBytes(bytes, displayName)
-            store.upsert(result.profile)
+            val importedProfile = result.profile.copy(groupId = activeGroupId)
+            store.upsert(importedProfile)
             val isVpnActive = VpnState.phase == VpnPhase.CONNECTED || VpnState.phase == VpnPhase.CONNECTING
             if (!isVpnActive || store.selectedId() == null) {
-                store.select(result.profile.id)
+                store.select(importedProfile.id)
             }
             refreshProfiles()
             refreshUi()
             val msg = if (isVpnActive) {
-                getString(R.string.toast_imported_active, result.profile.name)
+                getString(R.string.toast_imported_active, importedProfile.name)
             } else {
-                getString(R.string.toast_imported, result.profile.name)
+                getString(R.string.toast_imported, importedProfile.name)
             }
             toast(msg)
             if (result.notesHtml.isNotBlank()) {
-                showHtmlNotesDialog(result.profile.name, result.notesHtml)
+                showHtmlNotesDialog(importedProfile.name, result.notesHtml)
             }
         } catch (error: Throwable) {
             val detail = error.message?.lineSequence()?.firstOrNull()?.take(200)
