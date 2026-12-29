@@ -22,9 +22,11 @@
             android:id="@+id/etGroupName"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:inputType="textCapWords"
+            android:inputType="textCapWords|textNoSuggestions"
             android:maxLength="30"
-            android:singleLine="true" />
+            android:singleLine="true"
+                    android:importantForAutofill="no"
+                />
     </com.google.android.material.textfield.TextInputLayout>
 
     <com.google.android.material.textfield.TextInputLayout
