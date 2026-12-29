@@ -22,7 +22,6 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import android.app.DatePickerDialog
-import android.app.ProgressDialog
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.text.method.LinkMovementMethod
@@ -36,9 +35,6 @@ import com.google.android.material.textfield.TextInputEditText
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.util.concurrent.Callable
-import java.util.concurrent.ExecutorCompletionService
-import java.util.concurrent.Executors
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -167,6 +163,7 @@ class MainActivity : AppCompatActivity() {
             onEdit = { profile -> openEditor(profile) },
             onShare = { profile -> showExportRrDialog(profile) },
             onDelete = { profile -> confirmDelete(profile) },
+            onPing = { profile -> pingProfile(profile) },
         )
         recycler.layoutManager = LinearLayoutManager(this)
         recycler.adapter = adapter
@@ -660,10 +657,7 @@ class MainActivity : AppCompatActivity() {
         sortMenu.add(Menu.NONE, 2012, 1, "Protocol").isCheckable = true
         sortMenu.getItem(if (profileSort == ProfileSort.PROTOCOL) 1 else 0).isChecked = true
 
-        val pingMenu = menu.addSubMenu("Ping tool")
-        pingMenu.add(Menu.NONE, 2021, 0, "Ping current group")
-        pingMenu.add(Menu.NONE, 2022, 1, "Ping current selected")
-        menu.add(Menu.NONE, 2031, 3, "Find selected")
+        menu.add(Menu.NONE, 2031, 2, "Find selected")
         if (groupStore.load().firstOrNull { it.id == activeGroupId }?.subscriptionUrl?.isNotBlank() == true) {
             menu.add(Menu.NONE, 2041, 4, R.string.group_update_subscription)
         }
@@ -688,15 +682,6 @@ class MainActivity : AppCompatActivity() {
                     profileSort = ProfileSort.PROTOCOL
                     refreshProfiles()
                 }
-                2021 -> startPing(
-                    cachedProfiles.filter { it.groupId == activeGroupId },
-                    "Ping current group",
-                )
-                2022 -> {
-                    val target = selected?.takeIf { it.groupId == activeGroupId }
-                    if (target == null) toast(getString(R.string.no_profile_selected))
-                    else startPing(listOf(target), "Ping current selected")
-                }
                 2031 -> findSelectedProfile()
                 2041 -> {
                     groupStore.load().firstOrNull { it.id == activeGroupId }
@@ -710,52 +695,18 @@ class MainActivity : AppCompatActivity() {
         popup.show()
     }
 
-    private fun startPing(profiles: List<Profile>, title: String) {
-        if (profiles.isEmpty()) {
-            toast(getString(R.string.empty_profiles))
-            return
-        }
-
-        val progress = ProgressDialog(this).apply {
-            setTitle(title)
-            setMessage("Pinging 0/${profiles.size}...")
-            setCancelable(false)
-            show()
-        }
-        val executor = Executors.newFixedThreadPool(minOf(8, profiles.size))
-        val completion = ExecutorCompletionService<Pair<Profile, Long?>>(executor)
-
-        profiles.forEach { profile ->
-            completion.submit(Callable { profile to pingTcp(profile) })
-        }
-
+    private fun pingProfile(profile: Profile) {
+        adapter.setPingState(profile.id, true)
         Thread {
-            val results = mutableListOf<Pair<Profile, Long?>>()
-            repeat(profiles.size) { index ->
-                runCatching { completion.take().get() }.getOrNull()?.let(results::add)
-                runOnUiThread {
-                    if (!isFinishing) {
-                        progress.setMessage("Pinging ${index + 1}/${profiles.size}...")
-                    }
-                }
+            val latency = pingTcp(profile)
+            store.find(profile.id)?.let { latest ->
+                store.upsert(latest.copy(pingTested = true, pingLatencyMs = latency))
             }
-            executor.shutdown()
-
             runOnUiThread {
-                if (isFinishing || isDestroyed) {
-                    progress.dismiss()
-                    return@runOnUiThread
+                if (!isFinishing && !isDestroyed) {
+                    adapter.setPingState(profile.id, false)
+                    refreshProfiles()
                 }
-                progress.dismiss()
-                val ordered = results.sortedWith(compareBy { it.second ?: Long.MAX_VALUE })
-                val message = ordered.joinToString("\n") { (profile, latency) ->
-                    "${profile.name}: ${latency?.let { "${it} ms" } ?: "Timeout"}"
-                }
-                AlertDialog.Builder(this)
-                    .setTitle("Ping results")
-                    .setMessage(message)
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show()
             }
         }.start()
     }
