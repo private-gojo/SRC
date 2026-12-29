@@ -353,8 +353,8 @@ class MainActivity : AppCompatActivity() {
             setTextIsSelectable(true)
             setPadding(dp(8), dp(8), dp(8), dp(8))
             setTextColor(com.google.android.material.color.MaterialColors.getColor(
-                this, com.google.android.material.R.attr.colorOnSurface,
-                ContextCompat.getColor(this, R.color.text),
+                this@MainActivity, com.google.android.material.R.attr.colorOnSurface,
+                ContextCompat.getColor(this@MainActivity, R.color.text),
             ))
         }
         content.addView(tvLogs, LinearLayout.LayoutParams(-1, -2))
