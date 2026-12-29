@@ -127,7 +127,7 @@ class ProfileAdapter(
                 val popup = PopupMenu(context, more)
                 if (!isLocked) {
                     popup.menu.add(Menu.NONE, 1, 0, R.string.profile_action_edit)
-                    popup.menu.add(Menu.NONE, 2, 1, R.string.share)
+                    popup.menu.add(Menu.NONE, 2, 1, R.string.nav_share)
                 }
                 popup.menu.add(Menu.NONE, 3, 2, R.string.delete)
                 popup.setOnMenuItemClickListener { item ->
