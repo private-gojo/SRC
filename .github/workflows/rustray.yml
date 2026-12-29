@@ -1,8 +1,14 @@
-name: Build RustRay Baseline APK
+name: Build RustRay APK
 
 on:
   push:
-    branches: [rustray]
+    branches:
+      - rustray
+      - 'branding/**'
+    paths:
+      - "RustRay/**"
+      - ".github/workflows/rustray.yml"
+  pull_request:
     paths:
       - "RustRay/**"
       - ".github/workflows/rustray.yml"
@@ -47,8 +53,13 @@ jobs:
         with:
           workspaces: RustRay/rustray-ssh
 
+      - name: Install cargo-binstall
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-binstall
+
       - name: Install cargo-ndk
-        run: cargo install --locked cargo-ndk
+        run: cargo binstall -y cargo-ndk || cargo install --locked cargo-ndk
 
       - name: Build native SSH libraries
         working-directory: RustRay/rustray-ssh
@@ -62,10 +73,9 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build installable debug APKs
+      - name: Prepare dependency mirror
         working-directory: RustRay
         run: |
-          sed -i '/^android[.]aapt2FromMavenOverride=/d' gradle.properties
           python3 - <<'PY'
           from pathlib import Path
 
@@ -73,13 +83,16 @@ jobs:
           content = settings.read_text()
           mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }'
           if "maven-central.storage-download.googleapis.com" not in content:
-              content = content.replace("mavenCentral()", mirror + "\n        mavenCentral()")
+              content = content.replace("mavenCentral()", mirror + "\\n        mavenCentral()")
           if content.count("maven-central.storage-download.googleapis.com") != 2:
               raise SystemExit("Expected Maven Central mirror in pluginManagement and dependencyResolutionManagement")
           settings.write_text(content)
           PY
           chmod +x ./gradlew
-          ./gradlew --no-daemon :app:assembleDebug
+
+      - name: Build installable debug APKs
+        working-directory: RustRay
+        run: ./gradlew :app:assembleDebug
 
       - name: Verify APK outputs
         run: |
@@ -89,7 +102,7 @@ jobs:
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: rustray-baseline-debug-apk
+          name: rustray-debug-apks
           path: RustRay/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
