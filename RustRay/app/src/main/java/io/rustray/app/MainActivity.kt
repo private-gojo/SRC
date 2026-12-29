@@ -734,11 +734,21 @@ class MainActivity : AppCompatActivity() {
                             PingResult.Timeout -> ProfileAdapter.PingStatus.TIMEOUT
                             PingResult.Error -> ProfileAdapter.PingStatus.ERROR
                         }
-                        adapter.setPingResult(
-                            profile.id,
-                            status,
-                            (ping as? PingResult.Success)?.latencyMs,
+                        val latencyMs = (ping as? PingResult.Success)?.latencyMs
+                        val statusValue = when (status) {
+                            ProfileAdapter.PingStatus.SUCCESS -> "success"
+                            ProfileAdapter.PingStatus.TIMEOUT -> "timeout"
+                            ProfileAdapter.PingStatus.ERROR -> "error"
+                        }
+                        val latest = store.find(profile.id) ?: profile
+                        store.upsert(
+                            latest.copy(
+                                pingTested = true,
+                                pingStatus = statusValue,
+                                pingLatencyMs = latencyMs,
+                            ),
                         )
+                        adapter.setPingResult(profile.id, status, latencyMs)
                     }
                 }
             }
