@@ -52,7 +52,10 @@
                     android:id="@+id/etName"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:maxLines="1" />
+                    android:maxLines="1"
+                    android:inputType="text|textNoSuggestions"
+                    android:importantForAutofill="no"
+                />
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
@@ -81,8 +84,10 @@
                     android:id="@+id/etServer"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="textUri"
-                    android:maxLines="1" />
+                    android:inputType="text|textNoSuggestions"
+                    android:maxLines="1"
+                    android:importantForAutofill="no"
+                />
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
@@ -118,8 +123,10 @@
                     android:id="@+id/etSshUsername"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="textNoSuggestions"
-                    android:maxLines="1" />
+                    android:inputType="text|textNoSuggestions"
+                    android:maxLines="1"
+                    android:importantForAutofill="no"
+                />
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
@@ -133,8 +140,10 @@
                     android:id="@+id/etUuid"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="textNoSuggestions"
-                    android:maxLines="1" />
+                    android:inputType="text|textNoSuggestions"
+                    android:maxLines="1"
+                    android:importantForAutofill="no"
+                />
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
@@ -293,8 +302,10 @@
                     android:id="@+id/etPath"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="textUri"
-                    android:maxLines="1" />
+                    android:inputType="text|textNoSuggestions"
+                    android:maxLines="1"
+                    android:importantForAutofill="no"
+                />
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
@@ -308,8 +319,10 @@
                     android:id="@+id/etHost"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="textUri"
-                    android:maxLines="1" />
+                    android:inputType="text|textNoSuggestions"
+                    android:maxLines="1"
+                    android:importantForAutofill="no"
+                />
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.materialswitch.MaterialSwitch
@@ -341,8 +354,10 @@
                     android:id="@+id/etSshProxy"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="textNoSuggestions"
-                    android:maxLines="1" />
+                    android:inputType="text|textNoSuggestions"
+                    android:maxLines="1"
+                    android:importantForAutofill="no"
+                />
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
@@ -357,8 +372,10 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="top|start"
-                    android:inputType="textMultiLine|textNoSuggestions"
-                    android:minLines="3" />
+                    android:inputType="text|textMultiLine|textNoSuggestions"
+                    android:minLines="3"
+                    android:importantForAutofill="no"
+                />
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
@@ -372,8 +389,10 @@
                     android:id="@+id/etServiceName"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="textNoSuggestions"
-                    android:maxLines="1" />
+                    android:inputType="text|textNoSuggestions"
+                    android:maxLines="1"
+                    android:importantForAutofill="no"
+                />
             </com.google.android.material.textfield.TextInputLayout>
 
             <TextView
@@ -410,8 +429,10 @@
                     android:id="@+id/etSni"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="textUri"
-                    android:maxLines="1" />
+                    android:inputType="text|textNoSuggestions"
+                    android:maxLines="1"
+                    android:importantForAutofill="no"
+                />
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
@@ -440,8 +461,10 @@
                     android:id="@+id/etAlpn"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="textNoSuggestions"
-                    android:maxLines="1" />
+                    android:inputType="text|textNoSuggestions"
+                    android:maxLines="1"
+                    android:importantForAutofill="no"
+                />
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
@@ -455,8 +478,10 @@
                     android:id="@+id/etPublicKey"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="textNoSuggestions"
-                    android:maxLines="1" />
+                    android:inputType="text|textNoSuggestions"
+                    android:maxLines="1"
+                    android:importantForAutofill="no"
+                />
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
@@ -470,8 +495,10 @@
                     android:id="@+id/etShortId"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="textNoSuggestions"
-                    android:maxLines="1" />
+                    android:inputType="text|textNoSuggestions"
+                    android:maxLines="1"
+                    android:importantForAutofill="no"
+                />
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
@@ -485,8 +512,10 @@
                     android:id="@+id/etSpiderX"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="textUri"
-                    android:maxLines="1" />
+                    android:inputType="text|textNoSuggestions"
+                    android:maxLines="1"
+                    android:importantForAutofill="no"
+                />
             </com.google.android.material.textfield.TextInputLayout>
 
             <TextView
