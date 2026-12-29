@@ -21,6 +21,15 @@ class ProfileAdapter(
     private var items: List<Profile> = emptyList()
     private var selectedId: String? = null
     private var gridMode: Boolean = false
+    private val pingResults = mutableMapOf<String, Pair<PingStatus, Long?>>()
+
+    enum class PingStatus { SUCCESS, TIMEOUT, ERROR }
+
+    fun setPingResult(profileId: String, status: PingStatus, latencyMs: Long? = null) {
+        pingResults[profileId] = status to latencyMs
+        val position = items.indexOfFirst { it.id == profileId }
+        if (position >= 0) notifyItemChanged(position)
+    }
 
     fun submit(profiles: List<Profile>, selected: String?, isGrid: Boolean) {
         items = profiles
@@ -51,6 +60,7 @@ class ProfileAdapter(
         private val share: ImageButton = view.findViewById(R.id.btnShare)
         private val delete: ImageButton = view.findViewById(R.id.btnDelete)
         private val more: TextView = view.findViewById(R.id.btnMore)
+        private val pingBadge: TextView = view.findViewById(R.id.tvPingBadge)
 
         fun bind(profile: Profile, isGrid: Boolean) {
             val context = itemView.context
@@ -63,6 +73,31 @@ class ProfileAdapter(
             name.marqueeRepeatLimit = -1
             name.isSelected = true
             protocol.text = profile.protocol.label
+
+            val pingResult = pingResults[profile.id]
+            if (pingResult == null) {
+                pingBadge.visibility = View.GONE
+            } else {
+                val (status, latencyMs) = pingResult
+                val backgroundColor = when (status) {
+                    PingStatus.SUCCESS -> android.graphics.Color.parseColor("#6B7F14")
+                    PingStatus.TIMEOUT -> android.graphics.Color.parseColor("#A0660F")
+                    PingStatus.ERROR -> android.graphics.Color.parseColor("#A11212")
+                }
+                pingBadge.text = when (status) {
+                    PingStatus.SUCCESS -> "${latencyMs ?: 0} ms"
+                    PingStatus.TIMEOUT -> "timeout"
+                    PingStatus.ERROR -> "error"
+                }
+                pingBadge.setTextColor(android.graphics.Color.parseColor("#E6FFFFFF"))
+                val corner = 8f * context.resources.displayMetrics.density
+                pingBadge.background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                    setColor(backgroundColor)
+                    cornerRadii = floatArrayOf(0f, 0f, corner, corner, 0f, 0f, corner, corner)
+                }
+                pingBadge.visibility = View.VISIBLE
+            }
 
             subtitle.text = when {
                 expired -> context.getString(R.string.badge_expired)
