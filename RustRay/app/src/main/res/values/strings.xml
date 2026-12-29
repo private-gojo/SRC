@@ -95,6 +95,7 @@
     <!-- Edit Profile -->
     <string name="title_new_profile">New profile</string>
     <string name="title_edit_profile">Edit profile</string>
+    <string name="profile_action_edit">Edit</string>
     <string name="section_server">SERVER</string>
     <string name="section_credentials">CREDENTIALS</string>
     <string name="section_transport">TRANSPORT</string>
