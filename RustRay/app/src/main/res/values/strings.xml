@@ -35,6 +35,22 @@
     <string name="logs_copied">Logs copied to clipboard.</string>
     <string name="logs_cleared">Logs cleared.</string>
 
+
+    <string name="tab_home">Home</string>
+    <string name="tab_servers">Servers</string>
+    <string name="tab_routing">Routing</string>
+    <string name="tab_more">More</string>
+    <string name="server_profile_count_zero">0 saved configurations</string>
+    <string name="server_profile_count">%1$d saved configurations</string>
+    <string name="routing_not_ready">Routing workspace</string>
+    <string name="routing_not_ready_desc">Geodata and routing rules are not configured yet. This page is a visual foundation for future routing features.</string>
+    <string name="more_settings_desc">Connection, DNS, app filtering and advanced options</string>
+    <string name="more_appearance_desc">Theme mode and accent color</string>
+    <string name="more_logs_desc">Connection events and diagnostics</string>
+    <string name="more_split_desc">Choose which apps use the VPN</string>
+    <string name="more_about_desc">Version and application information</string>
+    <string name="more_share_desc">Share RustRay</string>
+
     <!-- Main screen -->
     <string name="status_disconnected">Disconnected</string>
     <string name="status_connecting">Connecting…</string>

@@ -5,6 +5,7 @@ on:
     branches:
       - rustray
       - 'branding/**'
+      - 'ui/**'
     paths:
       - "RustRay/**"
       - ".github/workflows/rustray.yml"

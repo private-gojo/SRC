@@ -25,6 +25,9 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.text.method.LinkMovementMethod
 import android.widget.CheckBox
+import android.widget.ImageView
+import android.view.Gravity
+import android.widget.LinearLayout
 import androidx.core.content.FileProvider
 import androidx.core.text.HtmlCompat
 import com.google.android.material.textfield.TextInputEditText
@@ -39,23 +42,26 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.core.content.ContextCompat
-import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.bottomnavigation.BottomNavigationView
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var store: ProfileStore
     private lateinit var adapter: ProfileAdapter
 
-    private lateinit var drawerLayout: DrawerLayout
     private lateinit var toolbar: MaterialToolbar
-    private lateinit var tvDrawerVersion: TextView
+    private lateinit var bottomNavigation: BottomNavigationView
+    private lateinit var pageHome: View
+    private lateinit var pageServers: View
+    private lateinit var pageRouting: View
+    private lateinit var pageMore: View
+    private lateinit var tvProfileCount: TextView
     private lateinit var statusDot: View
     private lateinit var tvStatus: TextView
     private lateinit var tvDuration: TextView
@@ -142,7 +148,9 @@ class MainActivity : AppCompatActivity() {
         recycler.layoutManager = LinearLayoutManager(this)
         recycler.adapter = adapter
 
-        setupDrawer()
+        setupBottomNavigation()
+        setupRoutingPage()
+        setupMorePage()
         toolbar.inflateMenu(R.menu.main)
         applyMainAppearance()
         AppearancePrefs.applySystemBars(this)
@@ -150,7 +158,7 @@ class MainActivity : AppCompatActivity() {
             when (item.itemId) {
                 R.id.action_add_profile -> { showAddProfileMenu(); true }
                 R.id.action_clipboard_import -> { showClipboardImportDialog(); true }
-                R.id.action_more -> true
+                R.id.action_more -> { showMainOverflow(); true }
                 else -> false
             }
         }
@@ -163,9 +171,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindViews() {
-        drawerLayout = findViewById(R.id.root)
         toolbar = findViewById(R.id.toolbar)
-        tvDrawerVersion = findViewById(R.id.tvDrawerVersion)
+        bottomNavigation = findViewById(R.id.bottomNavigation)
+        pageHome = findViewById(R.id.pageHome)
+        pageServers = findViewById(R.id.pageServers)
+        pageRouting = findViewById(R.id.pageRouting)
+        pageMore = findViewById(R.id.pageMore)
+        tvProfileCount = findViewById(R.id.tvProfileCount)
         statusDot = findViewById(R.id.statusDot)
         tvStatus = findViewById(R.id.tvStatus)
         tvDuration = findViewById(R.id.tvDuration)
@@ -250,121 +262,154 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun appVersion(): String =
-        packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"
+    private fun setupBottomNavigation() {
+        bottomNavigation.setOnItemSelectedListener { item ->
+            showPage(item.itemId)
+            true
+        }
+        bottomNavigation.selectedItemId = R.id.nav_home
+    }
 
-    private fun setupDrawer() {
-        tvDrawerVersion.text = getString(R.string.drawer_version, appVersion())
-        toolbar.setNavigationIcon(R.drawable.ic_nav_menu)
-        toolbar.setNavigationContentDescription(R.string.open_navigation)
-        toolbar.setNavigationOnClickListener {
-            drawerLayout.openDrawer(GravityCompat.START)
+    private fun showPage(pageId: Int) {
+        pageHome.visibility = if (pageId == R.id.nav_home) View.VISIBLE else View.GONE
+        pageServers.visibility = if (pageId == R.id.nav_servers) View.VISIBLE else View.GONE
+        pageRouting.visibility = if (pageId == R.id.nav_routing) View.VISIBLE else View.GONE
+        pageMore.visibility = if (pageId == R.id.nav_more) View.VISIBLE else View.GONE
+
+        toolbar.title = when (pageId) {
+            R.id.nav_home -> getString(R.string.tab_home)
+            R.id.nav_servers -> getString(R.string.tab_servers)
+            R.id.nav_routing -> getString(R.string.tab_routing)
+            else -> getString(R.string.tab_more)
         }
 
-        bindDrawerItem(R.id.navProfiles, R.string.profiles, R.drawable.ic_list)
-        bindDrawerItem(R.id.navSubscriptions, R.string.nav_subscriptions, R.drawable.ic_download, false)
-        bindDrawerItem(R.id.navLogs, R.string.logs, R.drawable.ic_nav_logs)
-        bindDrawerItem(R.id.navVerifyIp, R.string.nav_verify_ip, R.drawable.ic_check_circle, false)
-        bindDrawerItem(R.id.navHostChecker, R.string.nav_host_checker, R.drawable.ic_nav_globe, false)
-        bindDrawerItem(R.id.navSettings, R.string.settings, R.drawable.ic_settings)
-        bindDrawerItem(R.id.navAppearance, R.string.nav_appearance, R.drawable.ic_nav_appearance)
-        bindDrawerItem(R.id.navSplitTunneling, R.string.nav_split_tunneling, R.drawable.ic_nav_split)
-        bindDrawerItem(R.id.navTelegram, R.string.nav_telegram_channel, R.drawable.ic_nav_send, false)
-        bindDrawerItem(R.id.navUpdates, R.string.nav_check_updates, R.drawable.ic_check, false)
-        bindDrawerItem(R.id.navAbout, R.string.nav_about, R.drawable.ic_nav_info)
-        bindDrawerItem(R.id.navShare, R.string.nav_share, R.drawable.ic_nav_share)
-        applyDrawerAppearance()
+        toolbar.menu.findItem(R.id.action_add_profile)?.isVisible = pageId == R.id.nav_servers
+        toolbar.menu.findItem(R.id.action_clipboard_import)?.isVisible = pageId == R.id.nav_servers
+        toolbar.menu.findItem(R.id.action_more)?.isVisible = pageId == R.id.nav_servers
+    }
 
-        findViewById<View>(R.id.navProfiles).setOnClickListener {
-            runAfterDrawerClosed {
-                findViewById<androidx.core.widget.NestedScrollView>(R.id.contentScroll)
-                    ?.smoothScrollTo(0, findViewById<View>(R.id.profilesHeader).top)
-                if (adapter.itemCount > 0) recycler.smoothScrollToPosition(0)
+    private fun setupRoutingPage() {
+        val content = findViewById<LinearLayout>(R.id.routingContent)
+        content.gravity = Gravity.CENTER
+        content.setPadding(dp(28), dp(36), dp(28), dp(36))
+
+        val icon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_nav_split)
+            imageTintList = ColorStateList.valueOf(AppearancePrefs.accentColor(this@MainActivity))
+        }
+        content.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
+
+        content.addView(TextView(this).apply {
+            text = getString(R.string.routing_not_ready)
+            textSize = 18f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(18), 0, dp(8))
+        }, LinearLayout.LayoutParams(-1, -2))
+
+        content.addView(TextView(this).apply {
+            text = getString(R.string.routing_not_ready_desc)
+            textSize = 13f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_dim))
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    private fun setupMorePage() {
+        val content = findViewById<LinearLayout>(R.id.moreContent)
+        content.setPadding(dp(16), dp(12), dp(16), dp(20))
+        addMoreItem(content, R.drawable.ic_settings, R.string.settings, R.string.more_settings_desc) {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+        addMoreItem(content, R.drawable.ic_nav_appearance, R.string.nav_appearance, R.string.more_appearance_desc) {
+            startActivity(Intent(this, AppearanceActivity::class.java))
+        }
+        addMoreItem(content, R.drawable.ic_nav_logs, R.string.logs, R.string.more_logs_desc) {
+            showLogs()
+        }
+        addMoreItem(content, R.drawable.ic_nav_split, R.string.nav_split_tunneling, R.string.more_split_desc) {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+        addMoreItem(content, R.drawable.ic_nav_info, R.string.nav_about, R.string.more_about_desc) {
+            showAboutDialog()
+        }
+        addMoreItem(content, R.drawable.ic_nav_share, R.string.nav_share, R.string.more_share_desc) {
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, getString(R.string.share_text))
             }
+            startActivity(Intent.createChooser(shareIntent, getString(R.string.nav_share)))
         }
-        findViewById<View>(R.id.navLogs).setOnClickListener {
-            runAfterDrawerClosed { showLogs() }
+    }
+
+    private fun addMoreItem(
+        container: LinearLayout,
+        iconRes: Int,
+        titleRes: Int,
+        descriptionRes: Int,
+        action: () -> Unit,
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), 0, dp(14), 0)
+            isClickable = true
+            isFocusable = true
+            val value = TypedValue()
+            theme.resolveAttribute(android.R.attr.selectableItemBackground, value, true)
+            background = ContextCompat.getDrawable(this@MainActivity, value.resourceId)
+            setOnClickListener { action() }
         }
-        findViewById<View>(R.id.navSettings).setOnClickListener {
-            runAfterDrawerClosed {
-                startActivity(Intent(this, SettingsActivity::class.java))
-            }
+        val icon = ImageView(this).apply {
+            setImageResource(iconRes)
+            imageTintList = ColorStateList.valueOf(AppearancePrefs.accentColor(this@MainActivity))
         }
-        findViewById<View>(R.id.navAppearance).setOnClickListener {
-            runAfterDrawerClosed { startActivity(Intent(this, AppearanceActivity::class.java)) }
+        row.addView(icon, LinearLayout.LayoutParams(dp(24), dp(24)))
+
+        val labels = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), 0, 0, 0)
         }
-        findViewById<View>(R.id.navShare).setOnClickListener {
-            runAfterDrawerClosed {
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, getString(R.string.share_text))
+        labels.addView(TextView(this).apply {
+            text = getString(titleRes)
+            textSize = 14f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text))
+        })
+        labels.addView(TextView(this).apply {
+            text = getString(descriptionRes)
+            textSize = 11f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_dim))
+            setPadding(0, dp(3), 0, 0)
+        })
+        row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+        container.addView(row, LinearLayout.LayoutParams(-1, dp(64)))
+        val divider = View(this).apply {
+            setBackgroundColor(
+                com.google.android.material.color.MaterialColors.getColor(
+                    this@MainActivity,
+                    com.google.android.material.R.attr.colorOutline,
+                    ContextCompat.getColor(this@MainActivity, R.color.text_dim),
+                ),
+            )
+        }
+        container.addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
+    }
+
+    private fun showMainOverflow() {
+        PopupMenu(this, toolbar.findViewById<View>(R.id.action_more) ?: toolbar).apply {
+            menuInflater.inflate(R.menu.main_overflow, menu)
+            setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    R.id.overflow_import_file -> { openRrLauncher.launch(arrayOf("*/*")); true }
+                    R.id.overflow_logs -> { showLogs(); true }
+                    R.id.overflow_settings -> { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)); true }
+                    R.id.overflow_appearance -> { startActivity(Intent(this@MainActivity, AppearanceActivity::class.java)); true }
+                    R.id.overflow_about -> { showAboutDialog(); true }
+                    else -> false
                 }
-                startActivity(Intent.createChooser(shareIntent, getString(R.string.nav_share)))
             }
+            show()
         }
-        findViewById<View>(R.id.navSplitTunneling).setOnClickListener {
-            runAfterDrawerClosed {
-                startActivity(Intent(this, SettingsActivity::class.java))
-            }
-        }
-        findViewById<View>(R.id.navAbout).setOnClickListener {
-            runAfterDrawerClosed { showAboutDialog() }
-        }
-    }
-
-    private fun bindDrawerItem(viewId: Int, titleRes: Int, iconRes: Int, enabled: Boolean = true) {
-        val item = findViewById<TextView>(viewId)
-        val icon = ContextCompat.getDrawable(this, iconRes)?.mutate()
-        item.setText(titleRes)
-        item.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
-        item.isEnabled = enabled
-        item.isClickable = enabled
-        item.isFocusable = enabled
-        item.alpha = if (enabled) 1f else 0.42f
-        if (!enabled) item.background = null
-    }
-
-    private fun applyDrawerAppearance() {
-        val accent = AppearancePrefs.accentColor(this)
-        val itemIds = intArrayOf(
-            R.id.navProfiles, R.id.navSubscriptions, R.id.navLogs,
-            R.id.navVerifyIp, R.id.navHostChecker, R.id.navSettings,
-            R.id.navAppearance, R.id.navSplitTunneling, R.id.navTelegram,
-            R.id.navUpdates, R.id.navAbout, R.id.navShare,
-        )
-        itemIds.forEach { viewId ->
-            val item = findViewById<TextView>(viewId)
-            val icon = item.compoundDrawablesRelative[0]?.mutate()?.apply { setTint(accent) }
-            item.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
-            item.setTextColor(com.google.android.material.color.MaterialColors.getColor(
-                this,
-                com.google.android.material.R.attr.colorOnSurface,
-                ContextCompat.getColor(this, R.color.text),
-            ))
-            item.background = if (item.isEnabled) {
-                android.util.TypedValue().let { value ->
-                    theme.resolveAttribute(android.R.attr.selectableItemBackground, value, true)
-                    ContextCompat.getDrawable(this, value.resourceId)
-                }
-            } else {
-                null
-            }
-            item.elevation = 0f
-        }
-    }
-
-    private fun runAfterDrawerClosed(action: () -> Unit) {
-        if (!drawerLayout.isDrawerOpen(GravityCompat.START)) {
-            action()
-            return
-        }
-        val listener = object : DrawerLayout.SimpleDrawerListener() {
-            override fun onDrawerClosed(drawerView: View) {
-                drawerLayout.removeDrawerListener(this)
-                action()
-            }        }
-        drawerLayout.addDrawerListener(listener)
-        drawerLayout.closeDrawer(GravityCompat.START)
     }
 
     override fun onStart() {
@@ -389,7 +434,6 @@ class MainActivity : AppCompatActivity() {
         }
         AppearanceStyler.apply(findViewById(android.R.id.content), this)
         applyMainAppearance()
-        applyDrawerAppearance()
         refreshProfiles()
         refreshUi()
         maybeHandleAutoConnect(intent)
@@ -418,6 +462,7 @@ class MainActivity : AppCompatActivity() {
         }
         selected = profiles.firstOrNull { it.id == selectedId }
         adapter.submit(profiles, selectedId)
+        tvProfileCount.text = getString(R.string.server_profile_count, profiles.size)
         tvEmpty.visibility = if (profiles.isEmpty()) View.VISIBLE else View.GONE
         RustRayWidgetProvider.refreshAll(this)
         TileSync.requestUpdates(this)
