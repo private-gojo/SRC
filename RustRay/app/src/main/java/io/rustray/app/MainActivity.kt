@@ -54,6 +54,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 class MainActivity : AppCompatActivity() {
 
     private lateinit var store: ProfileStore
+    private lateinit var groupStore: ProfileGroupStore
     private lateinit var adapter: ProfileAdapter
 
     private lateinit var toolbar: MaterialToolbar
@@ -65,6 +66,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pageMore: View
     private lateinit var tvLogs: TextView
     private lateinit var tvProfileCount: TextView
+    private lateinit var groupsContainer: LinearLayout
+    private lateinit var btnAddGroup: MaterialButton
     private lateinit var statusDot: View
     private lateinit var tvStatus: TextView
     private lateinit var tvDuration: TextView
@@ -82,6 +85,7 @@ class MainActivity : AppCompatActivity() {
     private enum class ProfileStatus { ALL, EXPIRED, LOCKED }
 
     private var selected: Profile? = null
+    private var activeGroupId: String = ProfileGroupStore.DEFAULT_ID
     private var cachedProfiles: List<Profile> = emptyList()
     private var profileSort = ProfileSort.RECENTLY_ADDED
     private var protocolFilter: Protocol? = null
@@ -145,6 +149,8 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         AppearanceStyler.apply(findViewById(android.R.id.content), this)
         store = ProfileStore(this)
+        groupStore = ProfileGroupStore(this)
+        activeGroupId = groupStore.selectedId()
 
         bindViews()
         applyInsets()
@@ -157,6 +163,7 @@ class MainActivity : AppCompatActivity() {
         )
         recycler.layoutManager = LinearLayoutManager(this)
         recycler.adapter = adapter
+        btnAddGroup.setOnClickListener { showAddGroupDialog() }
 
         setupUsagePage()
         setupLogsPage()
@@ -190,6 +197,8 @@ class MainActivity : AppCompatActivity() {
         pageLogs = findViewById(R.id.pageLogs)
         pageMore = findViewById(R.id.pageMore)
         tvProfileCount = findViewById(R.id.tvProfileCount)
+        groupsContainer = findViewById(R.id.groupsContainer)
+        btnAddGroup = findViewById(R.id.btnAddGroup)
         statusDot = findViewById(R.id.statusDot)
         tvStatus = findViewById(R.id.tvStatus)
         tvDuration = findViewById(R.id.tvDuration)
@@ -593,9 +602,11 @@ class MainActivity : AppCompatActivity() {
             store.select(selectedId)
         }
         selected = profiles.firstOrNull { it.id == selectedId }
+        renderGroups()
         val visibleProfiles = profiles
             .filter { profile ->
-                (protocolFilter == null || profile.protocol == protocolFilter) &&
+                profile.groupId == activeGroupId &&
+                    (protocolFilter == null || profile.protocol == protocolFilter) &&
                     when (profileStatus) {
                         ProfileStatus.ALL -> true
                         ProfileStatus.EXPIRED -> profile.isExpired()
@@ -637,6 +648,7 @@ class MainActivity : AppCompatActivity() {
         startActivity(
             Intent(this, EditProfileActivity::class.java).apply {
                 profile?.let { putExtra(EditProfileActivity.EXTRA_PROFILE_ID, it.id) }
+                putExtra(EditProfileActivity.EXTRA_GROUP_ID, activeGroupId)
             },
         )
     }
@@ -991,7 +1003,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun importLink(link: String) {
         try {
-            val profile = buildImportedProfile(link)
+            val profile = buildImportedProfile(link).copy(groupId = activeGroupId)
             store.upsert(profile)
             val isVpnActive = VpnState.phase == VpnPhase.CONNECTED || VpnState.phase == VpnPhase.CONNECTING
             if (!isVpnActive || store.selectedId() == null) {
