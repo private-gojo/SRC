@@ -55,6 +55,43 @@
             android:orientation="vertical"
             android:visibility="gone">
 
+            <LinearLayout
+                android:id="@+id/groupBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="4dp">
+
+                <HorizontalScrollView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/groupsContainer"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAddGroup"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:contentDescription="@string/group_add"
+                    android:text="+"
+                    android:textSize="22sp"
+                    app:backgroundTint="?attr/colorSurfaceVariant"
+                    app:cornerRadius="20dp" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/tvProfileCount"
                 android:layout_width="match_parent"
