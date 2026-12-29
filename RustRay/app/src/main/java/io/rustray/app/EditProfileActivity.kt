@@ -20,6 +20,7 @@ class EditProfileActivity : AppCompatActivity() {
 
     private lateinit var store: ProfileStore
     private var editingId: String? = null
+    private var editingGroupId: String = ProfileGroupStore.DEFAULT_ID
     private var importedConfig: String? = null
     private var rrBlobBase64: String = ""
     private var rrLockServer: Boolean = false
@@ -102,6 +103,7 @@ class EditProfileActivity : AppCompatActivity() {
 
         editingId = intent.getStringExtra(EXTRA_PROFILE_ID)
         val existing = editingId?.let { store.find(it) }
+        editingGroupId = existing?.groupId ?: intent.getStringExtra(EXTRA_GROUP_ID) ?: ProfileGroupStore.DEFAULT_ID
         importedConfig = existing?.importedConfig
         rrBlobBase64 = existing?.rrBlobBase64.orEmpty()
         rrLockServer = existing?.rrLockServer == true
@@ -544,6 +546,7 @@ class EditProfileActivity : AppCompatActivity() {
 
         val profile = Profile(
             id = editingId ?: UUID.randomUUID().toString(),
+            groupId = editingGroupId,
             name = name.ifBlank { if (rrLockServer) "RustRay Config" else server },
             protocol = protocol,
             server = if (rrLockServer) "" else server,
@@ -607,5 +610,6 @@ class EditProfileActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_PROFILE_ID = "profile_id"
+        const val EXTRA_GROUP_ID = "group_id"
     }
 }
