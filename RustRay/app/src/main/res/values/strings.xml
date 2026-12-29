@@ -42,6 +42,12 @@
     <string name="tab_more">More</string>
     <string name="server_profile_count_zero">0 saved configurations</string>
     <string name="server_profile_count">%1$d saved configurations</string>
+    <string name="group_add">Add group</string>
+    <string name="group_add_title">Add Config Group</string>
+    <string name="group_name_label">Group Name</string>
+    <string name="group_name_required">Enter a group name.</string>
+    <string name="group_name_exists">A group with this name already exists.</string>
+    <string name="group_empty">No configurations in this group</string>
     <string name="empty_profiles_filtered">No servers match the selected filters</string>
     <string name="filter_sort_by">Sort by</string>
     <string name="filter_recently_added">Recently added</string>
