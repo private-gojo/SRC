@@ -74,7 +74,13 @@ class ProfileAdapter(
             name.isSelected = true
             protocol.text = profile.protocol.label
 
-            val pingResult = pingResults[profile.id]
+            val pingResult = pingResults[profile.id] ?: if (profile.pingTested) {
+                when (profile.pingStatus) {
+                    "success" -> PingStatus.SUCCESS to profile.pingLatencyMs
+                    "timeout" -> PingStatus.TIMEOUT to null
+                    else -> PingStatus.ERROR to null
+                }
+            } else null
             if (pingResult == null) {
                 pingBadge.visibility = View.GONE
             } else {
