@@ -91,15 +91,6 @@
                     android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="12sp" />
             </LinearLayout>
-
-            <TextView
-                android:id="@+id/tvPingResult"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:textColor="?attr/colorPrimary"
-                android:textSize="11sp"
-                android:visibility="gone" />
         </LinearLayout>
 
         <ImageButton
@@ -134,31 +125,14 @@
             android:textSize="24sp"
             android:visibility="gone" />
 
-        <LinearLayout
+        <ImageButton
+            android:id="@+id/btnDelete"
             android:layout_width="35dp"
-            android:layout_height="wrap_content"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-
-            <ImageButton
-                android:id="@+id/btnPing"
-                android:layout_width="35dp"
-                android:layout_height="35dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="Ping"
-                android:scaleType="center"
-                android:src="@drawable/ic_nav_speed"
-                app:tint="?attr/colorOnSurfaceVariant" />
-
-            <ImageButton
-                android:id="@+id/btnDelete"
-                android:layout_width="35dp"
-                android:layout_height="35dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/delete"
-                android:scaleType="center"
-                android:src="@drawable/ic_delete"
-                app:tint="?attr/colorOnSurfaceVariant" />
-        </LinearLayout>
+            android:layout_height="35dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/delete"
+            android:scaleType="center"
+            android:src="@drawable/ic_delete"
+            app:tint="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

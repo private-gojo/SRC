@@ -16,19 +16,11 @@ class ProfileAdapter(
     private val onEdit: (Profile) -> Unit,
     private val onShare: (Profile) -> Unit,
     private val onDelete: (Profile) -> Unit,
-    private val onPing: (Profile) -> Unit,
 ) : RecyclerView.Adapter<ProfileAdapter.Holder>() {
 
     private var items: List<Profile> = emptyList()
     private var selectedId: String? = null
     private var gridMode: Boolean = false
-    private val pingingIds = mutableSetOf<String>()
-
-    fun setPingState(profileId: String, pinging: Boolean) {
-        if (pinging) pingingIds.add(profileId) else pingingIds.remove(profileId)
-        val position = items.indexOfFirst { it.id == profileId }
-        if (position >= 0) notifyItemChanged(position)
-    }
 
     fun submit(profiles: List<Profile>, selected: String?, isGrid: Boolean) {
         items = profiles
@@ -58,8 +50,6 @@ class ProfileAdapter(
         private val edit: ImageButton = view.findViewById(R.id.btnEdit)
         private val share: ImageButton = view.findViewById(R.id.btnShare)
         private val delete: ImageButton = view.findViewById(R.id.btnDelete)
-        private val ping: ImageButton = view.findViewById(R.id.btnPing)
-        private val pingResult: TextView = view.findViewById(R.id.tvPingResult)
         private val more: TextView = view.findViewById(R.id.btnMore)
 
         fun bind(profile: Profile, isGrid: Boolean) {
@@ -120,34 +110,6 @@ class ProfileAdapter(
             }
             card.setCardBackgroundColor(cardColor)
             protocol.setTextColor(AppearancePrefs.accessibleAccent(context, cardColor))
-
-            val pinging = profile.id in pingingIds
-            pingResult.text = when {
-                pinging -> "Pinging…"
-                !profile.pingTested -> ""
-                profile.pingLatencyMs != null -> "${profile.pingLatencyMs} ms"
-                else -> "Timeout"
-            }
-            pingResult.visibility = if (pingResult.text.isNullOrEmpty()) View.GONE else View.VISIBLE
-            pingResult.setTextColor(
-                when {
-                    pinging -> com.google.android.material.color.MaterialColors.getColor(
-                        context,
-                        com.google.android.material.R.attr.colorOnSurfaceVariant,
-                        ContextCompat.getColor(context, R.color.text_dim),
-                    )
-                    profile.pingLatencyMs == null -> com.google.android.material.color.MaterialColors.getColor(
-                        context,
-                        com.google.android.material.R.attr.colorError,
-                        ContextCompat.getColor(context, R.color.error),
-                    )
-                    else -> AppearancePrefs.accentColor(context)
-                },
-            )
-            ping.isEnabled = !pinging
-            ping.alpha = if (pinging) 0.5f else 1f
-            ping.contentDescription = "Ping ${profile.name}"
-            ping.setOnClickListener { onPing(profile) }
 
             card.setOnClickListener { onSelect(profile) }
             val isLocked = profile.isRrLocked

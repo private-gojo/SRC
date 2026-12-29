@@ -28,8 +28,6 @@ class EditProfileActivity : AppCompatActivity() {
     private var rrExpiryEpochMs: Long = 0L
     private var rrNotesHtml: String = ""
     private var subscriptionManaged: Boolean = false
-    private var pingTested: Boolean = false
-    private var pingLatencyMs: Long? = null
 
     private lateinit var toolbar: MaterialToolbar
     private lateinit var scroll: ScrollView
@@ -109,8 +107,6 @@ class EditProfileActivity : AppCompatActivity() {
         editingGroupId = existing?.groupId ?: intent.getStringExtra(EXTRA_GROUP_ID) ?: ProfileGroupStore.DEFAULT_ID
         importedConfig = existing?.importedConfig
         subscriptionManaged = existing?.subscriptionManaged == true
-        pingTested = existing?.pingTested == true
-        pingLatencyMs = existing?.pingLatencyMs
         rrBlobBase64 = existing?.rrBlobBase64.orEmpty()
         rrLockServer = existing?.rrLockServer == true
         rrLockPayload = existing?.rrLockPayload == true
@@ -588,8 +584,6 @@ class EditProfileActivity : AppCompatActivity() {
             rrExpiryEpochMs = rrExpiryEpochMs,
             rrNotesHtml = rrNotesHtml,
             subscriptionManaged = subscriptionManaged,
-            pingTested = pingTested,
-            pingLatencyMs = pingLatencyMs,
         )
         store.upsert(profile)
         if (store.selectedId() == null) store.select(profile.id)
