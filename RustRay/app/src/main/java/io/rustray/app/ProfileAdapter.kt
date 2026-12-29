@@ -26,7 +26,9 @@ class ProfileAdapter(
     enum class PingStatus { SUCCESS, TIMEOUT, ERROR }
 
     fun setPingResult(profileId: String, status: PingStatus, latencyMs: Long? = null) {
-        pingResults[profileId] = status to latencyMs
+        val result = status to latencyMs
+        if (pingResults[profileId] == result) return
+        pingResults[profileId] = result
         val position = items.indexOfFirst { it.id == profileId }
         if (position >= 0) notifyItemChanged(position)
     }
