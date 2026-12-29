@@ -57,7 +57,6 @@ enum class Security(val wire: String, val label: String) {
 
 data class Profile(
     val id: String = UUID.randomUUID().toString(),
-    val groupId: String = ProfileGroupStore.DEFAULT_ID,
     val name: String,
     val protocol: Protocol,
     val server: String,
@@ -92,6 +91,7 @@ data class Profile(
     val rrLockPayload: Boolean = false,
     val rrExpiryEpochMs: Long = 0L,
     val rrNotesHtml: String = "",
+    val groupId: String = ProfileGroupStore.DEFAULT_ID,
 ) {
     val isRrLocked: Boolean get() = rrLockServer || rrLockPayload
     fun isExpired(nowMs: Long = System.currentTimeMillis()): Boolean =
