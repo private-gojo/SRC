@@ -27,13 +27,20 @@
             android:singleLine="true" />
     </com.google.android.material.textfield.TextInputLayout>
 
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="4dp"
+        android:text="@string/group_subscription_label"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:textSize="14sp" />
+
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/tilGroupSubscription"
         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:hint="@string/group_subscription_label">
+        android:layout_height="wrap_content">
 
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/etGroupSubscription"
