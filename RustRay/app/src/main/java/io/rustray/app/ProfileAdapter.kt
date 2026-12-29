@@ -1,6 +1,8 @@
 package io.rustray.app
 
 import android.view.LayoutInflater
+import android.view.Menu
+import androidx.appcompat.widget.PopupMenu
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
@@ -18,10 +20,12 @@ class ProfileAdapter(
 
     private var items: List<Profile> = emptyList()
     private var selectedId: String? = null
+    private var gridMode: Boolean = false
 
-    fun submit(profiles: List<Profile>, selected: String?) {
+    fun submit(profiles: List<Profile>, selected: String?, isGrid: Boolean) {
         items = profiles
         selectedId = selected
+        gridMode = isGrid
         notifyDataSetChanged()
     }
 
@@ -34,7 +38,7 @@ class ProfileAdapter(
     override fun getItemCount(): Int = items.size
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
-        holder.bind(items[position])
+        holder.bind(items[position], gridMode)
     }
 
     inner class Holder(view: View) : RecyclerView.ViewHolder(view) {
@@ -46,13 +50,18 @@ class ProfileAdapter(
         private val edit: ImageButton = view.findViewById(R.id.btnEdit)
         private val share: ImageButton = view.findViewById(R.id.btnShare)
         private val delete: ImageButton = view.findViewById(R.id.btnDelete)
+        private val more: TextView = view.findViewById(R.id.btnMore)
 
-        fun bind(profile: Profile) {
+        fun bind(profile: Profile, isGrid: Boolean) {
             val context = itemView.context
             val isSelected = profile.id == selectedId
             val expired = profile.isExpired()
 
             name.text = profile.name
+            name.isSingleLine = true
+            name.ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
+            name.marqueeRepeatLimit = -1
+            name.isSelected = true
             protocol.text = profile.protocol.label
 
             subtitle.text = when {
@@ -104,13 +113,34 @@ class ProfileAdapter(
 
             card.setOnClickListener { onSelect(profile) }
             val isLocked = profile.isRrLocked
-            edit.visibility = if (isLocked) View.GONE else View.VISIBLE
-            share.visibility = if (isLocked) View.GONE else View.VISIBLE
+            edit.visibility = if (!isGrid && !isLocked) View.VISIBLE else View.GONE
+            share.visibility = if (!isGrid && !isLocked) View.VISIBLE else View.GONE
+            delete.visibility = if (isGrid) View.GONE else View.VISIBLE
+            more.visibility = if (isGrid) View.VISIBLE else View.GONE
+
             if (!isLocked) {
                 edit.setOnClickListener { onEdit(profile) }
                 share.setOnClickListener { onShare(profile) }
             }
             delete.setOnClickListener { onDelete(profile) }
+            more.setOnClickListener {
+                val popup = PopupMenu(context, more)
+                if (!isLocked) {
+                    popup.menu.add(Menu.NONE, 1, 0, R.string.profile_action_edit)
+                    popup.menu.add(Menu.NONE, 2, 1, R.string.share)
+                }
+                popup.menu.add(Menu.NONE, 3, 2, R.string.delete)
+                popup.setOnMenuItemClickListener { item ->
+                    when (item.itemId) {
+                        1 -> onEdit(profile)
+                        2 -> onShare(profile)
+                        3 -> onDelete(profile)
+                        else -> return@setOnMenuItemClickListener false
+                    }
+                    true
+                }
+                popup.show()
+            }
         }
     }
 }
