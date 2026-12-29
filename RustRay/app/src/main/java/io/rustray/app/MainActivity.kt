@@ -718,7 +718,7 @@ class MainActivity : AppCompatActivity() {
 
         val progress = ProgressDialog(this).apply {
             setTitle(title)
-            setMessage("Pinging 0/\${profiles.size}...")
+            setMessage("Pinging 0/${profiles.size}...")
             setCancelable(false)
             show()
         }
@@ -735,7 +735,7 @@ class MainActivity : AppCompatActivity() {
                 runCatching { completion.take().get() }.getOrNull()?.let(results::add)
                 runOnUiThread {
                     if (!isFinishing) {
-                        progress.setMessage("Pinging \${index + 1}/\${profiles.size}...")
+                        progress.setMessage("Pinging ${index + 1}/${profiles.size}...")
                     }
                 }
             }
@@ -748,8 +748,8 @@ class MainActivity : AppCompatActivity() {
                 }
                 progress.dismiss()
                 val ordered = results.sortedWith(compareBy { it.second ?: Long.MAX_VALUE })
-                val message = ordered.joinToString("\\n") { (profile, latency) ->
-                    "\${profile.name}: \${latency?.let { "\${it} ms" } ?: "Timeout"}"
+                val message = ordered.joinToString("\n") { (profile, latency) ->
+                    "${profile.name}: ${latency?.let { "${it} ms" } ?: "Timeout"}"
                 }
                 AlertDialog.Builder(this)
                     .setTitle("Ping results")
