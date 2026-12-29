@@ -66,6 +66,74 @@ class ProfileStore(context: Context) {
         save(profiles)
     }
 
+    @Synchronized
+    fun replaceSubscriptionProfiles(
+        groupId: String,
+        incomingProfiles: List<Profile>,
+        protectedProfileId: String?,
+    ): Int {
+        require(groupId.isNotBlank()) { "Invalid group" }
+        require(incomingProfiles.isNotEmpty()) { "Subscription contains no valid profiles" }
+
+        val current = load()
+        val managed = current.filter { it.groupId == groupId && it.subscriptionManaged }
+        val protected = managed.firstOrNull { it.id == protectedProfileId }
+        val usedOldIds = mutableSetOf<String>()
+        val usedKeys = mutableSetOf<String>()
+        val refreshed = mutableListOf<Profile>()
+
+        for (incoming in incomingProfiles) {
+            val key = subscriptionIdentity(incoming)
+            if (!usedKeys.add(key)) continue
+            val match = managed.firstOrNull {
+                it.id !in usedOldIds && subscriptionIdentity(it) == key
+            }
+            if (match != null) {
+                usedOldIds.add(match.id)
+                if (match.id == protectedProfileId) continue
+                refreshed += incoming.copy(
+                    id = match.id,
+                    groupId = groupId,
+                    subscriptionManaged = true,
+                )
+            } else {
+                refreshed += incoming.copy(
+                    groupId = groupId,
+                    subscriptionManaged = true,
+                )
+            }
+        }
+
+        val replacement = buildList {
+            addAll(current.filterNot { it.groupId == groupId && it.subscriptionManaged })
+            addAll(refreshed)
+            if (protected != null && none { it.id == protected.id }) add(protected)
+        }
+        save(replacement)
+
+        val selected = selectedId()
+        if (selected != null && replacement.none { it.id == selected }) {
+            select(replacement.firstOrNull()?.id)
+        }
+        return refreshed.size + if (protected != null && refreshed.none { it.id == protected.id }) 1 else 0
+    }
+
+    private fun subscriptionIdentity(profile: Profile): String = listOf(
+        profile.protocol.wire,
+        profile.server.lowercase(),
+        profile.port.toString(),
+        profile.credential,
+        profile.sshUsername,
+        profile.sshTransport.wire,
+        profile.network.wire,
+        profile.security.wire,
+        profile.sni.lowercase(),
+        profile.host.lowercase(),
+        profile.path,
+        profile.serviceName,
+        profile.flow,
+    ).joinToString("|")
+
     fun delete(id: String) {
         val profiles = load()
         profiles.removeAll { it.id == id }
