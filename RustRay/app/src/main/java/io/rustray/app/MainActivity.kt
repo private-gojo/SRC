@@ -522,10 +522,12 @@ class MainActivity : AppCompatActivity() {
             .setMessage(getString(R.string.group_delete_message, group.name))
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.delete) { _, _ ->
-                val profiles = store.load()
-                store.save(profiles.map {
-                    if (it.groupId == group.id) it.copy(groupId = ProfileGroupStore.DEFAULT_ID) else it
-                })
+                val remainingProfiles = store.load().filterNot { it.groupId == group.id }
+                store.save(remainingProfiles)
+                val selectedId = store.selectedId()
+                if (selectedId != null && remainingProfiles.none { it.id == selectedId }) {
+                    store.select(remainingProfiles.firstOrNull()?.id)
+                }
                 groupStore.remove(group.id)
                 activeGroupId = ProfileGroupStore.DEFAULT_ID
                 groupStore.select(activeGroupId)
