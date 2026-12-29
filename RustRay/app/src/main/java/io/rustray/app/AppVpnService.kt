@@ -605,7 +605,7 @@ class AppVpnService : XrayVpnService() {
         withDisconnect: Boolean,
     ): Notification {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_shield)
+            .setSmallIcon(R.drawable.ic_stat_rustray)
             .setContentTitle(title)
             .setContentText(text)
             .setColor(AppearancePrefs.accentColor(this))
