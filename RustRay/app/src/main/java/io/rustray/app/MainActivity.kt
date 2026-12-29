@@ -148,10 +148,10 @@ class MainActivity : AppCompatActivity() {
         recycler.layoutManager = LinearLayoutManager(this)
         recycler.adapter = adapter
 
-        setupBottomNavigation()
         setupRoutingPage()
         setupMorePage()
         toolbar.inflateMenu(R.menu.main)
+        setupBottomNavigation()
         applyMainAppearance()
         AppearancePrefs.applySystemBars(this)
         toolbar.setOnMenuItemClickListener { item ->
@@ -268,6 +268,7 @@ class MainActivity : AppCompatActivity() {
             true
         }
         bottomNavigation.selectedItemId = R.id.nav_home
+        showPage(R.id.nav_home)
     }
 
     private fun showPage(pageId: Int) {
