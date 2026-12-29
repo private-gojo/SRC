@@ -506,7 +506,9 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 setOnLongClickListener {
-                    showEditGroupDialog(group)
+                    if (group.id != ProfileGroupStore.DEFAULT_ID) {
+                        showEditGroupDialog(group)
+                    }
                     true
                 }
             }
