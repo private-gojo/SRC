@@ -42,6 +42,15 @@
     <string name="tab_more">More</string>
     <string name="server_profile_count_zero">0 saved configurations</string>
     <string name="server_profile_count">%1$d saved configurations</string>
+    <string name="empty_profiles_filtered">No servers match the selected filters</string>
+    <string name="filter_sort_by">Sort by</string>
+    <string name="filter_recently_added">Recently added</string>
+    <string name="filter_name_az">Name (A–Z)</string>
+    <string name="filter_name_za">Name (Z–A)</string>
+    <string name="filter_protocol">Protocol</string>
+    <string name="filter_status">Status</string>
+    <string name="filter_all">All</string>
+    <string name="filter_reset">Reset filters</string>
     <string name="usage_not_ready">Usage monitoring</string>
     <string name="usage_not_ready_desc">Traffic monitoring and data usage statistics will be available here in a future update.</string>
     <string name="more_settings_desc">Connection, DNS, app filtering and advanced options</string>
