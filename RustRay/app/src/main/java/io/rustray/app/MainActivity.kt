@@ -456,6 +456,92 @@ class MainActivity : AppCompatActivity() {
         container.addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
     }
 
+    private fun renderGroups() {
+        groupsContainer.removeAllViews()
+        val groups = groupStore.load()
+        if (groups.none { it.id == activeGroupId }) {
+            activeGroupId = ProfileGroupStore.DEFAULT_ID
+            groupStore.select(activeGroupId)
+        }
+        groups.forEach { group ->
+            val active = group.id == activeGroupId
+            val button = MaterialButton(this).apply {
+                text = group.name
+                isAllCaps = false
+                textSize = 12f
+                insetTop = 0
+                insetBottom = 0
+                cornerRadius = dp(18)
+                setPadding(dp(14), 0, dp(14), 0)
+                backgroundTintList = ColorStateList.valueOf(
+                    if (active) AppearancePrefs.accentColor(this@MainActivity)
+                    else com.google.android.material.color.MaterialColors.getColor(
+                        this@MainActivity,
+                        com.google.android.material.R.attr.colorSurfaceVariant,
+                        ContextCompat.getColor(this@MainActivity, R.color.surface),
+                    ),
+                )
+                setTextColor(
+                    if (active) AppearancePrefs.contrastForeground(AppearancePrefs.accentColor(this@MainActivity))
+                    else com.google.android.material.color.MaterialColors.getColor(
+                        this@MainActivity,
+                        com.google.android.material.R.attr.colorOnSurfaceVariant,
+                        ContextCompat.getColor(this@MainActivity, R.color.text_dim),
+                    ),
+                )
+                setOnClickListener {
+                    activeGroupId = group.id
+                    groupStore.select(group.id)
+                    recycler.scrollToPosition(0)
+                    refreshProfiles()
+                }
+            }
+            groupsContainer.addView(button, LinearLayout.LayoutParams(-2, dp(36)).apply {
+                marginEnd = dp(8)
+            })
+        }
+    }
+
+    private fun showAddGroupDialog() {
+        val input = TextInputEditText(this).apply {
+            hint = getString(R.string.group_name_label)
+            singleLine = true
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(8), dp(24), 0)
+            addView(input, LinearLayout.LayoutParams(-1, -2))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.group_add_title)
+            .setView(container)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.done, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = input.text?.toString()?.trim().orEmpty()
+                when {
+                    name.isBlank() -> input.error = getString(R.string.group_name_required)
+                    groupStore.load().any { it.name.equals(name, true) } ->
+                        input.error = getString(R.string.group_name_exists)
+                    else -> {
+                        val group = groupStore.add(name)
+                        if (group != null) {
+                            activeGroupId = group.id
+                            groupStore.select(group.id)
+                            refreshProfiles()
+                            dialog.dismiss()
+                        }
+                    }
+                }
+            }
+        }
+        dialog.show()
+        AppearanceStyler.applyDialog(dialog, this)
+    }
+
     private fun showMainOverflow() {
         val popup = PopupMenu(this, toolbar.findViewById<View>(R.id.action_more) ?: toolbar)
         val menu = popup.menu
