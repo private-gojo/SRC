@@ -518,7 +518,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle(R.string.group_add_title)
             .setView(container)
             .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.done, null)
+            .setPositiveButton(R.string.save, null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
