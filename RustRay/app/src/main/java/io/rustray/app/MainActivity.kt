@@ -22,7 +22,6 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import android.app.DatePickerDialog
-import android.app.ProgressDialog
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.text.method.LinkMovementMethod
@@ -34,11 +33,6 @@ import androidx.core.content.FileProvider
 import androidx.core.text.HtmlCompat
 import com.google.android.material.textfield.TextInputEditText
 import java.io.File
-import java.net.InetSocketAddress
-import java.net.Socket
-import java.util.concurrent.Callable
-import java.util.concurrent.ExecutorCompletionService
-import java.util.concurrent.Executors
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -112,6 +106,7 @@ class MainActivity : AppCompatActivity() {
     private val ticker = object : Runnable {
         override fun run() {
             refreshUi()
+            syncPingResults()
             handler.postDelayed(this, 1000)
         }
     }
@@ -663,6 +658,7 @@ class MainActivity : AppCompatActivity() {
         val pingMenu = menu.addSubMenu("Ping tool")
         pingMenu.add(Menu.NONE, 2021, 0, "Ping current group")
         pingMenu.add(Menu.NONE, 2022, 1, "Ping current selected")
+        pingMenu.add(Menu.NONE, 2023, 2, "Stop ping").isEnabled = PingManager.isRunning()
         menu.add(Menu.NONE, 2031, 3, "Find selected")
         if (groupStore.load().firstOrNull { it.id == activeGroupId }?.subscriptionUrl?.isNotBlank() == true) {
             menu.add(Menu.NONE, 2041, 4, R.string.group_update_subscription)
@@ -688,15 +684,13 @@ class MainActivity : AppCompatActivity() {
                     profileSort = ProfileSort.PROTOCOL
                     refreshProfiles()
                 }
-                2021 -> startPing(
-                    cachedProfiles.filter { it.groupId == activeGroupId },
-                    "Ping current group",
-                )
+                2021 -> startPing(cachedProfiles.filter { it.groupId == activeGroupId })
                 2022 -> {
                     val target = selected?.takeIf { it.groupId == activeGroupId }
                     if (target == null) toast(getString(R.string.no_profile_selected))
-                    else startPing(listOf(target), "Ping current selected")
+                    else startPing(listOf(target))
                 }
+                2023 -> stopPing()
                 2031 -> findSelectedProfile()
                 2041 -> {
                     groupStore.load().firstOrNull { it.id == activeGroupId }
@@ -710,74 +704,30 @@ class MainActivity : AppCompatActivity() {
         popup.show()
     }
 
-    private fun startPing(profiles: List<Profile>, title: String) {
+    private fun startPing(profiles: List<Profile>) {
         if (profiles.isEmpty()) {
             toast(getString(R.string.empty_profiles))
             return
         }
-
-        val executor = Executors.newFixedThreadPool(minOf(8, profiles.size))
-        val completion = ExecutorCompletionService<Pair<Profile, PingResult>>(executor)
-
-        profiles.forEach { profile ->
-            completion.submit(Callable { profile to pingTcp(profile) })
-        }
-
-        Thread {
-            repeat(profiles.size) {
-                val result = runCatching { completion.take().get() }.getOrNull() ?: return@repeat
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed) {
-                        val (profile, ping) = result
-                        val status = when (ping) {
-                            is PingResult.Success -> ProfileAdapter.PingStatus.SUCCESS
-                            PingResult.Timeout -> ProfileAdapter.PingStatus.TIMEOUT
-                            PingResult.Error -> ProfileAdapter.PingStatus.ERROR
-                        }
-                        val latencyMs = (ping as? PingResult.Success)?.latencyMs
-                        val statusValue = when (status) {
-                            ProfileAdapter.PingStatus.SUCCESS -> "success"
-                            ProfileAdapter.PingStatus.TIMEOUT -> "timeout"
-                            ProfileAdapter.PingStatus.ERROR -> "error"
-                        }
-                        val latest = store.find(profile.id) ?: profile
-                        store.upsert(
-                            latest.copy(
-                                pingTested = true,
-                                pingStatus = statusValue,
-                                pingLatencyMs = latencyMs,
-                            ),
-                        )
-                        adapter.setPingResult(profile.id, status, latencyMs)
-                    }
-                }
-            }
-            executor.shutdown()
-        }.start()
+        PingManager.start(profiles, store)
+        syncPingResults()
     }
 
-    private sealed class PingResult {
-        data class Success(val latencyMs: Long) : PingResult()
-        data object Timeout : PingResult()
-        data object Error : PingResult()
+    private fun stopPing() {
+        PingManager.stop()
     }
 
-    private fun pingTcp(profile: Profile): PingResult {
-        if (profile.server.isBlank() || profile.port !in 1..65535) return PingResult.Error
-        return try {
-            Socket().use { socket ->
-                AppVpnService.instance?.protect(socket)
-                val startedAt = SystemClock.elapsedRealtime()
-                socket.connect(InetSocketAddress(profile.server, profile.port), PING_TIMEOUT_MS)
-                PingResult.Success(SystemClock.elapsedRealtime() - startedAt)
+    private fun syncPingResults() {
+        if (!::adapter.isInitialized) return
+        PingManager.snapshot().forEach { (profileId, result) ->
+            val status = when (result.status) {
+                PingManager.Status.SUCCESS -> ProfileAdapter.PingStatus.SUCCESS
+                PingManager.Status.TIMEOUT -> ProfileAdapter.PingStatus.TIMEOUT
+                PingManager.Status.ERROR -> ProfileAdapter.PingStatus.ERROR
             }
-        } catch (_: java.net.SocketTimeoutException) {
-            PingResult.Timeout
-        } catch (_: Exception) {
-            PingResult.Error
+            adapter.setPingResult(profileId, status, result.latencyMs)
         }
     }
-
     private fun findSelectedProfile() {
         val targetId = store.selectedId() ?: selected?.id
         val target = cachedProfiles.firstOrNull { it.id == targetId }
@@ -831,6 +781,7 @@ class MainActivity : AppCompatActivity() {
         AppearanceStyler.apply(findViewById(android.R.id.content), this)
         applyMainAppearance()
         refreshProfiles()
+        syncPingResults()
         refreshUi()
         maybeHandleAutoConnect(intent)
         maybeHandleIncomingRr(intent)
