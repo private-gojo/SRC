@@ -57,6 +57,7 @@ enum class Security(val wire: String, val label: String) {
 
 data class Profile(
     val id: String = UUID.randomUUID().toString(),
+    val groupId: String = ProfileGroupStore.DEFAULT_ID,
     val name: String,
     val protocol: Protocol,
     val server: String,
@@ -102,6 +103,7 @@ data class Profile(
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
+        .put("groupId", groupId)
         .put("name", name)
         .put("protocol", protocol.wire)
         .put("server", server)
@@ -140,6 +142,7 @@ data class Profile(
     companion object {
         fun fromJson(json: JSONObject): Profile = Profile(
             id = json.optString("id").ifEmpty { UUID.randomUUID().toString() },
+            groupId = json.optString("groupId", ProfileGroupStore.DEFAULT_ID).ifBlank { ProfileGroupStore.DEFAULT_ID },
             name = json.optString("name"),
             protocol = Protocol.fromWire(json.optString("protocol")),
             server = json.optString("server"),
