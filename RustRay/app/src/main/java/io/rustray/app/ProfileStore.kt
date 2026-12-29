@@ -27,6 +27,7 @@ class ProfileStore(context: Context) {
         }
     }
 
+    @Synchronized
     fun load(): MutableList<Profile> {
         val raw = runCatching {
             if (profilesFile.exists()) profilesFile.readText() else null
@@ -34,14 +35,17 @@ class ProfileStore(context: Context) {
         return Profile.decodeList(raw).toMutableList()
     }
 
+    @Synchronized
     fun save(profiles: List<Profile>) {
         writeAtomic(profilesFile, Profile.encodeList(profiles))
     }
 
+    @Synchronized
     fun selectedId(): String? = runCatching {
         if (selectedFile.exists()) selectedFile.readText().trim().takeIf { it.isNotEmpty() } else null
     }.getOrNull()
 
+    @Synchronized
     fun select(id: String?) {
         if (id.isNullOrBlank()) {
             runCatching { selectedFile.delete() }
@@ -50,15 +54,18 @@ class ProfileStore(context: Context) {
         }
     }
 
+    @Synchronized
     fun find(id: String?): Profile? =
         id?.let { wanted -> load().firstOrNull { it.id == wanted } }
 
+    @Synchronized
     fun selected(): Profile? {
         val profiles = load()
         val id = selectedId()
         return profiles.firstOrNull { it.id == id } ?: profiles.firstOrNull()
     }
 
+    @Synchronized
     fun upsert(profile: Profile) {
         val profiles = load()
         val index = profiles.indexOfFirst { it.id == profile.id }
@@ -66,6 +73,22 @@ class ProfileStore(context: Context) {
         save(profiles)
     }
 
+    @Synchronized
+    fun updatePingResults(results: Map<String, Pair<String, Long?>>) {
+        if (results.isEmpty()) return
+        val profiles = load()
+        var changed = false
+        val updated = profiles.map { profile ->
+            val result = results[profile.id] ?: return@map profile
+            changed = true
+            profile.copy(
+                pingTested = true,
+                pingStatus = result.first,
+                pingLatencyMs = result.second,
+            )
+        }
+        if (changed) save(updated)
+    }
     @Synchronized
     fun replaceSubscriptionProfiles(
         groupId: String,
@@ -134,6 +157,7 @@ class ProfileStore(context: Context) {
         profile.flow,
     ).joinToString("|")
 
+    @Synchronized
     fun delete(id: String) {
         val profiles = load()
         profiles.removeAll { it.id == id }
