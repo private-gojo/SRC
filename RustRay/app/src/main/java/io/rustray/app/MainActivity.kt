@@ -476,11 +476,14 @@ class MainActivity : AppCompatActivity() {
                 maxWidth = minOf(dp(180), (resources.displayMetrics.widthPixels * 0.45f).toInt())
                 minWidth = 0
                 minHeight = 0
+                minimumWidth = 0
+                minimumHeight = 0
                 insetTop = 0
                 insetBottom = 0
                 cornerRadius = dp(15)
-                setPadding(dp(5), 0, dp(5), 0)
-                if (active && group.id != ProfileGroupStore.DEFAULT_ID) {
+                val hasClose = active && group.id != ProfileGroupStore.DEFAULT_ID
+                setPadding(dp(12), 0, if (hasClose) dp(8) else dp(12), 0)
+                if (hasClose) {
                     setIconResource(android.R.drawable.ic_menu_close_clear_cancel)
                     iconGravity = MaterialButton.ICON_GRAVITY_TEXT_END
                     iconSize = dp(12)
