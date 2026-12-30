@@ -565,9 +565,22 @@ class MainActivity : AppCompatActivity() {
         val etName = view.findViewById<TextInputEditText>(R.id.etGroupName)
         val tilSubscription = view.findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.tilGroupSubscription)
         val etSubscription = view.findViewById<TextInputEditText>(R.id.etGroupSubscription)
-        val tvSubscriptionInfo = view.findViewById<TextView>(R.id.tvSubscriptionInfo)
+        val tvSubscriptionInfo = view.findViewById<View>(R.id.tvSubscriptionInfo)
+        val groupProfileDivider = view.findViewById<View>(R.id.groupProfileDivider)
+        val tvGroupProfileCount = view.findViewById<TextView>(R.id.tvGroupProfileCount)
         etName.setText(group?.name.orEmpty())
         etSubscription.setText(group?.subscriptionUrl.orEmpty())
+        val isEditing = group != null
+        groupProfileDivider.visibility = if (isEditing) View.VISIBLE else View.GONE
+        tvGroupProfileCount.visibility = if (isEditing) View.VISIBLE else View.GONE
+        if (group != null) {
+            val profileCount = store.load().count { it.groupId == group.id }
+            tvGroupProfileCount.text = resources.getQuantityString(
+                R.plurals.group_profile_count,
+                profileCount,
+                profileCount,
+            )
+        }
         etSubscription.setOnFocusChangeListener { _, hasFocus ->
             tvSubscriptionInfo.visibility = if (hasFocus) View.VISIBLE else View.GONE
         }
@@ -615,22 +628,6 @@ class MainActivity : AppCompatActivity() {
         }
         dialog.show()
         AppearanceStyler.applyDialog(dialog, this)
-        dialog.window?.setBackgroundDrawable(
-            InsetDrawable(
-                GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(24).toFloat()
-                    setColor(
-                        com.google.android.material.color.MaterialColors.getColor(
-                            this@MainActivity,
-                            com.google.android.material.R.attr.colorSurface,
-                            ContextCompat.getColor(this@MainActivity, R.color.surface),
-                        ),
-                    )
-                },
-                dp(16),
-            ),
-        )
     }
 
     private fun updateSubscription(group: ProfileGroup) {
@@ -1127,71 +1124,44 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showClipboardImportDialog() {
-        val input = TextInputEditText(this).apply {
-            minLines = 3
-            maxLines = 6
-            gravity = android.view.Gravity.TOP
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or
-                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            hint = getString(R.string.clipboard_uri_hint)
-            background = null
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            setText(readClipboardLink().orEmpty())
+        val view = layoutInflater.inflate(R.layout.dialog_clipboard_import, null)
+        AppearanceStyler.apply(view, this)
+        val tilInput = view.findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.tilClipboardLink)
+        val input = view.findViewById<TextInputEditText>(R.id.etClipboardLink)
+        input.setText(readClipboardLink().orEmpty())
+
+        fun updateEndIcon() {
+            val hasText = !input.text.isNullOrEmpty()
+            tilInput.setEndIconDrawable(
+                if (hasText) android.R.drawable.ic_menu_close_clear_cancel
+                else R.drawable.ic_content_paste,
+            )
+            tilInput.setEndIconContentDescription(
+                if (hasText) R.string.clear else R.string.paste,
+            )
         }
-        val inputCard = com.google.android.material.card.MaterialCardView(this).apply {
-            radius = dp(12).toFloat()
-            strokeWidth = dp(1)
-            strokeColor = ContextCompat.getColor(this@MainActivity, R.color.text_dim)
-            setCardBackgroundColor(com.google.android.material.color.MaterialColors.getColor(
-                this@MainActivity,
-                com.google.android.material.R.attr.colorSurface,
-                ContextCompat.getColor(this@MainActivity, R.color.surface),
-            ))
-            addView(input, android.widget.FrameLayout.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-            ))
-        }
-        val label = TextView(this).apply {
-            setText(R.string.clipboard_uri_label)
-            setTextColor(com.google.android.material.color.MaterialColors.getColor(
-                this@MainActivity,
-                com.google.android.material.R.attr.colorOnSurface,
-                ContextCompat.getColor(this@MainActivity, R.color.text),
-            ))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        }
-        val clear = TextView(this).apply {
-            setText(R.string.clear)
-            setTextColor(AppearancePrefs.accessibleAccent(this@MainActivity, inputCard.cardBackgroundColor.defaultColor))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            isClickable = true
-            isFocusable = true
-            setPadding(dp(12), dp(6), 0, dp(6))
-            setOnClickListener {
+        tilInput.setEndIconOnClickListener {
+            if (input.text.isNullOrEmpty()) {
+                input.setText(readClipboardLink().orEmpty())
+                input.setSelection(input.text?.length ?: 0)
+            } else {
                 input.setText("")
-                input.error = null
+                tilInput.error = null
             }
         }
-        val labelRow = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            addView(label, android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(clear)
-        }
-        val container = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(dp(24), dp(8), dp(24), 0)
-            addView(labelRow)
-            addView(inputCard, android.widget.LinearLayout.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(8) })
-        }
+        input.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                updateEndIcon()
+                tilInput.error = null
+            }
+            override fun afterTextChanged(s: android.text.Editable?) = Unit
+        })
+        updateEndIcon()
+
         val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.clipboard_import_title)
-            .setView(container)
+            .setView(view)
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.import_action, null)
             .create()
@@ -1199,9 +1169,9 @@ class MainActivity : AppCompatActivity() {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val link = input.text?.toString()?.trim().orEmpty()
                 if (link.isBlank()) {
-                    input.error = getString(R.string.clipboard_link_required)
+                    tilInput.error = getString(R.string.clipboard_link_required)
                 } else {
-                    input.error = null
+                    tilInput.error = null
                     importLink(link)
                     dialog.dismiss()
                 }
