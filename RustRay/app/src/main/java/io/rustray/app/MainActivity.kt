@@ -798,7 +798,7 @@ class MainActivity : AppCompatActivity() {
             }
             if (!outcome.started) {
                 toast(getString(R.string.empty_profiles))
-                return@requestPingNotificationThen
+                return@requestPingNotificationPermissionThen
             }
             syncPingResults()
         }
