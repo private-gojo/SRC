@@ -251,7 +251,10 @@
     <string name="toolbar_add_profile">Add profile</string>
     <string name="toolbar_clipboard_import">Import from clipboard</string>
     <string name="menu_more">More</string>
-    <string name="menu_add_profile_manually">Add Profile manually</string>
+    <string name="menu_add_vless">VLESS</string>
+    <string name="menu_add_vmess">VMess</string>
+    <string name="menu_add_trojan">Trojan</string>
+    <string name="menu_add_ssh">SSH</string>
     <string name="menu_import_file">Import from File</string>
     <string name="menu_import_qr">Import from QR code</string>
     <string name="menu_add_raw_json">Add Raw config (JSON)</string>
