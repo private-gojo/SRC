@@ -479,7 +479,7 @@ class MainActivity : AppCompatActivity() {
                 insetTop = 0
                 insetBottom = 0
                 cornerRadius = dp(15)
-                setPadding(dp(10), 0, dp(10), 0)
+                setPadding(dp(5), 0, dp(5), 0)
                 if (active && group.id != ProfileGroupStore.DEFAULT_ID) {
                     setIconResource(android.R.drawable.ic_menu_close_clear_cancel)
                     iconGravity = MaterialButton.ICON_GRAVITY_TEXT_END
