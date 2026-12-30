@@ -161,6 +161,7 @@ class MainActivity : AppCompatActivity() {
                     ?: ProfileSort.RECENTLY_ADDED.name,
             )
         }.getOrDefault(ProfileSort.RECENTLY_ADDED)
+        gridView = getPreferences(MODE_PRIVATE).getBoolean(KEY_GRID_VIEW, false)
         clipboardFirstTap = savedInstanceState == null
         getSharedPreferences(PREFS_CLIPBOARD_IMPORT, MODE_PRIVATE).edit()
             .remove("last_imported_clipboard_hash")
@@ -185,7 +186,11 @@ class MainActivity : AppCompatActivity() {
             onShare = { profile -> showExportRrDialog(profile) },
             onDelete = { profile -> confirmDelete(profile) },
         )
-        recycler.layoutManager = LinearLayoutManager(this)
+        recycler.layoutManager = if (gridView) {
+            androidx.recyclerview.widget.GridLayoutManager(this, 2)
+        } else {
+            LinearLayoutManager(this)
+        }
         recycler.adapter = adapter
         btnAddGroup.setOnClickListener { showAddGroupDialog() }
 
@@ -688,17 +693,19 @@ class MainActivity : AppCompatActivity() {
         viewMenu.add(MENU_VIEW_GROUP, 2001, 0, "List")
         viewMenu.add(MENU_VIEW_GROUP, 2002, 1, "Grid")
         viewMenu.setGroupCheckable(MENU_VIEW_GROUP, true, true)
-        viewMenu.findItem(2001).isChecked = !gridView
-        viewMenu.findItem(2002).isChecked = gridView
+        viewMenu.findItem(if (gridView) 2002 else 2001).isChecked = true
 
         val sortMenu = menu.addSubMenu("Sort by")
         sortMenu.add(MENU_SORT_GROUP, 2011, 0, "Created / Position")
         sortMenu.add(MENU_SORT_GROUP, 2012, 1, "Protocol")
         sortMenu.add(MENU_SORT_GROUP, 2013, 2, getString(R.string.filter_ping))
         sortMenu.setGroupCheckable(MENU_SORT_GROUP, true, true)
-        sortMenu.findItem(2011).isChecked = profileSort == ProfileSort.RECENTLY_ADDED
-        sortMenu.findItem(2012).isChecked = profileSort == ProfileSort.PROTOCOL
-        sortMenu.findItem(2013).isChecked = profileSort == ProfileSort.PING
+        val selectedSortId = when (profileSort) {
+            ProfileSort.PROTOCOL -> 2012
+            ProfileSort.PING -> 2013
+            else -> 2011
+        }
+        sortMenu.findItem(selectedSortId).isChecked = true
 
         val pingMenu = menu.addSubMenu("Ping tool")
         pingMenu.add(Menu.NONE, 2021, 0, "Ping current group (real delay)")
@@ -713,12 +720,12 @@ class MainActivity : AppCompatActivity() {
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 2001 -> {
-                    gridView = false
+                    setGridView(false)
                     recycler.layoutManager = LinearLayoutManager(this)
                     refreshProfiles()
                 }
                 2002 -> {
-                    gridView = true
+                    setGridView(true)
                     recycler.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, 2)
                     refreshProfiles()
                 }
@@ -893,6 +900,13 @@ class MainActivity : AppCompatActivity() {
         profileSort = sort
         getPreferences(MODE_PRIVATE).edit()
             .putString(KEY_PROFILE_SORT, sort.name)
+            .apply()
+    }
+
+    private fun setGridView(enabled: Boolean) {
+        gridView = enabled
+        getPreferences(MODE_PRIVATE).edit()
+            .putBoolean(KEY_GRID_VIEW, enabled)
             .apply()
     }
 
@@ -1648,6 +1662,7 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_AUTO_CONNECT = "auto_connect"
         private const val STATE_PENDING_START_ID = "state_pending_start_id"
         private const val KEY_PROFILE_SORT = "profile_sort"
+        private const val KEY_GRID_VIEW = "grid_view"
         private const val PING_TIMEOUT_MS = 3000
         private const val MENU_SORT_GROUP = 100
         private const val MENU_VIEW_GROUP = 103
