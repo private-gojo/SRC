@@ -8,8 +8,6 @@ import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -450,10 +448,10 @@ class MainActivity : AppCompatActivity() {
         logsEmptyState.addView(emptyIcon, LinearLayout.LayoutParams(dp(112), dp(112)))
         logsEmptyState.addView(TextView(this).apply {
             text = getString(R.string.empty_logs)
-            textSize = 16f
+            textSize = 28f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(com.google.android.material.color.MaterialColors.getColor(
-                this@MainActivity, com.google.android.material.R.attr.colorOnSurface,
+                this@MainActivity, com.google.android.material.R.attr.colorOnSurfaceVariant,
                 ContextCompat.getColor(this@MainActivity, R.color.text),
             ))
             gravity = Gravity.CENTER
@@ -490,46 +488,7 @@ class MainActivity : AppCompatActivity() {
             "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"}",
         )
 
-        val connectivity = getSystemService(ConnectivityManager::class.java)
-        val networks = if (connectivity == null) {
-            emptyList()
-        } else {
-            connectivity.allNetworks.mapNotNull { network ->
-                val capabilities = connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
-                if (
-                    !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) ||
-                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-                ) return@mapNotNull null
-                val transport = when {
-                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile"
-                    else -> return@mapNotNull null
-                }
-                val properties = connectivity.getLinkProperties(network) ?: return@mapNotNull null
-                val interfaceName = properties.interfaceName?.takeIf { it.isNotBlank() }
-                    ?: return@mapNotNull null
-                Triple(network, transport, properties to interfaceName)
-            }
-        }
-        val activeNetwork = connectivity?.activeNetwork
-        val selectedNetwork = networks.firstOrNull { it.first == activeNetwork }
-            ?: networks.firstOrNull { it.second == "Wi-Fi" }
-            ?: networks.firstOrNull()
-        if (selectedNetwork == null) {
-            EventLog.info("STARTUP", "Network down")
-            return
-        }
-
-        val properties = selectedNetwork.third.first
-        val interfaceName = selectedNetwork.third.second
-        EventLog.info("STARTUP", "Network up: $interfaceName (${selectedNetwork.second})")
-        val ip = properties.linkAddresses.asSequence()
-            .map { it.address }
-            .firstOrNull { !it.isLoopbackAddress && !it.isLinkLocalAddress }
-            ?.hostAddress?.substringBefore('%') ?: "unknown"
-        val dns = properties.dnsServers.joinToString(", ") { it.hostAddress.substringBefore('%') }
-            .ifBlank { "none" }
-        EventLog.info("STARTUP", "IP: $ip · DNS: $dns")
+        NetworkMonitor.register(applicationContext)
     }
 
     private fun setupMorePage() {
