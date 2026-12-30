@@ -58,6 +58,15 @@ class ScannerActivity : AppCompatActivity() {
     private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val galleryExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val resultFound = AtomicBoolean(false)
+    private val qrReader = MultiFormatReader().apply {
+        setHints(
+            mapOf(
+                DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+                DecodeHintType.TRY_HARDER to true,
+                DecodeHintType.CHARACTER_SET to "UTF-8",
+            ),
+        )
+    }
     private var cameraProvider: ProcessCameraProvider? = null
     private var camera: Camera? = null
     private var scanning = false
@@ -283,20 +292,12 @@ class ScannerActivity : AppCompatActivity() {
         val source = PlanarYUVLuminanceSource(
             bytes, rowStride, height, 0, 0, width, height, false,
         )
-        val reader = MultiFormatReader()
-        reader.setHints(
-            mapOf(
-                DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
-                DecodeHintType.TRY_HARDER to true,
-                DecodeHintType.CHARACTER_SET to "UTF-8",
-            ),
-        )
         return try {
-            reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
+            qrReader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
         } catch (_: Exception) {
             null
         } finally {
-            reader.reset()
+            qrReader.reset()
         }
     }
 
