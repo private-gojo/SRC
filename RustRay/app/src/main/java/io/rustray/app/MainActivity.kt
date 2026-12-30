@@ -8,6 +8,8 @@ import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -27,6 +29,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.text.method.LinkMovementMethod
 import android.widget.CheckBox
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.view.Gravity
 import android.widget.LinearLayout
@@ -65,6 +68,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pageLogs: View
     private lateinit var pageMore: View
     private lateinit var tvLogs: TextView
+    private lateinit var logsEmptyState: LinearLayout
     private lateinit var tvProfileCount: TextView
     private lateinit var groupsContainer: LinearLayout
     private lateinit var btnAddGroup: MaterialButton
@@ -182,6 +186,7 @@ class MainActivity : AppCompatActivity() {
         VpnState.init(this)
         EventLog.init(this)
         EventLog.removeTag("PING")
+        writeStartupInfoOnce()
         VpnState.syncFromDisk(this)
         setContentView(R.layout.activity_main)
         AppearanceStyler.apply(findViewById(android.R.id.content), this)
@@ -221,16 +226,20 @@ class MainActivity : AppCompatActivity() {
                 R.id.action_clipboard_import -> { handleClipboardImportClick(); true }
                 R.id.action_more -> { showMainOverflow(); true }
                 R.id.action_logs_copy -> {
-                    getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
-                        ClipData.newPlainText("RustRay logs", buildLogsText()),
-                    )
-                    toast(getString(R.string.logs_copied))
+                    val logs = buildLogsText()
+                    if (logs.isBlank()) {
+                        toast(getString(R.string.no_logs_to_copy))
+                    } else {
+                        getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                            ClipData.newPlainText("RustRay logs", logs),
+                        )
+                        toast(getString(R.string.logs_copied))
+                    }
                     true
                 }
                 R.id.action_logs_clear -> {
                     EventLog.clear()
-                    EventLog.info("LOGS", "Log history cleared")
-                    tvLogs.text = buildLogsText()
+                    refreshLogsDisplay()
                     toast(getString(R.string.logs_cleared))
                     true
                 }
@@ -359,7 +368,7 @@ class MainActivity : AppCompatActivity() {
         pageLogs.visibility = if (pageId == R.id.nav_logs) View.VISIBLE else View.GONE
         pageUsage.visibility = if (pageId == R.id.nav_usage) View.VISIBLE else View.GONE
         pageMore.visibility = if (pageId == R.id.nav_more) View.VISIBLE else View.GONE
-        if (pageId == R.id.nav_logs) tvLogs.text = buildLogsText()
+        if (pageId == R.id.nav_logs) refreshLogsDisplay()
         toolbar.title = when (pageId) {
             R.id.nav_connect -> getString(R.string.tab_home)
             R.id.nav_servers -> getString(R.string.tab_servers)
@@ -404,8 +413,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupLogsPage() {
-        val content = findViewById<LinearLayout>(R.id.logsContent)
-        content.setPadding(dp(12), dp(8), dp(12), dp(16))
+        val content = findViewById<FrameLayout>(R.id.logsContent)
+        val scroll = ScrollView(this).apply {
+            setPadding(dp(12), dp(8), dp(12), dp(16))
+            clipToPadding = false
+        }
         tvLogs = TextView(this).apply {
             typeface = android.graphics.Typeface.MONOSPACE
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
@@ -416,8 +428,108 @@ class MainActivity : AppCompatActivity() {
                 ContextCompat.getColor(this@MainActivity, R.color.text),
             ))
         }
-        content.addView(tvLogs, LinearLayout.LayoutParams(-1, -2))
-        tvLogs.text = buildLogsText()
+        scroll.addView(tvLogs, ViewGroup.LayoutParams(-1, -2))
+        content.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+
+        logsEmptyState = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(24), dp(24), dp(24))
+        }
+        val emptyIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_delete_sweep_filled)
+            imageTintList = ColorStateList.valueOf(
+                com.google.android.material.color.MaterialColors.getColor(
+                    this@MainActivity,
+                    com.google.android.material.R.attr.colorOnSurfaceVariant,
+                    ContextCompat.getColor(this@MainActivity, R.color.text_dim),
+                ),
+            )
+            contentDescription = null
+        }
+        logsEmptyState.addView(emptyIcon, LinearLayout.LayoutParams(dp(112), dp(112)))
+        logsEmptyState.addView(TextView(this).apply {
+            text = getString(R.string.empty_logs)
+            textSize = 16f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(
+                this@MainActivity, com.google.android.material.R.attr.colorOnSurface,
+                ContextCompat.getColor(this@MainActivity, R.color.text),
+            ))
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
+        content.addView(logsEmptyState, FrameLayout.LayoutParams(-1, -1))
+        refreshLogsDisplay()
+    }
+
+    private fun refreshLogsDisplay() {
+        val logs = buildLogsText()
+        val isEmpty = logs.isBlank()
+        tvLogs.text = logs
+        tvLogs.visibility = if (isEmpty) View.GONE else View.VISIBLE
+        logsEmptyState.visibility = if (isEmpty) View.VISIBLE else View.GONE
+    }
+
+    private fun writeStartupInfoOnce() {
+        synchronized(STARTUP_LOG_LOCK) {
+            if (startupInfoWritten) return
+            startupInfoWritten = true
+        }
+        val packageInfo = packageManager.getPackageInfo(packageName, 0)
+        @Suppress("DEPRECATION")
+        val legacyVersionCode = packageInfo.versionCode
+        val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            packageInfo.longVersionCode
+        } else {
+            legacyVersionCode.toLong()
+        }
+        EventLog.info("STARTUP", "RustRay v${packageInfo.versionName ?: "unknown"} ($versionCode)")
+        EventLog.info("STARTUP", "Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+        EventLog.info(
+            "STARTUP",
+            "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"}",
+        )
+
+        val connectivity = getSystemService(ConnectivityManager::class.java)
+        val networks = if (connectivity == null) {
+            emptyList()
+        } else {
+            connectivity.allNetworks.mapNotNull { network ->
+                val capabilities = connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
+                if (
+                    !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) ||
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                ) return@mapNotNull null
+                val transport = when {
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile"
+                    else -> return@mapNotNull null
+                }
+                val properties = connectivity.getLinkProperties(network) ?: return@mapNotNull null
+                val interfaceName = properties.interfaceName?.takeIf { it.isNotBlank() }
+                    ?: return@mapNotNull null
+                Triple(network, transport, properties to interfaceName)
+            }
+        }
+        val activeNetwork = connectivity?.activeNetwork
+        val selectedNetwork = networks.firstOrNull { it.first == activeNetwork }
+            ?: networks.firstOrNull { it.second == "Wi-Fi" }
+            ?: networks.firstOrNull()
+        if (selectedNetwork == null) {
+            EventLog.info("STARTUP", "Network down")
+            return
+        }
+
+        val properties = selectedNetwork.third.first
+        val interfaceName = selectedNetwork.third.second
+        EventLog.info("STARTUP", "Network up: $interfaceName (${selectedNetwork.second})")
+        val ip = properties.linkAddresses.asSequence()
+            .map { it.address }
+            .firstOrNull { !it.isLoopbackAddress && !it.isLinkLocalAddress }
+            ?.hostAddress?.substringBefore('%') ?: "unknown"
+        val dns = properties.dnsServers.joinToString(", ") { it.hostAddress.substringBefore('%') }
+            .ifBlank { "none" }
+        EventLog.info("STARTUP", "IP: $ip · DNS: $dns")
     }
 
     private fun setupMorePage() {
@@ -1124,7 +1236,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshUi() {
         VpnState.syncFromDisk(this)
-        if (pageLogs.visibility == View.VISIBLE) tvLogs.text = buildLogsText()
+        if (pageLogs.visibility == View.VISIBLE) refreshLogsDisplay()
         val phase = VpnState.phase
         val color = when (phase) {
             VpnPhase.CONNECTED -> AppearancePrefs.accentColor(this)
@@ -1424,18 +1536,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildLogsText(): String {
-        VpnState.syncFromDisk(this)
-        return buildString {
-            append("R U S T R A Y  /  D I A G N O S T I C S\n")
-            append("State: ${VpnState.phase}\n")
-            if (VpnState.profileName.isNotBlank()) append("Profile: ${VpnState.profileName}\n")
-            if (VpnState.server.isNotBlank()) append("Server: ${VpnState.server}\n")
-            VpnState.error?.takeIf { it.isNotBlank() }?.let { append("Error: $it\n") }
-            val sshStats = VpnState.sshStats.ifBlank { RustSshBridge.statsSummary() }
-            if (sshStats.isNotBlank()) append("\nSSH BRIDGE\n$sshStats\n")
-            append("\nEVENT HISTORY\n")
-            append(EventLog.dump())
-        }
+        val raw = EventLog.dump()
+        if (raw.isBlank() || raw == "No events yet.") return ""
+        val entryPattern = Regex(
+            """^\d{4}-\d{2}-\d{2} (\d{2}:\d{2}:\d{2})\.\d{3}\s+(INFO|WARN|ERROR|DEBUG|VERBOSE)\s+\[[^]]+\]\s?(.*)$""",
+        )
+        return raw.lineSequence().joinToString("\n") { line ->
+            val match = entryPattern.matchEntire(line) ?: return@joinToString line
+            val level = match.groupValues[2]
+            val prefix = if (level == "WARN" || level == "ERROR") "$level " else ""
+            "[${match.groupValues[1]}] $prefix${match.groupValues[3]}"
+        }.trimEnd()
     }
 
     private fun toast(message: String) {
@@ -1633,6 +1744,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private val STARTUP_LOG_LOCK = Any()
+        @Volatile private var startupInfoWritten = false
         private const val PREFS_CLIPBOARD_IMPORT = "clipboard_import"
         private const val KEY_INSTANT_IMPORT = "instant_import"
         const val EXTRA_AUTO_CONNECT = "auto_connect"
