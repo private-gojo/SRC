@@ -470,15 +470,21 @@ class MainActivity : AppCompatActivity() {
             val button = MaterialButton(this).apply {
                 text = group.name
                 isAllCaps = false
-                textSize = 12f
+                textSize = 11f
+                isSingleLine = true
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                maxWidth = minOf(dp(180), (resources.displayMetrics.widthPixels * 0.45f).toInt())
+                minWidth = 0
+                minHeight = 0
                 insetTop = 0
                 insetBottom = 0
-                cornerRadius = dp(18)
-                setPadding(dp(14), 0, dp(14), 0)
+                cornerRadius = dp(15)
+                setPadding(dp(10), 0, dp(10), 0)
                 if (active && group.id != ProfileGroupStore.DEFAULT_ID) {
                     setIconResource(android.R.drawable.ic_menu_close_clear_cancel)
                     iconGravity = MaterialButton.ICON_GRAVITY_TEXT_END
-                    iconPadding = dp(6)
+                    iconSize = dp(12)
+                    iconPadding = dp(4)
                 }
                 backgroundTintList = ColorStateList.valueOf(
                     if (active) AppearancePrefs.accentColor(this@MainActivity)
@@ -513,7 +519,7 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
             }
-            groupsContainer.addView(button, LinearLayout.LayoutParams(-2, dp(36)).apply {
+            groupsContainer.addView(button, LinearLayout.LayoutParams(-2, dp(30)).apply {
                 marginEnd = dp(8)
             })
         }
