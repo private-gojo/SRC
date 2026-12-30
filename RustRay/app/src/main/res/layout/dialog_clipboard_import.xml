@@ -9,6 +9,18 @@
     android:paddingEnd="24dp"
     android:paddingBottom="4dp">
 
+    <TextView
+        android:id="@+id/tvClipboardClear"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="end"
+        android:paddingBottom="8dp"
+        android:text="@string/clear"
+        android:textColor="?attr/colorPrimary"
+        android:textSize="14sp"
+        android:clickable="true"
+        android:focusable="true" />
+
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/tilClipboardLink"
         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
@@ -19,18 +31,18 @@
         app:boxCornerRadiusTopEnd="14dp"
         app:boxCornerRadiusBottomStart="14dp"
         app:boxCornerRadiusBottomEnd="14dp"
-        app:expandedHintEnabled="false"
-        app:endIconMode="custom"
-        app:endIconDrawable="@drawable/ic_content_paste"
-        app:endIconTint="?attr/colorOnSurfaceVariant">
+        app:expandedHintEnabled="false">
 
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/etClipboardLink"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:inputType="text|textNoSuggestions"
+            android:layout_height="wrap_content"
+            android:inputType="textMultiLine|textNoSuggestions"
             android:importantForAutofill="no"
-            android:singleLine="true"
+            android:minLines="1"
+            android:maxLines="12"
+            android:gravity="top|start"
             android:hint="@string/clipboard_uri_hint" />
     </com.google.android.material.textfield.TextInputLayout>
 </LinearLayout>
