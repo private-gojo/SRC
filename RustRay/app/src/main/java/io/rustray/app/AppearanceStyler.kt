@@ -3,6 +3,8 @@ package io.rustray.app
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CompoundButton
@@ -22,6 +24,16 @@ object AppearanceStyler {
             context,
             com.google.android.material.R.attr.colorSurface,
             ContextCompat.getColor(context, R.color.surface),
+        )
+        dialog.window?.setBackgroundDrawable(
+            InsetDrawable(
+                GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 24f * context.resources.displayMetrics.density
+                    setColor(surface)
+                },
+                (16f * context.resources.displayMetrics.density).toInt(),
+            ),
         )
         val accent = AppearancePrefs.accessibleAccent(context, surface)
         val onSurface = com.google.android.material.color.MaterialColors.getColor(
