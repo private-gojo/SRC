@@ -1257,10 +1257,7 @@ class MainActivity : AppCompatActivity() {
                 when (item.itemId) {
                     R.id.action_add_manual -> { openEditor(null); true }
                     R.id.action_import_file -> { openRrLauncher.launch(arrayOf("*/*")); true }
-                    R.id.action_import_qr -> {
-                        showComingSoonDialog(R.string.menu_import_qr, R.string.placeholder_qr_message)
-                        true
-                    }
+                    R.id.action_import_qr -> { launchScanner(); true }
                     R.id.action_add_raw_json -> {
                         showComingSoonDialog(R.string.menu_add_raw_json, R.string.placeholder_raw_json_message)
                         true
@@ -1376,15 +1373,6 @@ class MainActivity : AppCompatActivity() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
-    private fun importFromClipboard() {
-        val link = readClipboardLink()
-        if (link == null) {
-            toast(getString(R.string.toast_clipboard_no_link))
-            return
-        }
-        importLink(link)
-    }
-
     private fun readClipboardLink(): String? {
         val clipboard = getSystemService(ClipboardManager::class.java) ?: return null
         val clip = clipboard.primaryClip ?: return null
@@ -1477,33 +1465,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-
-    private fun showImportChooser() {
-        val options = arrayOf(
-            getString(R.string.import_from_clipboard),
-            getString(R.string.import_rr_file),
-            getString(R.string.import_scan_qr),
-            getString(R.string.import_qr_from_image),
-        )
-        val adapter = object : ArrayAdapter<String>(
-            this,
-            android.R.layout.simple_list_item_1,
-            options,
-        ) {
-            override fun isEnabled(position: Int): Boolean = position in options.indices
-        }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.import_chooser_title)
-            .setAdapter(adapter) { _, which ->
-                when (which) {
-                    0 -> importFromClipboard()
-                    1 -> openRrLauncher.launch(arrayOf("*/*"))
-                    2 -> launchScanner()
-                    3 -> launchScanner(openGallery = true)
-                }
-            }
-            .show().also { AppearanceStyler.applyDialog(it, this) }
-    }
 
     private fun maybeHandleIncomingRr(intent: Intent?) {
         val uri = intent?.data ?: return
