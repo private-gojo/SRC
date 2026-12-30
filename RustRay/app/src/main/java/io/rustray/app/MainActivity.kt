@@ -1034,11 +1034,12 @@ class MainActivity : AppCompatActivity() {
         refreshUi()
     }
 
-    private fun openEditor(profile: Profile?) {
+    private fun openEditor(profile: Profile?, protocol: Protocol? = null) {
         startActivity(
             Intent(this, EditProfileActivity::class.java).apply {
                 profile?.let { putExtra(EditProfileActivity.EXTRA_PROFILE_ID, it.id) }
                 putExtra(EditProfileActivity.EXTRA_GROUP_ID, activeGroupId)
+                protocol?.let { putExtra(EditProfileActivity.EXTRA_PROTOCOL, it.name) }
             },
         )
     }
@@ -1258,7 +1259,10 @@ class MainActivity : AppCompatActivity() {
             menuInflater.inflate(R.menu.add_profile, menu)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
-                    R.id.action_add_manual -> { openEditor(null); true }
+                    R.id.action_add_vless -> { openEditor(null, Protocol.VLESS); true }
+                    R.id.action_add_vmess -> { openEditor(null, Protocol.VMESS); true }
+                    R.id.action_add_trojan -> { openEditor(null, Protocol.TROJAN); true }
+                    R.id.action_add_ssh -> { openEditor(null, Protocol.SSH); true }
                     R.id.action_add_raw_json -> {
                         showComingSoonDialog(R.string.menu_add_raw_json, R.string.placeholder_raw_json_message)
                         true
