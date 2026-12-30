@@ -19,6 +19,7 @@
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:background="@android:color/transparent"
+            android:theme="@style/ThemeOverlay.RustRay.DenseBar"
             android:title="@string/tab_home"
             android:titleTextColor="?attr/colorOnSurface"
             app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge" />
