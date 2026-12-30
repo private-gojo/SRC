@@ -156,8 +156,9 @@ class ScannerActivity : AppCompatActivity() {
             FrameLayout.LayoutParams.WRAP_CONTENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.CENTER,
-        ).apply { topMargin = dp(274) }
+        )
         previewContainer.addView(scanHint, scanHintParams)
+        scanHint.translationY = dp(149).toFloat()
 
         idleOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
