@@ -33,6 +33,12 @@ class ProfileAdapter(
         if (position >= 0) notifyItemChanged(position)
     }
 
+    fun clearPingResult(profileId: String) {
+        if (pingResults.remove(profileId) == null) return
+        val position = items.indexOfFirst { it.id == profileId }
+        if (position >= 0) notifyItemChanged(position)
+    }
+
     fun submit(profiles: List<Profile>, selected: String?, isGrid: Boolean) {
         items = profiles
         selectedId = selected

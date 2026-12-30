@@ -680,9 +680,10 @@ class MainActivity : AppCompatActivity() {
         sortMenu.findItem(2013).isChecked = profileSort == ProfileSort.PING
 
         val pingMenu = menu.addSubMenu("Ping tool")
-        pingMenu.add(Menu.NONE, 2021, 0, "Ping current group")
-        pingMenu.add(Menu.NONE, 2022, 1, "Ping current selected")
-        pingMenu.add(Menu.NONE, 2023, 2, "Stop ping").isEnabled = PingManager.isRunning()
+        pingMenu.add(Menu.NONE, 2021, 0, "Ping current group (real delay)")
+        pingMenu.add(Menu.NONE, 2022, 1, "Ping real delay (selected)")
+        pingMenu.add(Menu.NONE, 2023, 2, "Ping TCP only (selected)")
+        pingMenu.add(Menu.NONE, 2024, 3, "Stop ping").isEnabled = PingManager.isRunning()
         menu.add(Menu.NONE, 2031, 3, "Find selected")
         if (groupStore.load().firstOrNull { it.id == activeGroupId }?.subscriptionUrl?.isNotBlank() == true) {
             menu.add(Menu.NONE, 2041, 4, R.string.group_update_subscription)
@@ -712,13 +713,18 @@ class MainActivity : AppCompatActivity() {
                     profileSort = ProfileSort.PING
                     refreshProfiles()
                 }
-                2021 -> startPing(cachedProfiles.filter { it.groupId == activeGroupId })
+                2021 -> startRealDelay(cachedProfiles.filter { it.groupId == activeGroupId })
                 2022 -> {
                     val target = selected?.takeIf { it.groupId == activeGroupId }
                     if (target == null) toast(getString(R.string.no_profile_selected))
-                    else startPing(listOf(target))
+                    else startRealDelay(listOf(target))
                 }
-                2023 -> stopPing()
+                2023 -> {
+                    val target = selected?.takeIf { it.groupId == activeGroupId }
+                    if (target == null) toast(getString(R.string.no_profile_selected))
+                    else startTcpPing(listOf(target))
+                }
+                2024 -> stopPing()
                 2031 -> findSelectedProfile()
                 2041 -> {
                     groupStore.load().firstOrNull { it.id == activeGroupId }
@@ -732,12 +738,45 @@ class MainActivity : AppCompatActivity() {
         popup.show()
     }
 
-    private fun startPing(profiles: List<Profile>) {
+    private fun startRealDelay(profiles: List<Profile>) {
         if (profiles.isEmpty()) {
             toast(getString(R.string.empty_profiles))
             return
         }
-        PingManager.start(profiles, store)
+        val outcome = PingManager.startRealDelay(
+            profiles,
+            store,
+            SettingsStore(this).load(),
+        ) { skippedIds ->
+            runOnUiThread {
+                skippedIds.forEach { adapter.clearPingResult(it) }
+                refreshProfiles()
+                toast(
+                    "Skipped " + skippedIds.size +
+                        " profile(s): SSH and HTTPUpgrade custom payload are not supported.",
+                )
+            }
+        }
+        if (outcome.error != null) {
+            toast(outcome.error)
+            return
+        }
+        if (!outcome.started) {
+            toast(getString(R.string.empty_profiles))
+            return
+        }
+        syncPingResults()
+    }
+
+    private fun startTcpPing(profiles: List<Profile>) {
+        if (profiles.isEmpty()) {
+            toast(getString(R.string.empty_profiles))
+            return
+        }
+        if (!PingManager.startTcpOnly(profiles, store)) {
+            toast("A ping is already running.")
+            return
+        }
         syncPingResults()
     }
 

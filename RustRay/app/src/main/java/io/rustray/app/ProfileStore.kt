@@ -76,18 +76,30 @@ class ProfileStore(context: Context) {
     }
 
     @Synchronized
-    fun updatePingResults(results: Map<String, Pair<String, Long?>>) = locked {
-        if (results.isNotEmpty()) {
+    fun updatePingResults(
+        results: Map<String, Pair<String, Long?>>,
+        clearProfileIds: Set<String> = emptySet(),
+    ) = locked {
+        if (results.isNotEmpty() || clearProfileIds.isNotEmpty()) {
             val profiles = load()
             var changed = false
             val updated = profiles.map { profile ->
-                val result = results[profile.id] ?: return@map profile
-                changed = true
-                profile.copy(
-                    pingTested = true,
-                    pingStatus = result.first,
-                    pingLatencyMs = result.second,
-                )
+                if (profile.id in clearProfileIds) {
+                    changed = true
+                    profile.copy(
+                        pingTested = false,
+                        pingStatus = "",
+                        pingLatencyMs = null,
+                    )
+                } else {
+                    val result = results[profile.id] ?: return@map profile
+                    changed = true
+                    profile.copy(
+                        pingTested = true,
+                        pingStatus = result.first,
+                        pingLatencyMs = result.second,
+                    )
+                }
             }
             if (changed) save(updated)
         }
