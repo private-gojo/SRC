@@ -1127,36 +1127,21 @@ class MainActivity : AppCompatActivity() {
         AppearanceStyler.apply(view, this)
         val tilInput = view.findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.tilClipboardLink)
         val input = view.findViewById<TextInputEditText>(R.id.etClipboardLink)
+        val clear = view.findViewById<TextView>(R.id.tvClipboardClear)
         input.setText(readClipboardLink().orEmpty())
+        input.setSelection(input.text?.length ?: 0)
 
-        fun updateEndIcon() {
-            val hasText = !input.text.isNullOrEmpty()
-            tilInput.setEndIconDrawable(
-                if (hasText) android.R.drawable.ic_menu_close_clear_cancel
-                else R.drawable.ic_content_paste,
-            )
-            tilInput.setEndIconContentDescription(
-                if (hasText) R.string.clear else R.string.clipboard_paste,
-            )
-        }
-        tilInput.setEndIconOnClickListener {
-            if (input.text.isNullOrEmpty()) {
-                input.setText(readClipboardLink().orEmpty())
-                input.setSelection(input.text?.length ?: 0)
-            } else {
-                input.setText("")
-                tilInput.error = null
-            }
+        clear.setOnClickListener {
+            input.text?.clear()
+            tilInput.error = null
         }
         input.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                updateEndIcon()
                 tilInput.error = null
             }
             override fun afterTextChanged(s: android.text.Editable?) = Unit
         })
-        updateEndIcon()
 
         val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.clipboard_import_title)
