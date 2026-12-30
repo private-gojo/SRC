@@ -42,6 +42,10 @@
     <string name="tab_more">More</string>
     <string name="server_profile_count_zero">0 saved configurations</string>
     <string name="server_profile_count">%1$d saved configurations</string>
+    <plurals name="group_profile_count">
+        <item quantity="one">%d config</item>
+        <item quantity="other">%d configs</item>
+    </plurals>
     <string name="group_add">Add group</string>
     <string name="group_add_title">Add Config Group</string>
     <string name="group_name_label">Group Name</string>
@@ -248,6 +252,7 @@
     <string name="menu_add_raw_json">Add Raw config (JSON)</string>
     <string name="clipboard_import_title">Import from clipboard</string>
     <string name="clipboard_uri_label">URI/Link Config</string>
+    <string name="clipboard_paste">Paste from clipboard</string>
     <string name="clipboard_uri_hint">vless://..., vmess://..., trojan://...</string>
     <string name="import_action">Import</string>
     <string name="clipboard_link_required">Enter a VLESS, VMess, or Trojan link.</string>
@@ -259,7 +264,7 @@
     <string name="group_delete_message">Permanently delete all configs in “%1$s” and delete this group?</string>
     <string name="group_subscription_label">Subscription Link (optional)</string>
     <string name="group_subscription_hint">https://example.com/mysub</string>
-    <string name="group_subscription_info">Supports URI lists and Base64-encoded subscription content.</string>
+    <string name="group_subscription_info">The link must return a list of vless://, vmess://, trojan:// or any supported link configs. Base64 is also accepted.</string>
     <string name="group_update_subscription">Update subscription</string>
     <string name="group_subscription_updating">Updating subscription…</string>
     <string name="group_subscription_updated">%1$d subscription profiles updated.</string>
