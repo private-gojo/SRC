@@ -1490,7 +1490,7 @@ class MainActivity : AppCompatActivity() {
             android.R.layout.simple_list_item_1,
             options,
         ) {
-            override fun isEnabled(position: Int): Boolean = position < 2
+            override fun isEnabled(position: Int): Boolean = position in options.indices
         }
         AlertDialog.Builder(this)
             .setTitle(R.string.import_chooser_title)
