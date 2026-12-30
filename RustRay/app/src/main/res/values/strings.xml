@@ -85,6 +85,7 @@
     <string name="profiles_hint">Tap to select · long-press to delete</string>
     <string name="empty_profiles_title">No configurations yet</string>
     <string name="empty_profiles_subtitle">Add or import a config to get started.</string>
+    <string name="empty_profiles">No configurations yet</string>
     <string name="add_profile_desc">Add profile</string>
     <string name="toast_disconnect_before_switch">Disconnect before switching profiles</string>
     <string name="toast_disconnect_before_delete">Disconnect before deleting the active profile</string>
