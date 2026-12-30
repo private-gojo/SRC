@@ -155,6 +155,12 @@ class MainActivity : AppCompatActivity() {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(savedLang))
         }
         super.onCreate(savedInstanceState)
+        profileSort = runCatching {
+            ProfileSort.valueOf(
+                getPreferences(MODE_PRIVATE).getString(KEY_PROFILE_SORT, ProfileSort.RECENTLY_ADDED.name)
+                    ?: ProfileSort.RECENTLY_ADDED.name,
+            )
+        }.getOrDefault(ProfileSort.RECENTLY_ADDED)
         clipboardFirstTap = savedInstanceState == null
         getSharedPreferences(PREFS_CLIPBOARD_IMPORT, MODE_PRIVATE).edit()
             .remove("last_imported_clipboard_hash")
@@ -715,15 +721,15 @@ class MainActivity : AppCompatActivity() {
                     refreshProfiles()
                 }
                 2011 -> {
-                    profileSort = ProfileSort.RECENTLY_ADDED
+                    setProfileSort(ProfileSort.RECENTLY_ADDED)
                     refreshProfiles()
                 }
                 2012 -> {
-                    profileSort = ProfileSort.PROTOCOL
+                    setProfileSort(ProfileSort.PROTOCOL)
                     refreshProfiles()
                 }
                 2013 -> {
-                    profileSort = ProfileSort.PING
+                    setProfileSort(ProfileSort.PING)
                     refreshProfiles()
                 }
                 2021 -> startRealDelay(cachedProfiles.filter { it.groupId == activeGroupId })
@@ -876,13 +882,20 @@ class MainActivity : AppCompatActivity() {
         }
         activeGroupId = target.groupId
         groupStore.select(activeGroupId)
-        profileSort = ProfileSort.RECENTLY_ADDED
+        setProfileSort(ProfileSort.RECENTLY_ADDED)
         protocolFilter = null
         profileStatus = ProfileStatus.ALL
         refreshProfiles()
         val position = cachedProfiles.filter { it.groupId == activeGroupId }
             .reversed().indexOfFirst { it.id == target.id }
         if (position >= 0) recycler.post { recycler.scrollToPosition(position) }
+    }
+
+    private fun setProfileSort(sort: ProfileSort) {
+        profileSort = sort
+        getPreferences(MODE_PRIVATE).edit()
+            .putString(KEY_PROFILE_SORT, sort.name)
+            .apply()
     }
 
     private fun isProfileFilterActive(): Boolean =
@@ -1636,6 +1649,7 @@ class MainActivity : AppCompatActivity() {
         private const val KEY_INSTANT_IMPORT = "instant_import"
         const val EXTRA_AUTO_CONNECT = "auto_connect"
         private const val STATE_PENDING_START_ID = "state_pending_start_id"
+        private const val KEY_PROFILE_SORT = "profile_sort"
         private const val PING_TIMEOUT_MS = 3000
         private const val MENU_SORT_GROUP = 100
         private const val MENU_PROTOCOL_GROUP = 101
