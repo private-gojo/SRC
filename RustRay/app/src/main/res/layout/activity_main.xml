@@ -68,8 +68,8 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnAddGroup"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
                     android:minWidth="0dp"
                     android:minHeight="0dp"
                     android:padding="0dp"
@@ -77,11 +77,11 @@
                     android:insetBottom="0dp"
                     android:contentDescription="@string/group_add"
                     app:backgroundTint="?attr/colorSurfaceVariant"
-                    app:cornerRadius="20dp"
+                    app:cornerRadius="16dp"
                     app:icon="@drawable/ic_tab_add"
                     app:iconGravity="textStart"
                     app:iconPadding="0dp"
-                    app:iconSize="22dp"
+                    app:iconSize="18dp"
                     app:iconTint="?attr/colorOnSurface" />
 
                 <View
