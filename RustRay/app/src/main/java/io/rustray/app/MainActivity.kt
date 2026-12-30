@@ -1157,6 +1157,7 @@ class MainActivity : AppCompatActivity() {
         val input = view.findViewById<TextInputEditText>(R.id.etClipboardLink)
         val instantImport = view.findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.switchInstantImport)
         val clear = view.findViewById<TextView>(R.id.btnClipboardClear)
+        val instantImportLabel = view.findViewById<TextView>(R.id.tvInstantImportLabel)
         instantImport.isChecked = clipboardImportPrefs().getBoolean(KEY_INSTANT_IMPORT, false)
         val accent = AppearancePrefs.accentColor(this)
         val checkedTrack = Color.argb(0x66, Color.red(accent), Color.green(accent), Color.blue(accent))
@@ -1178,6 +1179,9 @@ class MainActivity : AppCompatActivity() {
         )
         instantImport.setOnCheckedChangeListener { _, checked ->
             clipboardImportPrefs().edit().putBoolean(KEY_INSTANT_IMPORT, checked).apply()
+        }
+        instantImportLabel.setOnClickListener {
+            instantImport.isChecked = !instantImport.isChecked
         }
         input.setText(readClipboardLink().orEmpty())
         input.setSelection(input.text?.length ?: 0)
