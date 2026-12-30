@@ -685,9 +685,11 @@ class MainActivity : AppCompatActivity() {
         val menu = popup.menu
 
         val viewMenu = menu.addSubMenu("View as")
-        viewMenu.add(Menu.NONE, 2001, 0, "List").isCheckable = true
-        viewMenu.add(Menu.NONE, 2002, 1, "Grid").isCheckable = true
-        viewMenu.getItem(if (gridView) 1 else 0).isChecked = true
+        viewMenu.add(MENU_VIEW_GROUP, 2001, 0, "List")
+        viewMenu.add(MENU_VIEW_GROUP, 2002, 1, "Grid")
+        viewMenu.setGroupCheckable(MENU_VIEW_GROUP, true, true)
+        viewMenu.findItem(2001).isChecked = !gridView
+        viewMenu.findItem(2002).isChecked = gridView
 
         val sortMenu = menu.addSubMenu("Sort by")
         sortMenu.add(MENU_SORT_GROUP, 2011, 0, "Created / Position")
@@ -1648,6 +1650,7 @@ class MainActivity : AppCompatActivity() {
         private const val KEY_PROFILE_SORT = "profile_sort"
         private const val PING_TIMEOUT_MS = 3000
         private const val MENU_SORT_GROUP = 100
+        private const val MENU_VIEW_GROUP = 103
         private const val MENU_PROTOCOL_GROUP = 101
         private const val MENU_STATUS_GROUP = 102
         private const val MENU_SORT_RECENT = 1001
