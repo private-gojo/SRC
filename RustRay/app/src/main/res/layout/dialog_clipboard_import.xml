@@ -20,7 +20,17 @@
             android:id="@+id/switchInstantImport"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/instant_import" />
+            android:contentDescription="@string/instant_import" />
+
+        <TextView
+            android:id="@+id/tvInstantImportLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:labelFor="@id/switchInstantImport"
+            android:text="@string/instant_import"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="14sp" />
 
         <View
             android:layout_width="0dp"
