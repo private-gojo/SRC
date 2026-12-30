@@ -11,10 +11,14 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import org.json.JSONObject
 import org.xrayrust.mobile.XrayCore
-import org.xrayrust.mobile.XrayFfiCapability
-import org.xrayrust.mobile.XrayStartupProbeOptions
+import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketTimeoutException
+import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorCompletionService
 import java.util.concurrent.Executors
@@ -43,6 +47,7 @@ object PingManager {
     private var generation = 0L
     private var workers: java.util.concurrent.ExecutorService? = null
     private val activeCores = linkedSetOf<XrayCore>()
+    private val activeConnections = linkedSetOf<HttpURLConnection>()
     private val results = linkedMapOf<String, Result>()
     private var notificationContext: Context? = null
     private var notificationGroupName = ""
@@ -89,29 +94,6 @@ object PingManager {
             return StartOutcome(started = false, error = "A ping is already running.")
         }
 
-        val ffiInfo = try {
-            XrayCore.ffiInfo()
-        } catch (error: Throwable) {
-            return StartOutcome(
-                started = false,
-                error = "Real delay unavailable: cannot read Xray native capabilities (" + error.javaClass.simpleName + ").",
-            )
-        }
-        if (ffiInfo.version.minor < STARTUP_PROBE_MIN_ABI ||
-            !ffiInfo.supports(XrayFfiCapability.StartupProbePreflight)
-        ) {
-            return StartOutcome(
-                started = false,
-                error = "Real delay unavailable: the installed Xray library does not support StartupProbePreflight.",
-            )
-        }
-        if (!ffiInfo.supports(XrayFfiCapability.StartupProbe)) {
-            return StartOutcome(
-                started = false,
-                error = "Real delay unavailable: the installed Xray library does not support StartupProbe.",
-            )
-        }
-
         val skippedIds = ConcurrentHashMap.newKeySet<String>()
         val tasks = profiles.map { profile ->
             PingTask(profile.id) { runGeneration ->
@@ -126,8 +108,7 @@ object PingManager {
                             null
                         } else {
                             val configJson = ConfigBuilder.configFor(resolved, settings)
-                            val outboundTag = proxyOutboundTag(configJson, resolved.protocol)
-                            pingRealDelay(configJson, outboundTag, runGeneration)
+                            pingRealDelay(configJson, runGeneration)
                         }
                     } catch (_: Throwable) {
                         Result(Status.ERROR)
@@ -152,12 +133,13 @@ object PingManager {
     }
 
     fun stop() {
-        val coresToClose = synchronized(lock) {
+        val (coresToClose, connectionsToClose) = synchronized(lock) {
             if (!running) return
             stopRequested = true
             workers?.shutdownNow()
-            activeCores.toList()
+            activeCores.toList() to activeConnections.toList()
         }
+        connectionsToClose.forEach { connection -> runCatching { connection.disconnect() } }
         postStoppedNotification()
         if (coresToClose.isNotEmpty()) {
             Thread(
@@ -307,18 +289,24 @@ object PingManager {
         running && generation == runGeneration && !stopRequested
     }
 
-    private fun pingRealDelay(configJson: String, outboundTag: String, runGeneration: Long): Result {
+    private fun pingRealDelay(configJson: String, runGeneration: Long): Result {
+        val deadline = SystemClock.elapsedRealtime() + REAL_DELAY_TIMEOUT_MS
         var core: XrayCore? = null
-        var probeStartedAt = 0L
         try {
-            val created = XrayCore.create(
-                configJson = configJson,
-                startupProbe = XrayStartupProbeOptions(
-                    STARTUP_PROBE_URL,
-                    REAL_DELAY_TIMEOUT_MS.toLong(),
-                    outboundTag,
-                ),
-            )
+            val port = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use {
+                it.localPort
+            }
+            val root = JSONObject(configJson)
+            val existingInbound = root.optJSONArray("inbounds")?.optJSONObject(0)
+            val socksInbound = JSONObject()
+                .put("tag", existingInbound?.optString("tag")?.takeIf { it.isNotBlank() } ?: "ping-in")
+                .put("listen", "127.0.0.1")
+                .put("port", port)
+                .put("protocol", "socks")
+                .put("settings", JSONObject().put("auth", "noauth").put("udp", false))
+            root.put("inbounds", JSONArray().put(socksInbound))
+
+            val created = XrayCore.create(configJson = root.toString())
             val accepted = synchronized(lock) {
                 if (running && generation == runGeneration && !stopRequested) {
                     activeCores += created
@@ -332,46 +320,103 @@ object PingManager {
                 return Result(Status.ERROR)
             }
             core = created
+            created.start()
 
-            probeStartedAt = SystemClock.elapsedRealtime()
-            created.preflightStartupProbe()
-            val elapsed = SystemClock.elapsedRealtime() - probeStartedAt
-            return Result(Status.SUCCESS, elapsed)
-        } catch (_: Throwable) {
-            val elapsed = if (probeStartedAt == 0L) 0L
-                else SystemClock.elapsedRealtime() - probeStartedAt
-            if (isCurrentRun(runGeneration)) {
-                return if (elapsed >= REAL_DELAY_TIMEOUT_MS) {
-                    Result(Status.TIMEOUT)
-                } else {
-                    Result(Status.ERROR)
+            if (!isCurrentRun(runGeneration)) return Result(Status.ERROR)
+            if (SystemClock.elapsedRealtime() >= deadline) return Result(Status.TIMEOUT)
+
+            val proxy = Proxy(
+                Proxy.Type.SOCKS,
+                InetSocketAddress("127.0.0.1", port),
+            )
+            var bestLatency: Long? = null
+            var sawTimeout = false
+
+            repeat(2) {
+                if (!isCurrentRun(runGeneration)) return Result(Status.ERROR)
+                val remaining = (deadline - SystemClock.elapsedRealtime()).toInt()
+                if (remaining <= 0) {
+                    sawTimeout = true
+                    return@repeat
+                }
+
+                var connection: HttpURLConnection? = null
+                val requestStartedAt = SystemClock.elapsedRealtime()
+                try {
+                    connection = URL(REAL_DELAY_URL).openConnection(proxy) as HttpURLConnection
+                    connection.connectTimeout = remaining
+                    connection.readTimeout = remaining
+                    connection.requestMethod = "GET"
+                    connection.instanceFollowRedirects = false
+                    connection.setRequestProperty("Connection", "keep-alive")
+
+                    val registered = synchronized(lock) {
+                        if (running && generation == runGeneration && !stopRequested) {
+                            activeConnections += connection
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    if (!registered) {
+                        connection.disconnect()
+                        return Result(Status.ERROR)
+                    }
+
+                    val responseCode = connection.responseCode
+                    val responseStream = if (responseCode in 200..299) {
+                        connection.inputStream
+                    } else {
+                        connection.errorStream
+                    }
+                    responseStream?.use { stream ->
+                        val buffer = ByteArray(8192)
+                        while (stream.read(buffer) != -1) {
+                            if (!isCurrentRun(runGeneration)) return Result(Status.ERROR)
+                            if (SystemClock.elapsedRealtime() >= deadline) {
+                                sawTimeout = true
+                                break
+                            }
+                        }
+                    }
+
+                    if (responseCode == HttpURLConnection.HTTP_NO_CONTENT &&
+                        SystemClock.elapsedRealtime() <= deadline
+                    ) {
+                        val elapsed = SystemClock.elapsedRealtime() - requestStartedAt
+                        bestLatency = minOf(bestLatency ?: Long.MAX_VALUE, elapsed)
+                    }
+                } catch (_: SocketTimeoutException) {
+                    sawTimeout = true
+                } catch (_: Throwable) {
+                    // A failed first request does not suppress the second warm-up attempt.
+                } finally {
+                    connection?.let { active ->
+                        synchronized(lock) { activeConnections.remove(active) }
+                    }
                 }
             }
-            return Result(Status.ERROR)
+
+            bestLatency?.let { return Result(Status.SUCCESS, it) }
+            return if (sawTimeout || SystemClock.elapsedRealtime() >= deadline) {
+                Result(Status.TIMEOUT)
+            } else {
+                Result(Status.ERROR)
+            }
+        } catch (_: SocketTimeoutException) {
+            return Result(Status.TIMEOUT)
+        } catch (_: Throwable) {
+            return if (SystemClock.elapsedRealtime() >= deadline) {
+                Result(Status.TIMEOUT)
+            } else {
+                Result(Status.ERROR)
+            }
         } finally {
-            val closingCore = core
-            if (closingCore != null) {
+            core?.let { closingCore ->
                 synchronized(lock) { activeCores.remove(closingCore) }
                 runCatching { closingCore.close() }
             }
         }
-    }
-
-    private fun proxyOutboundTag(configJson: String, protocol: Protocol): String {
-        val root = JSONObject(configJson)
-        val outbounds = root.optJSONArray("outbounds")
-            ?: throw IllegalStateException("Config has no outbounds")
-        val candidates = (0 until outbounds.length()).mapNotNull { index ->
-            outbounds.optJSONObject(index)
-        }
-        val proxy = candidates.firstOrNull { it.optString("tag") == "proxy" }
-        val matchingProtocol = candidates.firstOrNull {
-            it.optString("protocol").equals(protocol.wire, ignoreCase = true)
-        }
-        val selected = proxy ?: matchingProtocol
-            ?: throw IllegalStateException("Proxy outbound tag is unavailable")
-        return selected.optString("tag").takeIf { it.isNotBlank() }
-            ?: throw IllegalStateException("Proxy outbound tag is empty")
     }
 
     private fun ensureNotificationChannel(context: Context) {
@@ -486,18 +531,31 @@ object PingManager {
         if (profile.server.isBlank() || profile.port !in 1..65535) {
             return Result(Status.ERROR)
         }
-        return try {
-            Socket().use { socket ->
-                AppVpnService.instance?.protect(socket)
-                val startedAt = SystemClock.elapsedRealtime()
-                socket.connect(InetSocketAddress(profile.server, profile.port), PING_TIMEOUT_MS)
-                Result(Status.SUCCESS, SystemClock.elapsedRealtime() - startedAt)
-            }
-        } catch (_: java.net.SocketTimeoutException) {
-            Result(Status.TIMEOUT)
+        val address = try {
+            InetAddress.getByName(profile.server)
         } catch (_: Exception) {
-            Result(Status.ERROR)
+            return Result(Status.ERROR)
         }
+
+        var bestLatency: Long? = null
+        var sawTimeout = false
+        repeat(2) {
+            try {
+                Socket().use { socket ->
+                    AppVpnService.instance?.protect(socket)
+                    val startedAt = SystemClock.elapsedRealtime()
+                    socket.connect(InetSocketAddress(address, profile.port), PING_TIMEOUT_MS)
+                    val elapsed = SystemClock.elapsedRealtime() - startedAt
+                    bestLatency = minOf(bestLatency ?: Long.MAX_VALUE, elapsed)
+                }
+            } catch (_: SocketTimeoutException) {
+                sawTimeout = true
+            } catch (_: Exception) {
+                // Keep the second attempt even when the first one fails.
+            }
+        }
+        bestLatency?.let { return Result(Status.SUCCESS, it) }
+        return if (sawTimeout) Result(Status.TIMEOUT) else Result(Status.ERROR)
     }
 
     private const val NOTIFICATION_CHANNEL_ID = "ping_test"
@@ -506,6 +564,5 @@ object PingManager {
     private const val MAX_TCP_WORKERS = 8
     private const val PING_TIMEOUT_MS = 3000
     private const val REAL_DELAY_TIMEOUT_MS = 5000
-    private const val STARTUP_PROBE_MIN_ABI = 12
-    private const val STARTUP_PROBE_URL = "http://www.gstatic.com/generate_204"
+    private const val REAL_DELAY_URL = "https://www.gstatic.com/generate_204"
 }
