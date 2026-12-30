@@ -213,6 +213,7 @@ class MainActivity : AppCompatActivity() {
         toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.action_add_profile -> { showAddProfileMenu(); true }
+                R.id.action_import_qr -> { launchScanner(); true }
                 R.id.action_clipboard_import -> { handleClipboardImportClick(); true }
                 R.id.action_more -> { showMainOverflow(); true }
                 else -> false
@@ -346,6 +347,7 @@ class MainActivity : AppCompatActivity() {
             else -> getString(R.string.tab_more)
         }
         toolbar.menu.findItem(R.id.action_add_profile)?.isVisible = pageId == R.id.nav_servers
+        toolbar.menu.findItem(R.id.action_import_qr)?.isVisible = pageId == R.id.nav_servers
         toolbar.menu.findItem(R.id.action_clipboard_import)?.isVisible = pageId == R.id.nav_servers
         toolbar.menu.findItem(R.id.action_more)?.isVisible = pageId == R.id.nav_servers
     }
