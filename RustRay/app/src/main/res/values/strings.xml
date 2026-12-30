@@ -3,7 +3,6 @@
     <string name="connect">Connect</string>
     <string name="disconnect">Disconnect</string>
     <string name="profiles">Profiles</string>
-    <string name="import_from_clipboard">Import from clipboard</string>
     <string name="add_profile">Add Profile</string>
     <string name="import_config">Import Config</string>
     <string name="drawer_version">v%1$s</string>
@@ -222,9 +221,6 @@
     <string name="widget_description">1-tap connect to your selected RustRay profile</string>
     <!-- .rr Encrypted Config Export & Import -->
     <string name="profiles_hint_actions">Tap to select · use icons to edit, share or delete</string>
-    <string name="import_rr_file">Import .rr file</string>
-    <string name="import_scan_qr">Scan QR code</string>
-    <string name="import_qr_from_image">QR from image</string>
     <string name="scanner_title">Scan QR code</string>
     <string name="scanner_start">Start scanning</string>
     <string name="scanner_stop">Stop scanning</string>
@@ -234,7 +230,6 @@
     <string name="scanner_camera_failed">Unable to start camera.</string>
     <string name="scanner_decode_failed">Could not decode a QR code from this image.</string>
     <string name="toast_qr_no_link">QR code does not contain a vless://, vmess:// or trojan:// link</string>
-    <string name="import_chooser_title">Import Profile</string>
     <string name="export_rr_title">Export Config</string>
     <string name="export_file_name">Config name</string>
     <string name="export_lock_server">Lock server &amp; account</string>
@@ -265,7 +260,6 @@
     <string name="clipboard_uri_hint">vless://..., vmess://..., trojan://...</string>
     <string name="import_action">Import</string>
     <string name="clipboard_link_required">Enter a VLESS, VMess, or Trojan link.</string>
-    <string name="placeholder_qr_message">QR code import is not available yet.</string>
     <string name="placeholder_raw_json_message">Raw JSON config import will be added in a later step.</string>
 
     <string name="group_edit_title">Edit Config Group</string>
