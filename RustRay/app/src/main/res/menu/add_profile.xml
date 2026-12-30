@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:id="@+id/action_add_manual" android:title="@string/menu_add_profile_manually" />
+    <item android:id="@+id/action_add_vless" android:title="@string/menu_add_vless" />
+    <item android:id="@+id/action_add_vmess" android:title="@string/menu_add_vmess" />
+    <item android:id="@+id/action_add_trojan" android:title="@string/menu_add_trojan" />
+    <item android:id="@+id/action_add_ssh" android:title="@string/menu_add_ssh" />
     <item android:id="@+id/action_add_raw_json" android:title="@string/menu_add_raw_json" />
 </menu>
