@@ -7,8 +7,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -1137,7 +1135,7 @@ class MainActivity : AppCompatActivity() {
                 else R.drawable.ic_content_paste,
             )
             tilInput.setEndIconContentDescription(
-                if (hasText) R.string.clear else R.string.paste,
+                if (hasText) R.string.clear else R.string.clipboard_paste,
             )
         }
         tilInput.setEndIconOnClickListener {
