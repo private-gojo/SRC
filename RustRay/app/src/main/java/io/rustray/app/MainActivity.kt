@@ -17,7 +17,9 @@ import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Menu
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ArrayAdapter
+import android.widget.CompoundButton
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -682,9 +684,10 @@ class MainActivity : AppCompatActivity() {
         viewMenu.getItem(if (gridView) 1 else 0).isChecked = true
 
         val sortMenu = menu.addSubMenu("Sort by")
-        sortMenu.add(Menu.NONE, 2011, 0, "Created / Position").isCheckable = true
-        sortMenu.add(Menu.NONE, 2012, 1, "Protocol").isCheckable = true
-        sortMenu.add(Menu.NONE, 2013, 2, getString(R.string.filter_ping)).isCheckable = true
+        sortMenu.add(MENU_SORT_GROUP, 2011, 0, "Created / Position")
+        sortMenu.add(MENU_SORT_GROUP, 2012, 1, "Protocol")
+        sortMenu.add(MENU_SORT_GROUP, 2013, 2, getString(R.string.filter_ping))
+        sortMenu.setGroupCheckable(MENU_SORT_GROUP, true, true)
         sortMenu.findItem(2011).isChecked = profileSort == ProfileSort.RECENTLY_ADDED
         sortMenu.findItem(2012).isChecked = profileSort == ProfileSort.PROTOCOL
         sortMenu.findItem(2013).isChecked = profileSort == ProfileSort.PING
@@ -746,6 +749,36 @@ class MainActivity : AppCompatActivity() {
             true
         }
         popup.show()
+        tintPopupMenuRadioButtons(popup, AppearancePrefs.accentColor(this))
+    }
+
+    private fun tintPopupMenuRadioButtons(popup: PopupMenu, accent: Int) {
+        runCatching {
+            val helperField = PopupMenu::class.java.getDeclaredField("mPopup").apply {
+                isAccessible = true
+            }
+            val helper = helperField.get(popup)
+            val getPopup = helper.javaClass.getDeclaredMethod("getPopup").apply {
+                isAccessible = true
+            }
+            val menuPopup = getPopup.invoke(helper)
+            val getListView = menuPopup.javaClass.getMethod("getListView")
+            val listView = getListView.invoke(menuPopup) as? View ?: return
+            val tint = ColorStateList.valueOf(accent)
+
+            fun tintButtons(view: View) {
+                if (view is CompoundButton) {
+                    androidx.core.widget.CompoundButtonCompat.setButtonTintList(view, tint)
+                }
+                if (view is ViewGroup) {
+                    for (index in 0 until view.childCount) {
+                        tintButtons(view.getChildAt(index))
+                    }
+                }
+            }
+
+            listView.post { tintButtons(listView) }
+        }
     }
 
     private fun requestPingNotificationPermissionThen(action: () -> Unit) {
