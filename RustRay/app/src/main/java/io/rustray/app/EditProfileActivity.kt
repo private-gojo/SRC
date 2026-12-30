@@ -233,14 +233,17 @@ class EditProfileActivity : AppCompatActivity() {
     }
 
     private fun populateDefaults() {
-        ddProtocol.setText(Protocol.VLESS.label, false)
+        val initialProtocol = intent.getStringExtra(EXTRA_PROTOCOL)
+            ?.let { runCatching { Protocol.valueOf(it) }.getOrNull() }
+            ?: Protocol.VLESS
+        ddProtocol.setText(initialProtocol.label, false)
         ddSshTransport.setText(SshTransport.DIRECT.label, false)
         ddNetwork.setText(Network.TCP.label, false)
         ddSecurity.setText(Security.TLS.label, false)
         ddFlow.setText("none", false)
         ddVmessSecurity.setText("auto", false)
         ddFingerprint.setText("chrome", false)
-        etPort.setText("443")
+        etPort.setText(if (initialProtocol == Protocol.SSH) "22" else "443")
         etAlterId.setText("0")
         etPath.setText("/")
         etSpiderX.setText("/")
@@ -623,5 +626,6 @@ class EditProfileActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_PROFILE_ID = "profile_id"
         const val EXTRA_GROUP_ID = "group_id"
+        const val EXTRA_PROTOCOL = "protocol"
     }
 }
