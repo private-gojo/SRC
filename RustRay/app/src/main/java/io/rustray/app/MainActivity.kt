@@ -33,6 +33,7 @@ import androidx.core.content.FileProvider
 import androidx.core.text.HtmlCompat
 import com.google.android.material.textfield.TextInputEditText
 import java.io.File
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -52,6 +53,11 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.bottomnavigation.BottomNavigationView
 
 class MainActivity : AppCompatActivity() {
+    companion object {
+        private const val PREFS_CLIPBOARD_IMPORT = "clipboard_import"
+        private const val KEY_INSTANT_IMPORT = "instant_import"
+        private const val KEY_LAST_IMPORTED_HASH = "last_imported_clipboard_hash"
+    }
 
     private lateinit var store: ProfileStore
     private lateinit var groupStore: ProfileGroupStore
@@ -94,6 +100,7 @@ class MainActivity : AppCompatActivity() {
     private var toolbarIconColor = Color.WHITE
     private var pendingStartId: String? = null
     private var notificationAsked = false
+    private var clipboardFirstTap = true
 
     private var lastUpTotal = -1L
     private var lastDownTotal = -1L
@@ -144,6 +151,7 @@ class MainActivity : AppCompatActivity() {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(savedLang))
         }
         super.onCreate(savedInstanceState)
+        clipboardFirstTap = savedInstanceState == null
         pendingStartId = savedInstanceState?.getString(STATE_PENDING_START_ID)
         VpnState.init(this)
         EventLog.init(this)
@@ -177,7 +185,7 @@ class MainActivity : AppCompatActivity() {
         toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.action_add_profile -> { showAddProfileMenu(); true }
-                R.id.action_clipboard_import -> { showClipboardImportDialog(); true }
+                R.id.action_clipboard_import -> { handleClipboardImportClick(); true }
                 R.id.action_more -> { showMainOverflow(); true }
                 else -> false
             }
@@ -1122,12 +1130,50 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun handleClipboardImportClick() {
+        if (!clipboardImportPrefs().getBoolean(KEY_INSTANT_IMPORT, false)) {
+            showClipboardImportDialog()
+            return
+        }
+
+        if (clipboardFirstTap) {
+            showClipboardImportDialog()
+            return
+        }
+
+        val link = readClipboardLink()
+        val lastHash = clipboardImportPrefs().getString(KEY_LAST_IMPORTED_HASH, null)
+        if (link == null || sha256(link) == lastHash ||
+            runCatching { buildImportedProfile(link) }.isFailure
+        ) {
+            showClipboardImportDialog()
+            return
+        }
+
+        if (!importLink(link)) showClipboardImportDialog()
+    }
+
+    private fun clipboardImportPrefs() =
+        getSharedPreferences(PREFS_CLIPBOARD_IMPORT, MODE_PRIVATE)
+
+    private fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+
     private fun showClipboardImportDialog() {
+        clipboardFirstTap = false
         val view = layoutInflater.inflate(R.layout.dialog_clipboard_import, null)
         AppearanceStyler.apply(view, this)
         val tilInput = view.findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.tilClipboardLink)
         val input = view.findViewById<TextInputEditText>(R.id.etClipboardLink)
-        val clear = view.findViewById<TextView>(R.id.tvClipboardClear)
+        val instantImport = view.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switchInstantImport)
+        val clear = view.findViewById<android.widget.ImageButton>(R.id.btnClipboardClear)
+        instantImport.isChecked = clipboardImportPrefs().getBoolean(KEY_INSTANT_IMPORT, false)
+        instantImport.setOnCheckedChangeListener { _, checked ->
+            clipboardImportPrefs().edit().putBoolean(KEY_INSTANT_IMPORT, checked).apply()
+        }
+        clear.imageTintList = ColorStateList.valueOf(AppearancePrefs.accentColor(this))
         input.setText(readClipboardLink().orEmpty())
         input.setSelection(input.text?.length ?: 0)
 
@@ -1156,8 +1202,7 @@ class MainActivity : AppCompatActivity() {
                     tilInput.error = getString(R.string.clipboard_link_required)
                 } else {
                     tilInput.error = null
-                    importLink(link)
-                    dialog.dismiss()
+                    if (importLink(link)) dialog.dismiss()
                 }
             }
         }
@@ -1196,9 +1241,10 @@ class MainActivity : AppCompatActivity() {
             ?.trimEnd('.', ',', ';', ')', ']', '}', '"', '\'')
     }
 
-    private fun importLink(link: String) {
-        try {
-            val profile = buildImportedProfile(link).copy(groupId = activeGroupId)
+    private fun importLink(link: String): Boolean {
+        return try {
+            val normalizedLink = link.trim()
+            val profile = buildImportedProfile(normalizedLink).copy(groupId = activeGroupId)
             store.upsert(profile)
             val isVpnActive = VpnState.phase == VpnPhase.CONNECTED || VpnState.phase == VpnPhase.CONNECTING
             if (!isVpnActive || store.selectedId() == null) {
@@ -1206,12 +1252,17 @@ class MainActivity : AppCompatActivity() {
             }
             refreshProfiles()
             refreshUi()
+            clipboardImportPrefs().edit()
+                .putString(KEY_LAST_IMPORTED_HASH, sha256(normalizedLink))
+                .apply()
             val msg = if (isVpnActive) getString(R.string.toast_imported_active, profile.name) else getString(R.string.toast_imported, profile.name)
             toast(msg)
+            true
         } catch (error: Throwable) {
             val detail = error.message?.lineSequence()?.firstOrNull()?.take(200)
                 ?: error.javaClass.simpleName
             toast(getString(R.string.toast_import_failed, detail))
+            false
         }
     }
 
