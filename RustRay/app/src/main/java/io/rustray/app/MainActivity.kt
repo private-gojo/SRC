@@ -145,6 +145,9 @@ class MainActivity : AppCompatActivity() {
         }
         super.onCreate(savedInstanceState)
         clipboardFirstTap = savedInstanceState == null
+        getSharedPreferences(PREFS_CLIPBOARD_IMPORT, MODE_PRIVATE).edit()
+            .remove("last_imported_clipboard_hash")
+            .apply()
         pendingStartId = savedInstanceState?.getString(STATE_PENDING_START_ID)
         VpnState.init(this)
         EventLog.init(this)
