@@ -126,6 +126,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val scannerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val text = result.data?.getStringExtra(ScannerActivity.EXTRA_SCAN_RESULT).orEmpty()
+            val link = extractShareLink(text)
+            if (link == null) toast(getString(R.string.toast_qr_no_link)) else importLink(link)
+        }
+    }
+
     private val openRrLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
@@ -1380,10 +1390,19 @@ class MainActivity : AppCompatActivity() {
         val clip = clipboard.primaryClip ?: return null
         if (clip.itemCount == 0) return null
         val text = clip.getItemAt(0).coerceToText(this)?.toString()?.trim() ?: return null
-        return Regex("(?:vless|vmess|trojan)://\\S+", RegexOption.IGNORE_CASE)
+        return extractShareLink(text)
+    }
+
+    private fun extractShareLink(text: String): String? =
+        Regex("(?:vless|vmess|trojan)://\\S+", RegexOption.IGNORE_CASE)
             .find(text)
             ?.value
             ?.trimEnd('.', ',', ';', ')', ']', '}', '"', '\'')
+
+    private fun launchScanner(openGallery: Boolean = false) {
+        scannerLauncher.launch(Intent(this, ScannerActivity::class.java).apply {
+            putExtra(ScannerActivity.EXTRA_OPEN_GALLERY, openGallery)
+        })
     }
 
     private fun importLink(link: String): Boolean {
@@ -1463,8 +1482,8 @@ class MainActivity : AppCompatActivity() {
         val options = arrayOf(
             getString(R.string.import_from_clipboard),
             getString(R.string.import_rr_file),
-            getString(R.string.import_scan_qr_coming_soon),
-            getString(R.string.import_qr_from_image_coming_soon),
+            getString(R.string.import_scan_qr),
+            getString(R.string.import_qr_from_image),
         )
         val adapter = object : ArrayAdapter<String>(
             this,
@@ -1476,10 +1495,11 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(R.string.import_chooser_title)
             .setAdapter(adapter) { _, which ->
-                if (which == 0) {
-                    importFromClipboard()
-                } else if (which == 1) {
-                    openRrLauncher.launch(arrayOf("*/*"))
+                when (which) {
+                    0 -> importFromClipboard()
+                    1 -> openRrLauncher.launch(arrayOf("*/*"))
+                    2 -> launchScanner()
+                    3 -> launchScanner(openGallery = true)
                 }
             }
             .show().also { AppearanceStyler.applyDialog(it, this) }
