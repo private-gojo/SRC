@@ -764,12 +764,8 @@ class MainActivity : AppCompatActivity() {
                 isAccessible = true
             }
             val helper = helperField.get(popup)
-            val getPopup = helper.javaClass.getDeclaredMethod("getPopup").apply {
-                isAccessible = true
-            }
-            val menuPopup = getPopup.invoke(helper)
-            val getListView = menuPopup.javaClass.getMethod("getListView")
-            val listView = getListView.invoke(menuPopup) as? View ?: return
+            val getListView = helper.javaClass.getMethod("getListView")
+            val listView = getListView.invoke(helper) as? View ?: return
             val tint = ColorStateList.valueOf(accent)
 
             fun tintButtons(view: View) {
