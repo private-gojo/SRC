@@ -33,6 +33,8 @@
     <string name="copy">Copy</string>
     <string name="logs_copied">Logs copied to clipboard.</string>
     <string name="logs_cleared">Logs cleared.</string>
+    <string name="empty_logs">Empty logs</string>
+    <string name="no_logs_to_copy">No logs to copy</string>
 
 
     <string name="tab_home">Connect</string>
