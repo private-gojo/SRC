@@ -1263,10 +1263,6 @@ class MainActivity : AppCompatActivity() {
                     R.id.action_add_vmess -> { openEditor(null, Protocol.VMESS); true }
                     R.id.action_add_trojan -> { openEditor(null, Protocol.TROJAN); true }
                     R.id.action_add_ssh -> { openEditor(null, Protocol.SSH); true }
-                    R.id.action_add_raw_json -> {
-                        showComingSoonDialog(R.string.menu_add_raw_json, R.string.placeholder_raw_json_message)
-                        true
-                    }
                     else -> false
                 }
             }
@@ -1365,14 +1361,6 @@ class MainActivity : AppCompatActivity() {
         }
         dialog.show()
         AppearanceStyler.applyDialog(dialog, this)
-    }
-
-    private fun showComingSoonDialog(titleRes: Int, messageRes: Int) {
-        AlertDialog.Builder(this)
-            .setTitle(titleRes)
-            .setMessage(messageRes)
-            .setPositiveButton(R.string.close, null)
-            .show().also { AppearanceStyler.applyDialog(it, this) }
     }
 
     private fun dp(value: Int): Int =
