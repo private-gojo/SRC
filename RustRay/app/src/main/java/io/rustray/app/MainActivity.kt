@@ -1258,7 +1258,6 @@ class MainActivity : AppCompatActivity() {
                 when (item.itemId) {
                     R.id.action_add_manual -> { openEditor(null); true }
                     R.id.action_import_file -> { openRrLauncher.launch(arrayOf("*/*")); true }
-                    R.id.action_import_qr -> { launchScanner(); true }
                     R.id.action_add_raw_json -> {
                         showComingSoonDialog(R.string.menu_add_raw_json, R.string.placeholder_raw_json_message)
                         true
