@@ -143,17 +143,17 @@
                     android:padding="24dp">
 
                     <ImageView
-                        android:layout_width="76dp"
-                        android:layout_height="76dp"
+                        android:layout_width="112dp"
+                        android:layout_height="112dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_cloud_off"
-                        android:tint="?attr/colorPrimary" />
+                        android:tint="?attr/colorOnSurfaceVariant" />
 
                     <TextView
                         android:id="@+id/tvEmptyTitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="20dp"
+                        android:layout_marginTop="2dp"
                         android:gravity="center"
                         android:text="@string/empty_profiles_title"
                         android:textColor="?attr/colorOnSurface"
