@@ -79,7 +79,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvConnections: TextView
     private lateinit var btnConnect: MaterialButton
     private lateinit var recycler: RecyclerView
-    private lateinit var tvEmpty: TextView
+    private lateinit var emptyState: View
+    private lateinit var tvEmptyTitle: TextView
+    private lateinit var tvEmptySubtitle: TextView
+    private lateinit var tvEmptyFiltered: TextView
 
     private enum class ProfileSort { RECENTLY_ADDED, NAME_ASC, NAME_DESC, PROTOCOL, PING }
     private enum class ProfileStatus { ALL, EXPIRED, LOCKED }
@@ -250,7 +253,10 @@ class MainActivity : AppCompatActivity() {
         tvConnections = findViewById(R.id.tvConnections)
         btnConnect = findViewById(R.id.btnConnect)
         recycler = findViewById(R.id.recyclerProfiles)
-        tvEmpty = findViewById(R.id.tvEmpty)
+        emptyState = findViewById(R.id.emptyState)
+        tvEmptyTitle = findViewById(R.id.tvEmptyTitle)
+        tvEmptySubtitle = findViewById(R.id.tvEmptySubtitle)
+        tvEmptyFiltered = findViewById(R.id.tvEmptyFiltered)
     }
 
     private fun applyMainAppearance() {
@@ -1012,12 +1018,15 @@ class MainActivity : AppCompatActivity() {
         adapter.submit(visibleProfiles, selectedId, gridView)
         val activeGroupProfiles = profiles.filter { it.groupId == activeGroupId }
         tvProfileCount.text = getString(R.string.server_profile_count, activeGroupProfiles.size)
-        tvEmpty.text = if (activeGroupProfiles.isEmpty()) {
-            getString(R.string.empty_profiles)
+        val hasNoGroupProfiles = activeGroupProfiles.isEmpty()
+        tvEmptyTitle.text = if (activeGroupId == ProfileGroupStore.DEFAULT_ID) {
+            getString(R.string.empty_profiles_title)
         } else {
-            getString(R.string.empty_profiles_filtered)
+            getString(R.string.group_empty)
         }
-        tvEmpty.visibility = if (visibleProfiles.isEmpty()) View.VISIBLE else View.GONE
+        tvEmptySubtitle.visibility = if (activeGroupId == ProfileGroupStore.DEFAULT_ID) View.VISIBLE else View.GONE
+        emptyState.visibility = if (visibleProfiles.isEmpty() && hasNoGroupProfiles) View.VISIBLE else View.GONE
+        tvEmptyFiltered.visibility = if (visibleProfiles.isEmpty() && !hasNoGroupProfiles) View.VISIBLE else View.GONE
         updateFilterIcon()
         RustRayWidgetProvider.refreshAll(this)
         TileSync.requestUpdates(this)
