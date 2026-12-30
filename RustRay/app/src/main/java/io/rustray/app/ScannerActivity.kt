@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -50,7 +51,8 @@ class ScannerActivity : AppCompatActivity() {
     private lateinit var previewView: PreviewView
     private lateinit var previewContainer: FrameLayout
     private lateinit var scanOverlay: ScanOverlayView
-    private lateinit var idleOverlay: TextView
+    private lateinit var idleOverlay: LinearLayout
+    private lateinit var scanHint: TextView
     private lateinit var toggleButton: ImageButton
     private lateinit var torchButton: ImageButton
     private lateinit var galleryButton: ImageButton
@@ -143,13 +145,45 @@ class ScannerActivity : AppCompatActivity() {
         previewContainer.addView(previewView, FrameLayout.LayoutParams(-1, -1))
         scanOverlay = ScanOverlayView(this, accent).apply { visibility = View.GONE }
         previewContainer.addView(scanOverlay, FrameLayout.LayoutParams(-1, -1))
-        idleOverlay = TextView(this).apply {
-            text = getString(R.string.scanner_tap_to_start)
-            textSize = 16f
+        scanHint = TextView(this).apply {
+            text = getString(R.string.scanner_scan_qr_code)
+            textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(foreground)
+            setTextColor(android.graphics.Color.WHITE)
+            visibility = View.GONE
+        }
+        val scanHintParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER,
+        ).apply { topMargin = dp(274) }
+        previewContainer.addView(scanHint, scanHintParams)
+
+        idleOverlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
             setBackgroundColor(background)
+            isClickable = true
             setOnClickListener { startScan() }
+            addView(ImageView(this@ScannerActivity).apply {
+                setImageResource(R.drawable.ic_scan_24dp)
+                imageTintList = android.content.res.ColorStateList.valueOf(foreground)
+                contentDescription = getString(R.string.scanner_scan_qr_code)
+            }, LinearLayout.LayoutParams(dp(80), dp(80)))
+            addView(TextView(this@ScannerActivity).apply {
+                text = getString(R.string.scanner_scan_qr_code)
+                textSize = 18f
+                setTextColor(foreground)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(12), 0, 0)
+            })
+            addView(TextView(this@ScannerActivity).apply {
+                text = getString(R.string.scanner_tap_to_start)
+                textSize = 14f
+                setTextColor(foreground)
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(4), dp(12), 0)
+            })
         }
         previewContainer.addView(idleOverlay, FrameLayout.LayoutParams(-1, -1))
         root.addView(previewContainer, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -185,6 +219,7 @@ class ScannerActivity : AppCompatActivity() {
         resultFound.set(false)
         idleOverlay.visibility = View.GONE
         scanOverlay.visibility = View.VISIBLE
+        scanHint.visibility = View.VISIBLE
         toggleButton.setImageResource(R.drawable.ic_scanner_stop)
         toggleButton.contentDescription = getString(R.string.scanner_stop)
 
@@ -238,6 +273,7 @@ class ScannerActivity : AppCompatActivity() {
         scanning = false
         idleOverlay.visibility = View.VISIBLE
         scanOverlay.visibility = View.GONE
+        scanHint.visibility = View.GONE
         toggleButton.setImageResource(R.drawable.ic_scanner_start)
         toggleButton.contentDescription = getString(R.string.scanner_start)
         torchButton.isEnabled = false
