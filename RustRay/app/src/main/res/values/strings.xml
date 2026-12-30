@@ -221,12 +221,13 @@
     <string name="widget_description">1-tap connect to your selected RustRay profile</string>
     <!-- .rr Encrypted Config Export & Import -->
     <string name="profiles_hint_actions">Tap to select · use icons to edit, share or delete</string>
-    <string name="scanner_title">Scan QR code</string>
+    <string name="scanner_title">Import from QR code</string>
+    <string name="scanner_scan_qr_code">Scan QR code</string>
     <string name="scanner_start">Start scanning</string>
     <string name="scanner_stop">Stop scanning</string>
     <string name="scanner_flashlight">Flashlight</string>
     <string name="scanner_gallery">Choose image</string>
-    <string name="scanner_tap_to_start">Tap to start scanning</string>
+    <string name="scanner_tap_to_start">Tap the screen to open the camera and scan</string>
     <string name="scanner_camera_failed">Unable to start camera.</string>
     <string name="scanner_decode_failed">Could not decode a QR code from this image.</string>
     <string name="toast_qr_no_link">QR code does not contain a vless://, vmess:// or trojan:// link</string>
