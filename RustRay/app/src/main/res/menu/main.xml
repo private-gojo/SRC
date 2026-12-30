@@ -26,4 +26,14 @@
         android:icon="@drawable/ic_bar_filter"
         android:title="@string/menu_more"
         app:showAsAction="always" />
+    <item
+        android:id="@+id/action_logs_copy"
+        android:icon="@drawable/ic_bar_copy"
+        android:title="@string/copy"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_logs_clear"
+        android:icon="@drawable/ic_bar_delete_sweep"
+        android:title="@string/clear"
+        app:showAsAction="always" />
 </menu>
