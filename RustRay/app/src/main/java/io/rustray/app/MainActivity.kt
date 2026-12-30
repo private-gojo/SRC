@@ -220,6 +220,20 @@ class MainActivity : AppCompatActivity() {
                 R.id.action_import_qr -> { launchScanner(); true }
                 R.id.action_clipboard_import -> { handleClipboardImportClick(); true }
                 R.id.action_more -> { showMainOverflow(); true }
+                R.id.action_logs_copy -> {
+                    getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                        ClipData.newPlainText("RustRay logs", buildLogsText()),
+                    )
+                    toast(getString(R.string.logs_copied))
+                    true
+                }
+                R.id.action_logs_clear -> {
+                    EventLog.clear()
+                    EventLog.info("LOGS", "Log history cleared")
+                    tvLogs.text = buildLogsText()
+                    toast(getString(R.string.logs_cleared))
+                    true
+                }
                 else -> false
             }
         }
@@ -358,6 +372,8 @@ class MainActivity : AppCompatActivity() {
         toolbar.menu.findItem(R.id.action_import_qr)?.isVisible = pageId == R.id.nav_servers
         toolbar.menu.findItem(R.id.action_clipboard_import)?.isVisible = pageId == R.id.nav_servers
         toolbar.menu.findItem(R.id.action_more)?.isVisible = pageId == R.id.nav_servers
+        toolbar.menu.findItem(R.id.action_logs_copy)?.isVisible = pageId == R.id.nav_logs
+        toolbar.menu.findItem(R.id.action_logs_clear)?.isVisible = pageId == R.id.nav_logs
     }
 
     private fun setupUsagePage() {
@@ -390,29 +406,6 @@ class MainActivity : AppCompatActivity() {
     private fun setupLogsPage() {
         val content = findViewById<LinearLayout>(R.id.logsContent)
         content.setPadding(dp(12), dp(8), dp(12), dp(16))
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-        }
-        actions.addView(MaterialButton(this).apply {
-            text = getString(R.string.clear)
-            setOnClickListener {
-                EventLog.clear()
-                EventLog.info("LOGS", "Log history cleared")
-                tvLogs.text = buildLogsText()
-                toast(getString(R.string.logs_cleared))
-            }
-        }, LinearLayout.LayoutParams(-2, dp(44)))
-        actions.addView(MaterialButton(this).apply {
-            text = getString(R.string.copy)
-            setOnClickListener {
-                getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
-                    ClipData.newPlainText("RustRay logs", buildLogsText()),
-                )
-                toast(getString(R.string.logs_copied))
-            }
-        }, LinearLayout.LayoutParams(-2, dp(44)).apply { marginStart = dp(8) })
-        content.addView(actions, LinearLayout.LayoutParams(-1, -2))
         tvLogs = TextView(this).apply {
             typeface = android.graphics.Typeface.MONOSPACE
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
