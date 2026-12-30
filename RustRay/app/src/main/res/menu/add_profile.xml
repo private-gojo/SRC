@@ -4,5 +4,4 @@
     <item android:id="@+id/action_add_vmess" android:title="@string/menu_add_vmess" />
     <item android:id="@+id/action_add_trojan" android:title="@string/menu_add_trojan" />
     <item android:id="@+id/action_add_ssh" android:title="@string/menu_add_ssh" />
-    <item android:id="@+id/action_add_raw_json" android:title="@string/menu_add_raw_json" />
 </menu>
