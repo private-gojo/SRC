@@ -213,6 +213,7 @@ class MainActivity : AppCompatActivity() {
         toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.action_add_profile -> { showAddProfileMenu(); true }
+                R.id.action_import_file -> { openRrLauncher.launch(arrayOf("*/*")); true }
                 R.id.action_import_qr -> { launchScanner(); true }
                 R.id.action_clipboard_import -> { handleClipboardImportClick(); true }
                 R.id.action_more -> { showMainOverflow(); true }
@@ -347,6 +348,7 @@ class MainActivity : AppCompatActivity() {
             else -> getString(R.string.tab_more)
         }
         toolbar.menu.findItem(R.id.action_add_profile)?.isVisible = pageId == R.id.nav_servers
+        toolbar.menu.findItem(R.id.action_import_file)?.isVisible = pageId == R.id.nav_servers
         toolbar.menu.findItem(R.id.action_import_qr)?.isVisible = pageId == R.id.nav_servers
         toolbar.menu.findItem(R.id.action_clipboard_import)?.isVisible = pageId == R.id.nav_servers
         toolbar.menu.findItem(R.id.action_more)?.isVisible = pageId == R.id.nav_servers
@@ -1257,7 +1259,6 @@ class MainActivity : AppCompatActivity() {
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     R.id.action_add_manual -> { openEditor(null); true }
-                    R.id.action_import_file -> { openRrLauncher.launch(arrayOf("*/*")); true }
                     R.id.action_add_raw_json -> {
                         showComingSoonDialog(R.string.menu_add_raw_json, R.string.placeholder_raw_json_message)
                         true
