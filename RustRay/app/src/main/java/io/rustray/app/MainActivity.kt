@@ -930,7 +930,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateFilterIcon() {
         toolbar.menu.findItem(R.id.action_more)?.apply {
-            setIcon(if (isProfileFilterActive()) R.drawable.ic_filter_list_active else R.drawable.ic_more_vert)
+            setIcon(if (isProfileFilterActive()) R.drawable.ic_bar_filter_active else R.drawable.ic_bar_filter)
             icon?.mutate()?.setTint(toolbarIconColor)
         }
     }

@@ -3,27 +3,27 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
         android:id="@+id/action_add_profile"
-        android:icon="@drawable/ic_add"
+        android:icon="@drawable/ic_bar_add"
         android:title="@string/toolbar_add_profile"
         app:showAsAction="always" />
     <item
         android:id="@+id/action_import_file"
-        android:icon="@drawable/ic_attach_file_add"
+        android:icon="@drawable/ic_bar_attach"
         android:title="@string/menu_import_file"
         app:showAsAction="always" />
     <item
         android:id="@+id/action_import_qr"
-        android:icon="@drawable/ic_qr_code_scanner"
+        android:icon="@drawable/ic_bar_qr"
         android:title="@string/menu_import_qr"
         app:showAsAction="always" />
     <item
         android:id="@+id/action_clipboard_import"
-        android:icon="@drawable/ic_add_link"
+        android:icon="@drawable/ic_bar_link"
         android:title="@string/toolbar_clipboard_import"
         app:showAsAction="always" />
     <item
         android:id="@+id/action_more"
-        android:icon="@drawable/ic_more_vert"
+        android:icon="@drawable/ic_bar_filter"
         android:title="@string/menu_more"
         app:showAsAction="always" />
 </menu>
