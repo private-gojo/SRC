@@ -33,7 +33,6 @@ import androidx.core.content.FileProvider
 import androidx.core.text.HtmlCompat
 import com.google.android.material.textfield.TextInputEditText
 import java.io.File
-import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -1136,10 +1135,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val link = readClipboardLink()
-        val lastHash = clipboardImportPrefs().getString(KEY_LAST_IMPORTED_HASH, null)
-        if (link == null || sha256(link) == lastHash ||
-            runCatching { buildImportedProfile(link) }.isFailure
-        ) {
+        if (link == null || runCatching { buildImportedProfile(link) }.isFailure) {
             showClipboardImportDialog()
             return
         }
@@ -1150,24 +1146,36 @@ class MainActivity : AppCompatActivity() {
     private fun clipboardImportPrefs() =
         getSharedPreferences(PREFS_CLIPBOARD_IMPORT, MODE_PRIVATE)
 
-    private fun sha256(value: String): String =
-        MessageDigest.getInstance("SHA-256")
-            .digest(value.toByteArray(Charsets.UTF_8))
-            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
-
     private fun showClipboardImportDialog() {
         clipboardFirstTap = false
         val view = layoutInflater.inflate(R.layout.dialog_clipboard_import, null)
         AppearanceStyler.apply(view, this)
         val tilInput = view.findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.tilClipboardLink)
         val input = view.findViewById<TextInputEditText>(R.id.etClipboardLink)
-        val instantImport = view.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switchInstantImport)
-        val clear = view.findViewById<android.widget.ImageButton>(R.id.btnClipboardClear)
+        val instantImport = view.findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.switchInstantImport)
+        val clear = view.findViewById<TextView>(R.id.btnClipboardClear)
         instantImport.isChecked = clipboardImportPrefs().getBoolean(KEY_INSTANT_IMPORT, false)
+        val accent = AppearancePrefs.accentColor(this)
+        val checkedTrack = Color.argb(0x66, Color.red(accent), Color.green(accent), Color.blue(accent))
+        val defaultThumbTint = instantImport.thumbTintList
+        val defaultTrackTint = instantImport.trackTintList
+        instantImport.thumbTintList = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(
+                accent,
+                defaultThumbTint?.getColorForState(intArrayOf(), defaultThumbTint.defaultColor) ?: Color.LTGRAY,
+            ),
+        )
+        instantImport.trackTintList = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(
+                checkedTrack,
+                defaultTrackTint?.getColorForState(intArrayOf(), defaultTrackTint.defaultColor) ?: Color.GRAY,
+            ),
+        )
         instantImport.setOnCheckedChangeListener { _, checked ->
             clipboardImportPrefs().edit().putBoolean(KEY_INSTANT_IMPORT, checked).apply()
         }
-        clear.imageTintList = ColorStateList.valueOf(AppearancePrefs.accentColor(this))
         input.setText(readClipboardLink().orEmpty())
         input.setSelection(input.text?.length ?: 0)
 
@@ -1246,9 +1254,6 @@ class MainActivity : AppCompatActivity() {
             }
             refreshProfiles()
             refreshUi()
-            clipboardImportPrefs().edit()
-                .putString(KEY_LAST_IMPORTED_HASH, sha256(normalizedLink))
-                .apply()
             val msg = if (isVpnActive) getString(R.string.toast_imported_active, profile.name) else getString(R.string.toast_imported, profile.name)
             toast(msg)
             true
@@ -1511,7 +1516,6 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val PREFS_CLIPBOARD_IMPORT = "clipboard_import"
         private const val KEY_INSTANT_IMPORT = "instant_import"
-        private const val KEY_LAST_IMPORTED_HASH = "last_imported_clipboard_hash"
         const val EXTRA_AUTO_CONNECT = "auto_connect"
         private const val STATE_PENDING_START_ID = "state_pending_start_id"
         private const val PING_TIMEOUT_MS = 3000
