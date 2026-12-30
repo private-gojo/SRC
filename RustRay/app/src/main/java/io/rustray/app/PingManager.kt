@@ -1,6 +1,14 @@
 package io.rustray.app
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import org.json.JSONObject
 import org.xrayrust.mobile.XrayCore
 import org.xrayrust.mobile.XrayFfiCapability
@@ -29,29 +37,51 @@ object PingManager {
     )
 
     private val lock = Any()
+    private val notificationLock = Any()
     @Volatile private var running = false
     private var stopRequested = false
     private var generation = 0L
     private var workers: java.util.concurrent.ExecutorService? = null
     private val activeCores = linkedSetOf<XrayCore>()
     private val results = linkedMapOf<String, Result>()
+    private var notificationContext: Context? = null
+    private var notificationGroupName = ""
+    private var successCount = 0
+    private var timeoutCount = 0
+    private var errorCount = 0
+    private var skippedCount = 0
+    private var finishedCount = 0
+    private var totalCount = 0
 
     fun isRunning(): Boolean = running
 
     fun snapshot(): Map<String, Result> = synchronized(lock) { results.toMap() }
 
-    fun startTcpOnly(profiles: List<Profile>, store: ProfileStore): Boolean {
+    fun startTcpOnly(
+        context: Context,
+        profiles: List<Profile>,
+        store: ProfileStore,
+        groupName: String,
+    ): Boolean {
         if (profiles.isEmpty()) return false
         val tasks = profiles.map { profile ->
             PingTask(profile.id) { pingTcp(profile) }
         }
-        return startTasks(tasks, store, MAX_TCP_WORKERS)
+        return startTasks(
+            context.applicationContext,
+            groupName,
+            tasks,
+            store,
+            MAX_TCP_WORKERS,
+        )
     }
 
     fun startRealDelay(
+        context: Context,
         profiles: List<Profile>,
         store: ProfileStore,
         settings: AppSettings,
+        groupName: String,
         onSkipped: (Set<String>) -> Unit,
     ): StartOutcome {
         if (profiles.isEmpty()) return StartOutcome(started = false)
@@ -99,8 +129,7 @@ object PingManager {
                             val outboundTag = proxyOutboundTag(configJson, resolved.protocol)
                             pingRealDelay(configJson, outboundTag, runGeneration)
                         }
-                    } catch (error: Throwable) {
-                        if (isCurrentRun(runGeneration)) logFailure("config preparation", error)
+                    } catch (_: Throwable) {
                         Result(Status.ERROR)
                     }
                 }
@@ -108,6 +137,8 @@ object PingManager {
         }
 
         val started = startTasks(
+            context = context.applicationContext,
+            groupName = groupName,
             tasks = tasks,
             store = store,
             maxWorkers = MAX_REAL_DELAY_WORKERS,
@@ -127,6 +158,7 @@ object PingManager {
             workers?.shutdownNow()
             activeCores.toList()
         }
+        postStoppedNotification()
         if (coresToClose.isNotEmpty()) {
             Thread(
                 { coresToClose.forEach { core -> runCatching { core.close() } } },
@@ -136,6 +168,8 @@ object PingManager {
     }
 
     private fun startTasks(
+        context: Context,
+        groupName: String,
         tasks: List<PingTask>,
         store: ProfileStore,
         maxWorkers: Int,
@@ -158,22 +192,39 @@ object PingManager {
             stopRequested = false
             results.clear()
             activeCores.clear()
+            notificationContext = context.applicationContext
+            notificationGroupName = groupName
+            successCount = 0
+            timeoutCount = 0
+            errorCount = 0
+            skippedCount = 0
+            finishedCount = 0
+            totalCount = tasks.size
             workers = executor
             tasks.forEach { task ->
                 completion.submit {
                     val result = try {
                         task.execute(runGeneration)
                     } catch (error: Throwable) {
-                        logFailure("worker", error)
                         Result(Status.ERROR)
                     }
-                    if (result != null) {
-                        synchronized(lock) {
-                            if (running && generation == runGeneration && !stopRequested) {
-                                results[task.profileId] = result
+                    val shouldUpdateNotification = synchronized(lock) {
+                        if (running && generation == runGeneration && !stopRequested) {
+                            if (result == null && task.profileId in skippedIds) {
+                                skippedCount++
+                            } else {
+                                when (result?.status) {
+                                    Status.SUCCESS -> successCount++
+                                    Status.TIMEOUT -> timeoutCount++
+                                    Status.ERROR, null -> errorCount++
+                                }
+                                if (result != null) results[task.profileId] = result
                             }
-                        }
+                            finishedCount++
+                            true
+                        } else false
                     }
+                    if (shouldUpdateNotification) postRunningNotification()
                     Unit
                 }
             }
@@ -183,6 +234,7 @@ object PingManager {
             { runBatch(tasks.size, runGeneration, completion, executor, store, skippedIds, onSkipped) },
             "PingManager-coordinator",
         ).apply { isDaemon = true }.start()
+        postRunningNotification()
         return true
     }
 
@@ -237,14 +289,17 @@ object PingManager {
                 runCatching { onSkipped?.invoke(skippedIds.toSet()) }
             }
 
-            synchronized(lock) {
+            val wasStopped = synchronized(lock) {
                 if (generation == runGeneration) {
+                    val stopped = stopRequested
                     workers = null
                     activeCores.clear()
                     running = false
                     stopRequested = false
-                }
+                    stopped
+                } else false
             }
+            if (wasStopped) postStoppedNotification() else postCompletedNotification()
         }
     }
 
@@ -281,13 +336,11 @@ object PingManager {
             probeStartedAt = SystemClock.elapsedRealtime()
             created.preflightStartupProbe()
             val elapsed = SystemClock.elapsedRealtime() - probeStartedAt
-            EventLog.info("PING", "Real delay succeeded: " + elapsed + "ms")
             return Result(Status.SUCCESS, elapsed)
-        } catch (error: Throwable) {
+        } catch (_: Throwable) {
             val elapsed = if (probeStartedAt == 0L) 0L
                 else SystemClock.elapsedRealtime() - probeStartedAt
             if (isCurrentRun(runGeneration)) {
-                logFailure("preflight", error, elapsed)
                 return if (elapsed >= REAL_DELAY_TIMEOUT_MS) {
                     Result(Status.TIMEOUT)
                 } else {
@@ -321,13 +374,112 @@ object PingManager {
             ?: throw IllegalStateException("Proxy outbound tag is empty")
     }
 
-    private fun logFailure(stage: String, error: Throwable, elapsedMs: Long? = null) {
-        val reason = when (error) {
-            is org.xrayrust.mobile.XrayCoreException -> "XrayCoreException code=" + error.code
-            else -> error.javaClass.simpleName
+    private fun ensureNotificationChannel(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val channel = NotificationChannel(
+            NOTIFICATION_CHANNEL_ID,
+            "Ping notifications",
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = "Ping test progress and results"
+            setSound(null, null)
+            enableVibration(false)
+            vibrationPattern = longArrayOf(0L)
+            setShowBadge(false)
         }
-        val timing = elapsedMs?.let { " after " + it + "ms" }.orEmpty()
-        EventLog.warning("PING", "Real delay " + stage + " failed: " + reason + timing)
+        manager.createNotificationChannel(channel)
+    }
+
+    private fun notificationBuilder(context: Context, text: String): NotificationCompat.Builder {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_nav_speed)
+            .setContentTitle("Ping Test")
+            .setContentText(text)
+            .setContentIntent(pendingIntent)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setDefaults(0)
+            .setSound(null)
+            .setVibrate(longArrayOf(0L))
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setAutoCancel(false)
+    }
+
+    private fun postRunningNotification() {
+        synchronized(notificationLock) {
+            val snapshot = synchronized(lock) {
+                if (!running || stopRequested) return
+                val context = notificationContext ?: return
+                Triple(
+                    context,
+                    "Testing " + finishedCount + " of " + totalCount + " · " + notificationGroupName,
+                    totalCount to finishedCount,
+                )
+            }
+            postNotification(
+                snapshot.first,
+                notificationBuilder(snapshot.first, snapshot.second)
+                    .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+                    .setProgress(snapshot.third.first, snapshot.third.second.coerceAtMost(snapshot.third.first), false)
+                    .setOngoing(true)
+                    .build(),
+            )
+        }
+    }
+
+    private fun countsTextLocked(): String =
+        successCount.toString() + " success · " +
+            timeoutCount + " timeout · " +
+            errorCount + " error" +
+            if (skippedCount > 0) " · " + skippedCount + " skipped" else ""
+
+    private fun postCompletedNotification() {
+        synchronized(notificationLock) {
+            val context = synchronized(lock) { notificationContext } ?: return
+            val counts = synchronized(lock) { countsTextLocked() }
+            postNotification(
+                context,
+                notificationBuilder(context, counts)
+                    .setCategory(NotificationCompat.CATEGORY_STATUS)
+                    .setProgress(0, 0, false)
+                    .setOngoing(false)
+                    .setAutoCancel(true)
+                    .build(),
+            )
+        }
+    }
+
+    private fun postStoppedNotification() {
+        synchronized(notificationLock) {
+            val context = synchronized(lock) { notificationContext } ?: return
+            val counts = synchronized(lock) { countsTextLocked() }
+            postNotification(
+                context,
+                notificationBuilder(context, "Stopped · " + counts)
+                    .setCategory(NotificationCompat.CATEGORY_STATUS)
+                    .setProgress(0, 0, false)
+                    .setOngoing(false)
+                    .setAutoCancel(true)
+                    .build(),
+            )
+        }
+    }
+
+    private fun postNotification(context: Context, notification: android.app.Notification) {
+        ensureNotificationChannel(context)
+        runCatching {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        }
     }
 
     private fun pingTcp(profile: Profile): Result {
@@ -348,6 +500,8 @@ object PingManager {
         }
     }
 
+    private const val NOTIFICATION_CHANNEL_ID = "ping_test"
+    private const val NOTIFICATION_ID = 7201
     private const val MAX_REAL_DELAY_WORKERS = 3
     private const val MAX_TCP_WORKERS = 8
     private const val PING_TIMEOUT_MS = 3000

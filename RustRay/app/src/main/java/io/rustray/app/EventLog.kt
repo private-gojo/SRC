@@ -114,6 +114,39 @@ object EventLog {
         file.write(retained)
     }
 
+    fun removeTag(tag: String) {
+        val safeTag = tag.replace(Regex("[\\r\\n\\[\\]]"), "").take(24)
+        val marker = "[$safeTag]"
+        synchronized(processLock) {
+            val file = logFile
+            if (file != null && file.exists()) {
+                runCatching {
+                    RandomAccessFile(file, "rw").use { output ->
+                        val fileLock = output.channel.lock()
+                        try {
+                            val length = output.length().toInt()
+                            output.seek(0L)
+                            val bytes = ByteArray(length)
+                            output.readFully(bytes)
+                            val retained = String(bytes, StandardCharsets.UTF_8)
+                                .lineSequence()
+                                .filterNot { it.contains(marker) }
+                                .joinToString("\n")
+                            output.setLength(0L)
+                            output.seek(0L)
+                            if (retained.isNotEmpty()) {
+                                output.write((retained + "\n").toByteArray(StandardCharsets.UTF_8))
+                            }
+                        } finally {
+                            fileLock.release()
+                        }
+                    }
+                }
+            }
+            memoryFallback.removeAll { it.contains(marker) }
+        }
+    }
+
     fun dump(): String = synchronized(processLock) {
         val file = logFile
         val stored = if (file != null && file.exists()) {

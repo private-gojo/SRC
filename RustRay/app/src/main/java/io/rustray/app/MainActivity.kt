@@ -94,6 +94,7 @@ class MainActivity : AppCompatActivity() {
     private var pendingStartId: String? = null
     private var notificationAsked = false
     private var clipboardFirstTap = true
+    private var pendingPingStart: (() -> Unit)? = null
 
     private var lastUpTotal = -1L
     private var lastDownTotal = -1L
@@ -135,6 +136,14 @@ class MainActivity : AppCompatActivity() {
         startPendingVpn()
     }
 
+    private val pingNotificationLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        val action = pendingPingStart
+        pendingPingStart = null
+        action?.invoke()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         AppearancePrefs.applyMode(this)
         appliedAccentIndex = AppearancePrefs.storedAccentIndex(this)
@@ -151,6 +160,7 @@ class MainActivity : AppCompatActivity() {
         pendingStartId = savedInstanceState?.getString(STATE_PENDING_START_ID)
         VpnState.init(this)
         EventLog.init(this)
+        EventLog.removeTag("PING")
         VpnState.syncFromDisk(this)
         setContentView(R.layout.activity_main)
         AppearanceStyler.apply(findViewById(android.R.id.content), this)
@@ -738,34 +748,60 @@ class MainActivity : AppCompatActivity() {
         popup.show()
     }
 
+    private fun requestPingNotificationPermissionThen(action: () -> Unit) {
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingPingStart = action
+            runCatching {
+                pingNotificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }.onFailure {
+                pendingPingStart = null
+                action()
+            }
+        } else {
+            action()
+        }
+    }
+
+    private fun currentPingGroupName(): String =
+        groupStore.load().firstOrNull { it.id == activeGroupId }?.name ?: "Default"
+
     private fun startRealDelay(profiles: List<Profile>) {
         if (profiles.isEmpty()) {
             toast(getString(R.string.empty_profiles))
             return
         }
-        val outcome = PingManager.startRealDelay(
-            profiles,
-            store,
-            SettingsStore(this).load(),
-        ) { skippedIds ->
-            runOnUiThread {
-                skippedIds.forEach { adapter.clearPingResult(it) }
-                refreshProfiles()
-                toast(
-                    "Skipped " + skippedIds.size +
-                        " profile(s): SSH and HTTPUpgrade custom payload are not supported.",
-                )
+        val groupName = currentPingGroupName()
+        requestPingNotificationPermissionThen {
+            val outcome = PingManager.startRealDelay(
+                applicationContext,
+                profiles,
+                store,
+                SettingsStore(this).load(),
+                groupName,
+            ) { skippedIds ->
+                runOnUiThread {
+                    skippedIds.forEach { adapter.clearPingResult(it) }
+                    refreshProfiles()
+                    toast(
+                        "Skipped " + skippedIds.size +
+                            " profile(s): SSH and HTTPUpgrade custom payload are not supported.",
+                    )
+                }
             }
+            if (outcome.error != null) {
+                toast(outcome.error)
+                return@requestPingNotificationPermissionThen
+            }
+            if (!outcome.started) {
+                toast(getString(R.string.empty_profiles))
+                return@requestPingNotificationThen
+            }
+            syncPingResults()
         }
-        if (outcome.error != null) {
-            toast(outcome.error)
-            return
-        }
-        if (!outcome.started) {
-            toast(getString(R.string.empty_profiles))
-            return
-        }
-        syncPingResults()
     }
 
     private fun startTcpPing(profiles: List<Profile>) {
@@ -773,11 +809,14 @@ class MainActivity : AppCompatActivity() {
             toast(getString(R.string.empty_profiles))
             return
         }
-        if (!PingManager.startTcpOnly(profiles, store)) {
-            toast("A ping is already running.")
-            return
+        val groupName = currentPingGroupName()
+        requestPingNotificationPermissionThen {
+            if (!PingManager.startTcpOnly(applicationContext, profiles, store, groupName)) {
+                toast("A ping is already running.")
+                return@requestPingNotificationPermissionThen
+            }
+            syncPingResults()
         }
-        syncPingResults()
     }
 
     private fun stopPing() {
