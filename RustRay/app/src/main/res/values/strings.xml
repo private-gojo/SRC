@@ -266,8 +266,4 @@
     <string name="group_subscription_failed">Subscription update failed. Check the HTTPS URL and your internet connection.</string>
     <string name="group_subscription_changed">Subscription changed or group was deleted. No profiles were changed.</string>
     <string name="done">DONE</string>
-    <plurals name="group_profile_count">
-        <item quantity="one">%d config</item>
-        <item quantity="other">%d configs</item>
-    </plurals>
 </resources>
