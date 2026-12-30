@@ -7,6 +7,11 @@
         android:title="@string/toolbar_add_profile"
         app:showAsAction="always" />
     <item
+        android:id="@+id/action_import_qr"
+        android:icon="@drawable/ic_qr_code_scanner"
+        android:title="@string/menu_import_qr"
+        app:showAsAction="always" />
+    <item
         android:id="@+id/action_clipboard_import"
         android:icon="@drawable/ic_add_link"
         android:title="@string/toolbar_clipboard_import"
