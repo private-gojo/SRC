@@ -122,7 +122,7 @@ class ScannerActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }, LinearLayout.LayoutParams(0, dp(56), 1f))
 
-        toggleButton = actionButton(R.drawable.ic_scanner_stop, getString(R.string.scanner_stop)).apply {
+        toggleButton = actionButton(R.drawable.ic_stop_24dp, getString(R.string.scanner_stop)).apply {
             setOnClickListener { if (scanning) stopScan() else startScan() }
         }
         torchButton = actionButton(R.drawable.ic_scanner_flash_off, getString(R.string.scanner_flashlight)).apply {
@@ -220,7 +220,7 @@ class ScannerActivity : AppCompatActivity() {
         idleOverlay.visibility = View.GONE
         scanOverlay.visibility = View.VISIBLE
         scanHint.visibility = View.VISIBLE
-        toggleButton.setImageResource(R.drawable.ic_scanner_stop)
+        toggleButton.setImageResource(R.drawable.ic_stop_24dp)
         toggleButton.contentDescription = getString(R.string.scanner_stop)
 
         val future = ProcessCameraProvider.getInstance(this)
@@ -274,7 +274,7 @@ class ScannerActivity : AppCompatActivity() {
         idleOverlay.visibility = View.VISIBLE
         scanOverlay.visibility = View.GONE
         scanHint.visibility = View.GONE
-        toggleButton.setImageResource(R.drawable.ic_scanner_start)
+        toggleButton.setImageResource(R.drawable.ic_scan_24dp)
         toggleButton.contentDescription = getString(R.string.scanner_start)
         torchButton.isEnabled = false
         torchButton.setImageResource(R.drawable.ic_scanner_flash_off)
