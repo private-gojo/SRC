@@ -53,12 +53,6 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.bottomnavigation.BottomNavigationView
 
 class MainActivity : AppCompatActivity() {
-    companion object {
-        private const val PREFS_CLIPBOARD_IMPORT = "clipboard_import"
-        private const val KEY_INSTANT_IMPORT = "instant_import"
-        private const val KEY_LAST_IMPORTED_HASH = "last_imported_clipboard_hash"
-    }
-
     private lateinit var store: ProfileStore
     private lateinit var groupStore: ProfileGroupStore
     private lateinit var adapter: ProfileAdapter
@@ -1515,6 +1509,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val PREFS_CLIPBOARD_IMPORT = "clipboard_import"
+        private const val KEY_INSTANT_IMPORT = "instant_import"
+        private const val KEY_LAST_IMPORTED_HASH = "last_imported_clipboard_hash"
         const val EXTRA_AUTO_CONNECT = "auto_connect"
         private const val STATE_PENDING_START_ID = "state_pending_start_id"
         private const val PING_TIMEOUT_MS = 3000
