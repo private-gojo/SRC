@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import org.json.JSONArray
 import org.json.JSONObject
 import org.xrayrust.mobile.XrayCore
 import java.net.HttpURLConnection
@@ -343,31 +344,32 @@ object PingManager {
                 var connection: HttpURLConnection? = null
                 val requestStartedAt = SystemClock.elapsedRealtime()
                 try {
-                    connection = URL(REAL_DELAY_URL).openConnection(proxy) as HttpURLConnection
-                    connection.connectTimeout = remaining
-                    connection.readTimeout = remaining
-                    connection.requestMethod = "GET"
-                    connection.instanceFollowRedirects = false
-                    connection.setRequestProperty("Connection", "keep-alive")
+                    val opened = URL(REAL_DELAY_URL).openConnection(proxy) as HttpURLConnection
+                    connection = opened
+                    opened.connectTimeout = remaining
+                    opened.readTimeout = remaining
+                    opened.requestMethod = "GET"
+                    opened.instanceFollowRedirects = false
+                    opened.setRequestProperty("Connection", "keep-alive")
 
                     val registered = synchronized(lock) {
                         if (running && generation == runGeneration && !stopRequested) {
-                            activeConnections += connection
+                            activeConnections += opened
                             true
                         } else {
                             false
                         }
                     }
                     if (!registered) {
-                        connection.disconnect()
+                        opened.disconnect()
                         return Result(Status.ERROR)
                     }
 
-                    val responseCode = connection.responseCode
+                    val responseCode = opened.responseCode
                     val responseStream = if (responseCode in 200..299) {
-                        connection.inputStream
+                        opened.inputStream
                     } else {
-                        connection.errorStream
+                        opened.errorStream
                     }
                     responseStream?.use { stream ->
                         val buffer = ByteArray(8192)
