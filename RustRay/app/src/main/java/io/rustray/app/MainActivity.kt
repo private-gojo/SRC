@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -564,16 +565,11 @@ class MainActivity : AppCompatActivity() {
         val etName = view.findViewById<TextInputEditText>(R.id.etGroupName)
         val tilSubscription = view.findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.tilGroupSubscription)
         val etSubscription = view.findViewById<TextInputEditText>(R.id.etGroupSubscription)
-        val divider = view.findViewById<View>(R.id.groupProfileDivider)
-        val profileCount = view.findViewById<TextView>(R.id.tvGroupProfileCount)
+        val tvSubscriptionInfo = view.findViewById<TextView>(R.id.tvSubscriptionInfo)
         etName.setText(group?.name.orEmpty())
         etSubscription.setText(group?.subscriptionUrl.orEmpty())
-        if (group == null) {
-            divider.visibility = View.GONE
-            profileCount.visibility = View.GONE
-        } else {
-            val count = store.load().count { it.groupId == group.id }
-            profileCount.text = resources.getQuantityString(R.plurals.group_profile_count, count, count)
+        etSubscription.setOnFocusChangeListener { _, hasFocus ->
+            tvSubscriptionInfo.visibility = if (hasFocus) View.VISIBLE else View.GONE
         }
         val dialog = AlertDialog.Builder(this)
             .setTitle(if (group == null) R.string.group_add_title else R.string.group_edit_title)
@@ -619,6 +615,22 @@ class MainActivity : AppCompatActivity() {
         }
         dialog.show()
         AppearanceStyler.applyDialog(dialog, this)
+        dialog.window?.setBackgroundDrawable(
+            InsetDrawable(
+                GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(24).toFloat()
+                    setColor(
+                        com.google.android.material.color.MaterialColors.getColor(
+                            this@MainActivity,
+                            com.google.android.material.R.attr.colorSurface,
+                            ContextCompat.getColor(this@MainActivity, R.color.surface),
+                        ),
+                    )
+                },
+                dp(16),
+            ),
+        )
     }
 
     private fun updateSubscription(group: ProfileGroup) {
