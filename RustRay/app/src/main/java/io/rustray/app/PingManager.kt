@@ -402,7 +402,7 @@ object PingManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_nav_speed)
+            .setSmallIcon(R.drawable.ic_network_ping)
             .setContentTitle("Ping Test")
             .setContentText(text)
             .setContentIntent(pendingIntent)
