@@ -377,6 +377,52 @@ class LivePingRunner(private val context: Context, private val session: LivePing
         return null
     }
 
+    private fun decodeDnsName(message: ByteArray, start: Int): Pair<String, Int> {
+        val labels = mutableListOf<String>()
+        var cursor = start
+        var nextOffset = -1
+        var jumps = 0
+        while (true) {
+            if (cursor !in message.indices) error("truncated DNS name")
+            val length = message[cursor].toInt() and 0xff
+            when (length and 0xc0) {
+                0xc0 -> {
+                    if (cursor + 1 >= message.size) error("truncated DNS pointer")
+                    val pointer = ((length and 0x3f) shl 8) or (message[cursor + 1].toInt() and 0xff)
+                    if (pointer !in message.indices || ++jumps > 32) error("invalid DNS compression pointer")
+                    if (nextOffset < 0) nextOffset = cursor + 2
+                    cursor = pointer
+                }
+                0x00 -> {
+                    cursor++
+                    if (length == 0) return labels.joinToString(".") to if (nextOffset >= 0) nextOffset else cursor
+                    if (length > 63 || cursor + length > message.size) error("invalid DNS label length")
+                    labels += String(message, cursor, length, StandardCharsets.US_ASCII)
+                    cursor += length
+                }
+                else -> error("invalid DNS label type")
+            }
+        }
+    }
+
+    private fun isInIpv4Pool(address: String, pool: String): Boolean {
+        val addressValue = ipv4ToLong(address) ?: return false
+        val parts = pool.split('/')
+        if (parts.size != 2) return false
+        val network = ipv4ToLong(parts[0]) ?: return false
+        val prefix = parts[1].toIntOrNull()?.takeIf { it in 0..32 } ?: return false
+        val mask = if (prefix == 0) 0L else (0xffffffffL shl (32 - prefix)) and 0xffffffffL
+        return (addressValue and mask) == (network and mask)
+    }
+
+    private fun ipv4ToLong(value: String): Long? {
+        val parts = value.split('.')
+        if (parts.size != 4) return null
+        val octets = parts.map { it.toIntOrNull()?.takeIf { octet -> octet in 0..255 } ?: return null }
+        return (octets[0].toLong() shl 24) or (octets[1].toLong() shl 16) or
+            (octets[2].toLong() shl 8) or octets[3].toLong()
+    }
+
     private fun resolveHost(host: String, ipv6First: Boolean = false, ipv4Only: Boolean = false): String? {
         if (!active || isIpLiteral(host)) return null
         val queryTypes = when {
