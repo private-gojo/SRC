@@ -388,7 +388,7 @@ class LivePingRunner(private val context: Context, private val session: LivePing
             val query = java.net.URLEncoder.encode(host, "UTF-8")
             val typeName = if (queryType == DNS_TYPE_AAAA) "AAAA" else "A"
             dns.output.write(
-                "GET /resolve?name=$query&type=$typeName HTTP/1.1\\r\\nHost: dns.google\\r\\nConnection: close\\r\\nAccept: application/dns-json\\r\\n\\r\\n"
+                "GET /resolve?name=$query&type=$typeName HTTP/1.1\r\nHost: dns.google\r\nConnection: close\r\nAccept: application/dns-json\r\n\r\n"
                     .toByteArray(StandardCharsets.US_ASCII),
             )
             dns.output.flush()
