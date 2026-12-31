@@ -109,7 +109,9 @@ class LivePingRunner(private val context: Context, private val session: LivePing
     @Volatile private var activeSocket: Socket? = null
     private var connectionTarget: String? = null
     private var resolvedIp: String? = null
+    private var fakeIpDisplay: String? = null
     private var resolutionAttempted = false
+    private var fakeIpResolutionAttempted = false
     private var fakeIpFallbackLogged = false
     private var requestLogged = false
     private var thread: Thread? = null
@@ -201,27 +203,28 @@ class LivePingRunner(private val context: Context, private val session: LivePing
         if (isIpLiteral(host)) return null
         if (!resolutionAttempted) {
             resolutionAttempted = true
-            resolvedIp = resolveTarget(host)
+            resolvedIp = runCatching { resolveHost(host) }.getOrNull()
+        }
+        if (!fakeIpResolutionAttempted) {
+            fakeIpResolutionAttempted = true
+            val pool = session.fakeIpPool
+            if (pool != null && active) {
+                val fakeIp = runCatching { resolveFakeIp(host, pool) }
+                fakeIpDisplay = fakeIp.getOrNull()
+                if (fakeIpDisplay == null && active && !fakeIpFallbackLogged) {
+                    fakeIpFallbackLogged = true
+                    val reason = fakeIp.exceptionOrNull()?.message ?: "no valid A answer"
+                    EventLog.warning("PING", "Fake IP lookup failed ($reason); using real IP")
+                }
+            }
         }
         return resolvedIp
     }
 
-    private fun resolveTarget(host: String): String? {
-        if (!active) return null
-        val pool = session.fakeIpPool
-        if (pool != null) {
-            val fakeIp = runCatching { resolveFakeIp(host, pool) }
-            fakeIp.getOrNull()?.let { return it }
-            if (!fakeIpFallbackLogged) {
-                fakeIpFallbackLogged = true
-                val reason = fakeIp.exceptionOrNull()?.message ?: "no valid A answer"
-                EventLog.warning("PING", "Fake IP lookup failed ($reason); using real IP")
-            }
-        }
-        return runCatching { resolveHost(host) }.getOrNull()
-    }
-
-    private fun resultIp(host: String): String? = if (VpnState.isProfileLocked) null else if (isIpLiteral(host)) host else resolvedIp
+    private fun resultIp(host: String): String? =
+        if (VpnState.isProfileLocked) null
+        else if (isIpLiteral(host)) host
+        else fakeIpDisplay ?: resolvedIp
 
     private fun openFresh(
         host: String,
@@ -233,7 +236,7 @@ class LivePingRunner(private val context: Context, private val session: LivePing
             openConnection(host, port, tls, target ?: host) to target
         } catch (first: Exception) {
             if (target == null || isIpLiteral(host)) throw first
-            val refreshed = runCatching { resolveTarget(host) }.getOrNull()
+            val refreshed = runCatching { resolveHost(host) }.getOrNull()
             if (refreshed != null) resolvedIp = refreshed
             val actualTarget = refreshed ?: resolvedIp
             openConnection(host, port, tls, actualTarget ?: host) to actualTarget
