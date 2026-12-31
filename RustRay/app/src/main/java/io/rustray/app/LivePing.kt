@@ -154,7 +154,7 @@ class LivePingRunner(private val context: Context, private val session: LivePing
         return resolvedIp
     }
 
-    private fun resultIp(host: String): String? = if (isIpLiteral(host)) host else resolvedIp
+    private fun resultIp(host: String): String? = if (VpnState.isProfileLocked) null else if (isIpLiteral(host)) host else resolvedIp
 
     private fun openFresh(
         host: String,
