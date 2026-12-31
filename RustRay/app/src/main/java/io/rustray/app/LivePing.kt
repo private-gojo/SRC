@@ -144,51 +144,58 @@ class LivePingRunner(private val context: Context, private val session: LivePing
     }
 
     private fun openConnection(host: String, port: Int, tls: Boolean): PingConnection {
+        if (!active) error("Stopped")
         val raw = Socket()
         activeSocket = raw
-        raw.connect(java.net.InetSocketAddress("127.0.0.1", session.port), 5_000)
-        raw.soTimeout = 5_000
-        val input = raw.getInputStream()
-        val output = raw.getOutputStream()
-        output.write(byteArrayOf(5, 1, 2)); output.flush()
-        val greeting = exact(input, 2)
-        if (greeting[1].toInt() != 2) error("SOCKS method")
-        val user = session.username.toByteArray(StandardCharsets.UTF_8)
-        val pass = session.password.toByteArray(StandardCharsets.UTF_8)
-        output.write(byteArrayOf(1, user.size.toByte())); output.write(user); output.write(pass.size); output.write(pass); output.flush()
-        if (exact(input, 2)[1].toInt() != 0) error("SOCKS auth")
-        val hostname = host.toByteArray(StandardCharsets.US_ASCII)
-        if (hostname.size > 255) error("Host")
-        output.write(byteArrayOf(5, 1, 0, 3, hostname.size.toByte()))
-        output.write(hostname)
-        output.write(byteArrayOf((port shr 8).toByte(), port.toByte()))
-        output.flush()
-        val reply = exact(input, 4)
-        if (reply[1].toInt() != 0) error("SOCKS connect")
-        when (reply[3].toInt()) {
-            1 -> exact(input, 6)
-            3 -> exact(input, exact(input, 1)[0].toInt() + 2)
-            4 -> exact(input, 18)
-            else -> error("SOCKS reply")
-        }
-
-        val transport: Socket = if (tls) {
-            val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(raw, host, port, true) as SSLSocket
-            ssl.soTimeout = 5_000
-            ssl.sslParameters = ssl.sslParameters.apply {
-                endpointIdentificationAlgorithm = "HTTPS"
-                if (!host.matches(Regex("""\d+\.\d+\.\d+\.\d+"""))) serverNames = listOf(SNIHostName(host))
+        try {
+            raw.connect(java.net.InetSocketAddress("127.0.0.1", session.port), 5_000)
+            raw.soTimeout = 5_000
+            val input = raw.getInputStream()
+            val output = raw.getOutputStream()
+            output.write(byteArrayOf(5, 1, 2)); output.flush()
+            val greeting = exact(input, 2)
+            if (greeting[1].toInt() != 2) error("SOCKS method")
+            val user = session.username.toByteArray(StandardCharsets.UTF_8)
+            val pass = session.password.toByteArray(StandardCharsets.UTF_8)
+            output.write(byteArrayOf(1, user.size.toByte())); output.write(user); output.write(pass.size); output.write(pass); output.flush()
+            if (exact(input, 2)[1].toInt() != 0) error("SOCKS auth")
+            val hostname = host.toByteArray(StandardCharsets.US_ASCII)
+            if (hostname.size > 255) error("Host")
+            output.write(byteArrayOf(5, 1, 0, 3, hostname.size.toByte()))
+            output.write(hostname)
+            output.write(byteArrayOf((port shr 8).toByte(), port.toByte()))
+            output.flush()
+            val reply = exact(input, 4)
+            if (reply[1].toInt() != 0) error("SOCKS connect")
+            when (reply[3].toInt()) {
+                1 -> exact(input, 6)
+                3 -> exact(input, exact(input, 1)[0].toInt() + 2)
+                4 -> exact(input, 18)
+                else -> error("SOCKS reply")
             }
-            ssl.startHandshake()
-            ssl
-        } else raw
-        if (!active) { transport.close(); error("Stopped") }
-        activeSocket = transport
-        return PingConnection(
-            transport,
-            BufferedReader(InputStreamReader(transport.getInputStream(), StandardCharsets.US_ASCII)),
-            transport.getOutputStream(),
-        )
+
+            val transport: Socket = if (tls) {
+                val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(raw, host, port, true) as SSLSocket
+                ssl.soTimeout = 5_000
+                ssl.sslParameters = ssl.sslParameters.apply {
+                    endpointIdentificationAlgorithm = "HTTPS"
+                    if (!host.matches(Regex("""\\d+\\.\\d+\\.\\d+\\.\\d+"""))) serverNames = listOf(SNIHostName(host))
+                }
+                ssl.startHandshake()
+                ssl
+            } else raw
+            if (!active) { transport.close(); error("Stopped") }
+            activeSocket = transport
+            return PingConnection(
+                transport,
+                BufferedReader(InputStreamReader(transport.getInputStream(), StandardCharsets.US_ASCII)),
+                transport.getOutputStream(),
+            )
+        } catch (error: Exception) {
+            runCatching { raw.close() }
+            if (activeSocket === raw) activeSocket = null
+            throw error
+        }
     }
 
     private fun exchange(
