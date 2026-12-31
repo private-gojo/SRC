@@ -5,6 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val xrayRustSdkVersion = "0.10.0"
+
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) {
@@ -14,6 +16,10 @@ val keystoreProperties = Properties().apply {
 val hasReleaseSigning = keystorePropertiesFile.exists() && rootProject.file("rustray-release.jks").exists()
 
 android {
+    buildFeatures {
+        buildConfig = true
+    }
+
     namespace = "io.rustray.app"
     compileSdk = 33
 
@@ -23,6 +29,7 @@ android {
         targetSdk = 33
         versionCode = 14
         versionName = "1.2.7"
+        buildConfigField("String", "XRAY_RUST_SDK_VERSION", "\"$xrayRustSdkVersion\"")
         resourceConfigurations += listOf("en", "in", "id")
     }
 
@@ -91,7 +98,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.2.3")
     implementation("androidx.camera:camera-view:1.2.3")
     implementation("com.google.zxing:core:3.5.4")
-    implementation("io.github.aimalygin:xray-rust-mobile:0.10.0")
+    implementation("io.github.aimalygin:xray-rust-mobile:$xrayRustSdkVersion")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
 }

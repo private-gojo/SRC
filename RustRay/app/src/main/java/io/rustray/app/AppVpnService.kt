@@ -45,6 +45,8 @@ class AppVpnService : XrayVpnService() {
     @Volatile private var pingFallbackConfig: String? = null
     @Volatile private var pendingPingSession: LivePingSession? = null
     private var livePingRunner: LivePingRunner? = null
+    @Volatile private var selectedUnderlyingNetwork: Network? = null
+    private var tunnelDnsForConnection: List<String> = emptyList()
 
     private val trafficTicker = object : Runnable {
         override fun run() {
@@ -126,6 +128,8 @@ class AppVpnService : XrayVpnService() {
             ),
         )
         disconnectedLogged = false
+        selectedUnderlyingNetwork = null
+        tunnelDnsForConnection = emptyList()
         EventLog.info("CONNECT", "Starting service")
         val profile = ProfileStore(this).find(profileId)
         if (profile == null) {
@@ -280,6 +284,7 @@ class AppVpnService : XrayVpnService() {
 
 
     private fun startTunnelWithPing(config: String, settings: AppSettings) {
+        tunnelDnsForConnection = configuredTunnelDns(config)
         if (!settings.pingEnabled) {
             pingFallbackConfig = null
             startXrayTunnel(configJson = config, tunRuntimeProfile = settings.runtimeProfile.toSdk(), tunMtu = settings.tunMtu)
@@ -359,6 +364,60 @@ class AppVpnService : XrayVpnService() {
         return builder
     }
 
+    private fun logConnectionDetails() {
+        EventLog.info("XRAY", "Core: xray-rust ${BuildConfig.XRAY_RUST_SDK_VERSION}")
+        val serverDns = underlyingDnsServers()
+        if (serverDns.isNotEmpty()) {
+            EventLog.info("NETWORK", "Server DNS: ${serverDns.joinToString(", ")}")
+        }
+        if (tunnelDnsForConnection.isNotEmpty()) {
+            EventLog.info("DNS", "Tunnel DNS: ${tunnelDnsForConnection.joinToString(", ")}")
+        }
+    }
+
+    private fun underlyingDnsServers(): List<String> {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return emptyList()
+        val network = selectedUnderlyingNetwork ?: run {
+            val active = cm.activeNetwork
+            val activeCaps = active?.let { cm.getNetworkCapabilities(it) }
+            if (active != null && activeCaps != null &&
+                !activeCaps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                activeCaps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            ) {
+                active
+            } else {
+                @Suppress("DEPRECATION")
+                cm.allNetworks.firstOrNull { candidate ->
+                    val caps = cm.getNetworkCapabilities(candidate) ?: return@firstOrNull false
+                    !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                }
+            }
+        } ?: return emptyList()
+        return cm.getLinkProperties(network)?.dnsServers.orEmpty()
+            .mapNotNull { address -> address.hostAddress?.takeIf { it.isNotBlank() } }
+            .distinct()
+    }
+
+    private fun configuredTunnelDns(config: String): List<String> {
+        if (currentProfile?.isRrLocked == true) return emptyList()
+        return runCatching {
+            val servers = org.json.JSONObject(config).optJSONObject("dns")?.optJSONArray("servers")
+                ?: return@runCatching emptyList()
+            buildList {
+                for (index in 0 until servers.length()) {
+                    val value = servers.opt(index)
+                    val address = when (value) {
+                        is String -> value
+                        is org.json.JSONObject -> value.optString("address")
+                        else -> ""
+                    }.trim()
+                    if (address.isNotEmpty()) add(address)
+                }
+            }.distinct()
+        }.getOrDefault(emptyList())
+    }
+
     private fun handleStop() {
         connectGeneration.incrementAndGet()
         if (VpnState.phase == VpnPhase.STOPPED || VpnState.phase == VpnPhase.ERROR) {
@@ -395,9 +454,10 @@ class AppVpnService : XrayVpnService() {
         }
         VpnState.connected()
         pingFallbackConfig = null
-        startLivePing()
         EventLog.info("XRAY", "Xray core started")
         EventLog.info("VPN", "VPN connected")
+        logConnectionDetails()
+        startLivePing()
         syncExternalSurfaces()
         startTrafficTicker()
         val notification = buildNotification(
@@ -443,6 +503,7 @@ class AppVpnService : XrayVpnService() {
         previous: Network?,
     ): Network? {
         val chosen = super.selectUnderlyingNetwork(candidates, previous)
+        selectedUnderlyingNetwork = chosen
         if (activeSettings.bindUnderlyingNetwork) {
             runCatching { setUnderlyingNetworks(chosen?.let { arrayOf(it) }) }
         } else {
@@ -470,6 +531,7 @@ class AppVpnService : XrayVpnService() {
                     c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
             }
         }
+        selectedUnderlyingNetwork = chosen
         runCatching { setUnderlyingNetworks(chosen?.let { arrayOf(it) }) }
     }
 

@@ -65,14 +65,14 @@ class LivePingRunner(private val context: Context, private val session: LivePing
     fun start() {
         if (active) return
         active = true
-        if (!requestLogged) {
-            requestLogged = true
-            EventLog.info("PING_SESSION", "Requesting ${safeRequestUrl(url)} (HEAD)")
-        }
         thread = Thread({
             try {
                 while (active) {
                     if (context.getSystemService(PowerManager::class.java)?.isInteractive != false) {
+                        if (!requestLogged) {
+                            requestLogged = true
+                            EventLog.info("PING_SESSION", "Requesting ${safeRequestUrl(url)} (HEAD)")
+                        }
                         val result = runCatching { head(url) }.getOrNull()
                         if (active) {
                             if (result == null) EventLog.warning("PING", "Ping failed")

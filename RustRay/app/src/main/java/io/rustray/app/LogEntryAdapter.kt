@@ -2,6 +2,8 @@ package io.rustray.app
 
 import android.content.Context
 import android.graphics.Typeface
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.TextView
@@ -39,15 +41,31 @@ class LogEntryAdapter(private val context: Context, private val onLongPress: (St
         return Holder(text)
     }
     override fun onBindViewHolder(holder: Holder, position: Int) {
-        val line = entries[position]; holder.text.text = line
-        val ms = Regex("""Ping: (\d+) ms""").find(line)?.groupValues?.get(1)?.toLongOrNull()
-        val color = when {
-            line.contains("Ping failed", true) -> ContextCompat.getColor(context, R.color.error)
-            line.contains("Ping:") && ms != null && ms < 200 -> 0xFF6B8E23.toInt()
-            line.contains("Ping:") -> 0xFFA0660F.toInt()
-            else -> MaterialColors.getColor(holder.text, com.google.android.material.R.attr.colorOnSurface, ContextCompat.getColor(context, R.color.text))
+        val line = entries[position]
+        val onSurface = MaterialColors.getColor(holder.text, com.google.android.material.R.attr.colorOnSurface, ContextCompat.getColor(context, R.color.text))
+        val failed = line.contains("Ping failed", true)
+        val styled = SpannableString(line)
+        if (failed) {
+            holder.text.setTextColor(ContextCompat.getColor(context, R.color.error))
+        } else {
+            holder.text.setTextColor(onSurface)
+            Regex("""(\d+)\s+ms\b""").find(line)?.let { match ->
+                val latency = match.groupValues[1].toLongOrNull()
+                val colorRes = when {
+                    latency == null -> return@let
+                    latency <= 150L -> R.color.ping_success
+                    latency < 300L -> R.color.warning
+                    else -> R.color.error
+                }
+                styled.setSpan(
+                    ForegroundColorSpan(ContextCompat.getColor(context, colorRes)),
+                    match.range.first,
+                    match.range.last + 1,
+                    SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+            }
         }
-        holder.text.setTextColor(color)
+        holder.text.text = styled
         holder.text.setOnLongClickListener { onLongPress(line); true }
     }
     private fun dp(v: Int) = (v * context.resources.displayMetrics.density + .5f).toInt()

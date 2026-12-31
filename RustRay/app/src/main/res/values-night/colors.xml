@@ -9,6 +9,7 @@
     <color name="accent">#E6EDF3</color>
     <color name="error">#FF6B6B</color>
     <color name="warning">#F5B74E</color>
+    <color name="ping_success">#80D98C</color>
     <color name="text">#E6EDF3</color>
     <color name="text_dim">#8B98A5</color>
     <color name="outline">#2A3542</color>
