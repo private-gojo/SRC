@@ -303,9 +303,9 @@ class AppVpnService : XrayVpnService() {
     }
 
     private fun startLivePing() {
-        stopLivePing()
         if (!activeSettings.pingEnabled) return
         val session = pendingPingSession ?: return
+        livePingRunner?.stop()
         livePingRunner = LivePingRunner(this, session, activeSettings.pingUrl).also { it.start() }
     }
 
