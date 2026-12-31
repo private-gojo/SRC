@@ -179,7 +179,7 @@ class LivePingRunner(private val context: Context, private val session: LivePing
                 ssl.soTimeout = 5_000
                 ssl.sslParameters = ssl.sslParameters.apply {
                     endpointIdentificationAlgorithm = "HTTPS"
-                    if (!host.matches(Regex("""\\d+\\.\\d+\\.\\d+\\.\\d+"""))) serverNames = listOf(SNIHostName(host))
+                    if (!host.matches(Regex("""\d+\.\d+\.\d+\.\d+"""))) serverNames = listOf(SNIHostName(host))
                 }
                 ssl.startHandshake()
                 ssl
