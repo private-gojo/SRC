@@ -471,7 +471,7 @@ class MainActivity : AppCompatActivity() {
         logsAdapter.submit(entries)
         logsRecycler.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
         logsEmptyState.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
-        if (atBottom && entries.isNotEmpty()) logsRecycler.post { logsRecycler.scrollToPosition(entries.lastIndex) }
+        if (atBottom && entries.isNotEmpty()) logsRecycler.scrollToPosition(entries.lastIndex)
     }
 
     private fun writeStartupInfoOnce() {
