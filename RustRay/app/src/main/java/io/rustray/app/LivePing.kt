@@ -167,8 +167,9 @@ class LivePingRunner(private val context: Context, private val session: LivePing
         } catch (first: Exception) {
             if (target == null || isIpLiteral(host)) throw first
             val refreshed = runCatching { resolveHost(host) }.getOrNull()
-            resolvedIp = refreshed
-            openConnection(host, port, tls, refreshed ?: host) to refreshed
+            if (refreshed != null) resolvedIp = refreshed
+            val actualTarget = refreshed ?: resolvedIp
+            openConnection(host, port, tls, actualTarget ?: host) to actualTarget
         }
     }
 

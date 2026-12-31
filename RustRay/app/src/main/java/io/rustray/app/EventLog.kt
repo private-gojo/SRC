@@ -11,6 +11,7 @@ import java.util.Locale
 object EventLog {
     private const val MAX_BYTES = 512 * 1024
     private const val MAX_FALLBACK_ENTRIES = 1000
+    private const val MAX_DISPLAY_ENTRIES = 500
 
     private val processLock = Any()
     private val memoryFallback = ArrayDeque<String>()
@@ -70,7 +71,6 @@ object EventLog {
                 RandomAccessFile(file, "rw").use { output ->
                     val lock = output.channel.lock()
                     try {
-                        if (safeTag == "PING") trimPingEntries(output)
                         output.seek(output.length())
                         output.write((line + "\n").toByteArray(StandardCharsets.UTF_8))
                         trimIfNeeded(output)
@@ -99,17 +99,6 @@ object EventLog {
         while (memoryFallback.size > MAX_FALLBACK_ENTRIES) {
             memoryFallback.removeFirst()
         }
-    }
-
-    private fun trimPingEntries(file: RandomAccessFile) {
-        val size = file.length().coerceAtMost(MAX_BYTES.toLong()).toInt()
-        file.seek((file.length() - size).coerceAtLeast(0L))
-        val data = ByteArray(size); file.readFully(data)
-        val lines = String(data, StandardCharsets.UTF_8).lineSequence().filter { it.isNotBlank() }.toList()
-        var pingRemaining = 19
-        val retained = lines.asReversed().filter { line -> if (!line.contains("[PING]")) true else if (pingRemaining > 0) { pingRemaining--; true } else false }.asReversed().joinToString("\n")
-        file.setLength(0L); file.seek(0L)
-        if (retained.isNotEmpty()) file.write((retained + "\n").toByteArray(StandardCharsets.UTF_8))
     }
 
     private fun trimIfNeeded(file: RandomAccessFile) {
@@ -184,7 +173,13 @@ object EventLog {
             ""
         }
         val fallback = memoryFallback.joinToString("\n")
-        listOf(stored, fallback).filter { it.isNotBlank() }.joinToString("\n")
+        listOf(stored, fallback).filter { it.isNotBlank() }
+            .joinToString("\n")
+            .lineSequence()
+            .filter { it.isNotBlank() }
+            .toList()
+            .takeLast(MAX_DISPLAY_ENTRIES)
+            .joinToString("\n")
             .ifBlank { "No events yet." }
     }
 

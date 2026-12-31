@@ -47,6 +47,7 @@ class AppVpnService : XrayVpnService() {
     private var livePingRunner: LivePingRunner? = null
     @Volatile private var selectedUnderlyingNetwork: Network? = null
     private var tunnelDnsForConnection: List<String> = emptyList()
+    private var customDnsForConnection: List<String> = emptyList()
 
     private val trafficTicker = object : Runnable {
         override fun run() {
@@ -130,6 +131,7 @@ class AppVpnService : XrayVpnService() {
         disconnectedLogged = false
         selectedUnderlyingNetwork = null
         tunnelDnsForConnection = emptyList()
+        customDnsForConnection = emptyList()
         EventLog.info("CONNECT", "Starting service")
         val profile = ProfileStore(this).find(profileId)
         if (profile == null) {
@@ -285,6 +287,7 @@ class AppVpnService : XrayVpnService() {
 
     private fun startTunnelWithPing(config: String, settings: AppSettings) {
         tunnelDnsForConnection = configuredTunnelDns(config)
+        customDnsForConnection = if (currentProfile?.isRrLocked == true) emptyList() else settings.parsedDnsServers()
         if (!settings.pingEnabled) {
             pingFallbackConfig = null
             startXrayTunnel(configJson = config, tunRuntimeProfile = settings.runtimeProfile.toSdk(), tunMtu = settings.tunMtu)
@@ -366,13 +369,34 @@ class AppVpnService : XrayVpnService() {
 
     private fun logConnectionDetails() {
         EventLog.info("XRAY", "Core: xray-rust ${BuildConfig.XRAY_RUST_SDK_VERSION}")
-        val serverDns = underlyingDnsServers()
-        if (serverDns.isNotEmpty()) {
-            EventLog.info("NETWORK", "Server DNS: ${serverDns.joinToString(", ")}")
+
+        if (currentProfile?.isRrLocked != true) {
+            if (customDnsForConnection.isNotEmpty()) {
+                val applied = customDnsForConnection == tunnelDnsForConnection
+                val importedConfig = currentProfile?.importedConfig?.isNotBlank() == true
+                val status = when {
+                    applied -> " (applied)"
+                    importedConfig && tunnelDnsForConnection.isNotEmpty() -> " (not applied; imported config DNS is used)"
+                    tunnelDnsForConnection.isNotEmpty() -> " (not applied; final config DNS is used)"
+                    else -> " (not applied; Android system resolver is used)"
+                }
+                EventLog.info("DNS", "Custom DNS: ${customDnsForConnection.joinToString(", ")}$status")
+            }
+            val tunnelDns = tunnelDnsForConnection.takeIf { it.isNotEmpty() }?.joinToString(", ")
+                ?: "Android system resolver (no DNS servers in final config)"
+            EventLog.info("DNS", "Tunnel DNS: $tunnelDns")
         }
-        if (tunnelDnsForConnection.isNotEmpty()) {
-            EventLog.info("DNS", "Tunnel DNS: ${tunnelDnsForConnection.joinToString(", ")}")
-        }
+
+        val settings = activeSettings
+        EventLog.info(
+            "VPN",
+            "VPN: IPv4 route · IPv6 ${if (settings.ipv6Route) "enabled" else "disabled"} · MTU ${settings.tunMtu} · ${settings.runtimeProfile.label}",
+        )
+        val splitMode = settings.splitTunnelMode.name.lowercase().replace('_', ' ')
+        EventLog.info(
+            "OPTIONS",
+            "Options: Sniffing ${if (settings.sniffingEnabled) "on" else "off"} · Metadata-only ${if (settings.sniffingMetadataOnly) "on" else "off"} · Fake IP ${if (settings.fakeIpEnabled) "on" else "off"} · DNS strategy ${settings.effectiveQueryStrategy()} · Network rebind ${if (settings.networkRebind) "on" else "off"} · Underlying binding ${if (settings.bindUnderlyingNetwork) "on" else "off"} · Split tunnel $splitMode",
+        )
     }
 
     private fun underlyingDnsServers(): List<String> {

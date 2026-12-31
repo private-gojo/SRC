@@ -467,8 +467,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshLogsDisplay() {
         val entries = buildLogsText().lineSequence().filter { it.isNotBlank() }.toList()
-        val layout = logsRecycler.layoutManager as LinearLayoutManager
-        val atBottom = logsAdapter.itemCount == 0 || layout.findLastVisibleItemPosition() >= logsAdapter.itemCount - 1
+        val atBottom = logsAdapter.itemCount == 0 || !logsRecycler.canScrollVertically(1)
         logsAdapter.submit(entries)
         logsRecycler.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
         logsEmptyState.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
@@ -1505,13 +1504,14 @@ class MainActivity : AppCompatActivity() {
         val raw = EventLog.dump()
         if (raw.isBlank() || raw == "No events yet.") return ""
         val entryPattern = Regex(
-            """^\d{4}-\d{2}-\d{2} (\d{2}:\d{2}:\d{2})\.\d{3}\s+(INFO|WARN|ERROR|DEBUG|VERBOSE)\s+\[[^]]+\]\s?(.*)$""",
+            """^\d{4}-\d{2}-\d{2} (\d{2}:\d{2}:\d{2})\.\d{3}\s+(INFO|WARN|ERROR|DEBUG|VERBOSE)\s+\[([^]]+)\]\s?(.*)$""",
         )
         return raw.lineSequence().joinToString("\n") { line ->
             val match = entryPattern.matchEntire(line) ?: return@joinToString line
             val level = match.groupValues[2]
-            val prefix = if (level == "WARN" || level == "ERROR") "$level " else ""
-            "[${match.groupValues[1]}] $prefix${match.groupValues[3]}"
+            val tag = match.groupValues[3]
+            val prefix = if ((level == "WARN" || level == "ERROR") && !(tag == "PING" && level == "WARN")) "$level " else ""
+            "[${match.groupValues[1]}] $prefix${match.groupValues[4]}"
         }.trimEnd()
     }
 
