@@ -316,7 +316,7 @@ class AppVpnService : XrayVpnService() {
             startXrayTunnel(configJson = config, tunRuntimeProfile = settings.runtimeProfile.toSdk(), tunMtu = settings.tunMtu)
             return
         }
-        val session = runCatching { LivePingConfig.inject(config) }.getOrElse {
+        val session = runCatching { LivePingConfig.inject(config, settings.ipv6Route) }.getOrElse {
             EventLog.warning("PING", "Ping unavailable")
             startXrayTunnel(configJson = config, tunRuntimeProfile = settings.runtimeProfile.toSdk(), tunMtu = settings.tunMtu)
             return
