@@ -45,7 +45,7 @@ object EventLog {
     fun verbose(tag: String, message: String) = write("VERBOSE", tag, message)
 
     fun exception(tag: String, message: String, error: Throwable, redactDetails: Boolean = false) {
-        val detail = if (redactDetails) {
+        val detail = if (redactDetails || VpnState.isProfileLocked) {
             ""
         } else {
             error.message?.lineSequence()?.firstOrNull()?.trim().orEmpty()

@@ -25,6 +25,8 @@ object VpnState {
     @Volatile
     private var profileLogsLocked = false
 
+    val isProfileLocked: Boolean get() = profileLogsLocked
+
     @Volatile
     private var stateFile: File? = null
 
