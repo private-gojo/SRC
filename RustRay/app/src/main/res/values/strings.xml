@@ -281,4 +281,10 @@
     <string name="group_subscription_changed">Subscription changed or group was deleted. No profiles were changed.</string>
     <string name="done">DONE</string>
     <string name="instant_import">Instant import</string>
+    <string name="section_ping">Ping</string>
+    <string name="sw_ping">Enable live ping</string>
+    <string name="hint_ping_url">HTTP/HTTPS URL</string>
+    <string name="ping_reset">Reset to default</string>
+    <string name="ping_url_invalid">Enter a valid HTTP or HTTPS URL.</string>
+    <string name="logs_line_copied">Log line copied</string>
 </resources>

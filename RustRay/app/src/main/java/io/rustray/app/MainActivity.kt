@@ -65,7 +65,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pageUsage: View
     private lateinit var pageLogs: View
     private lateinit var pageMore: View
-    private lateinit var tvLogs: TextView
+    private lateinit var logsRecycler: RecyclerView
+    private lateinit var logsAdapter: LogEntryAdapter
     private lateinit var logsEmptyState: LinearLayout
     private lateinit var tvProfileCount: TextView
     private lateinit var groupsContainer: LinearLayout
@@ -412,22 +413,22 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupLogsPage() {
         val content = findViewById<FrameLayout>(R.id.logsContent)
-        val scroll = ScrollView(this).apply {
+        logsAdapter = LogEntryAdapter(this) { line ->
+            getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Log entry", line))
+            Toast.makeText(this, R.string.logs_line_copied, Toast.LENGTH_SHORT).show()
+        }
+        logsRecycler = RecyclerView(this).apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = logsAdapter
             setPadding(dp(12), dp(8), dp(12), dp(16))
             clipToPadding = false
+            addItemDecoration(androidx.recyclerview.widget.DividerItemDecoration(this@MainActivity, RecyclerView.VERTICAL).apply {
+                setDrawable(android.graphics.drawable.ColorDrawable(com.google.android.material.color.MaterialColors.getColor(
+                    this@MainActivity, com.google.android.material.R.attr.colorOutlineVariant, ContextCompat.getColor(this@MainActivity, R.color.text_dim),
+                )))
+            })
         }
-        tvLogs = TextView(this).apply {
-            typeface = android.graphics.Typeface.MONOSPACE
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setTextIsSelectable(true)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            setTextColor(com.google.android.material.color.MaterialColors.getColor(
-                this@MainActivity, com.google.android.material.R.attr.colorOnSurface,
-                ContextCompat.getColor(this@MainActivity, R.color.text),
-            ))
-        }
-        scroll.addView(tvLogs, ViewGroup.LayoutParams(-1, -2))
-        content.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        content.addView(logsRecycler, FrameLayout.LayoutParams(-1, -1))
 
         logsEmptyState = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -461,11 +462,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshLogsDisplay() {
-        val logs = buildLogsText()
-        val isEmpty = logs.isBlank()
-        tvLogs.text = logs
-        tvLogs.visibility = if (isEmpty) View.GONE else View.VISIBLE
-        logsEmptyState.visibility = if (isEmpty) View.VISIBLE else View.GONE
+        val entries = buildLogsText().lineSequence().filter { it.isNotBlank() }.toList()
+        val layout = logsRecycler.layoutManager as LinearLayoutManager
+        val atBottom = logsAdapter.itemCount == 0 || layout.findLastVisibleItemPosition() >= logsAdapter.itemCount - 1
+        logsAdapter.submit(entries)
+        logsRecycler.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
+        logsEmptyState.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
+        if (atBottom && entries.isNotEmpty()) logsRecycler.post { logsRecycler.scrollToPosition(entries.lastIndex) }
     }
 
     private fun writeStartupInfoOnce() {

@@ -68,6 +68,8 @@ data class AppSettings(
     val dnsQueryStrategy: String = "UseIPv4",
     val splitTunnelMode: SplitTunnelMode = SplitTunnelMode.ALL,
     val splitTunnelApps: Set<String> = emptySet(),
+    val pingEnabled: Boolean = false,
+    val pingUrl: String = DEFAULT_PING_URL,
 ) {
     fun parsedDnsServers(): List<String> = dnsServers
         .split(',', '\n', ' ')
@@ -81,6 +83,7 @@ data class AppSettings(
 
     companion object {
         const val DEFAULT_DNS_SERVERS = "1.1.1.1, 8.8.8.8"
+        const val DEFAULT_PING_URL = "https://www.gstatic.com/generate_204"
         const val GAMING_MTU = 1380
         val QUERY_STRATEGIES = listOf("UseIPv4", "UseIP", "UseIPv6")
 
@@ -179,6 +182,8 @@ class SettingsStore(context: Context) {
                     ?: "UseIPv4",
                 splitTunnelMode = SplitTunnelMode.fromWire(json.optString(KEY_SPLIT_MODE, null)),
                 splitTunnelApps = apps,
+                pingEnabled = json.optBoolean(KEY_PING_ENABLED, false),
+                pingUrl = json.optString(KEY_PING_URL, AppSettings.DEFAULT_PING_URL).let { if (it.startsWith("http://", true) || it.startsWith("https://", true)) it else AppSettings.DEFAULT_PING_URL },
             )
         }.getOrDefault(AppSettings())
     }
@@ -204,6 +209,8 @@ class SettingsStore(context: Context) {
                 .put(KEY_DNS_STRATEGY, settings.effectiveQueryStrategy())
                 .put(KEY_SPLIT_MODE, settings.splitTunnelMode.wire)
                 .put(KEY_SPLIT_APPS, JSONArray(settings.splitTunnelApps.toList()))
+                .put(KEY_PING_ENABLED, settings.pingEnabled)
+                .put(KEY_PING_URL, settings.pingUrl)
             val tmp = File(settingsFile.parentFile, "settings.json.tmp")
             tmp.writeText(json.toString())
             if (!tmp.renameTo(settingsFile)) {
@@ -229,5 +236,7 @@ class SettingsStore(context: Context) {
         private const val KEY_DNS_STRATEGY = "dns_strategy"
         private const val KEY_SPLIT_MODE = "split_mode"
         private const val KEY_SPLIT_APPS = "split_apps"
+        private const val KEY_PING_ENABLED = "ping_enabled"
+        private const val KEY_PING_URL = "ping_url"
     }
 }

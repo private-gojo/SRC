@@ -42,6 +42,9 @@ class AppVpnService : XrayVpnService() {
     private var tickCount = 0
     private var ownsVpnStateLock = false
     private var disconnectedLogged = false
+    @Volatile private var pingFallbackConfig: String? = null
+    @Volatile private var pendingPingSession: LivePingSession? = null
+    private var livePingRunner: LivePingRunner? = null
 
     private val trafficTicker = object : Runnable {
         override fun run() {
@@ -88,6 +91,7 @@ class AppVpnService : XrayVpnService() {
     }
 
     private fun handleReconnect(profileId: String?) {
+        stopLivePing()
         connectGeneration.incrementAndGet()
         stopTrafficTicker()
         val targetId = profileId ?: currentProfile?.id ?: ProfileStore(this).selectedId()
@@ -197,8 +201,7 @@ class AppVpnService : XrayVpnService() {
                     return@Thread
                 }
                 try {
-                    startXrayTunnel(
-                        configJson = config,
+                    startTunnelWithPing(config, settings)
                         tunRuntimeProfile = settings.runtimeProfile.toSdk(),
                         tunMtu = settings.tunMtu,
                     )
@@ -276,14 +279,50 @@ class AppVpnService : XrayVpnService() {
         }
 
         try {
-            startXrayTunnel(
-                configJson = config,
+            startTunnelWithPing(config, settings)
                 tunRuntimeProfile = settings.runtimeProfile.toSdk(),
                 tunMtu = settings.tunMtu,
             )
         } catch (error: Throwable) {
             fail("Cannot start tunnel: ${safeMessage(error)}")
         }
+    }
+
+
+    private fun startTunnelWithPing(config: String, settings: AppSettings) {
+        if (!settings.pingEnabled) {
+            pingFallbackConfig = null
+            startXrayTunnel(configJson = config, tunRuntimeProfile = settings.runtimeProfile.toSdk(), tunMtu = settings.tunMtu)
+            return
+        }
+        val session = runCatching { LivePingConfig.inject(config) }.getOrElse {
+            EventLog.warning("PING", "Ping unavailable")
+            startXrayTunnel(configJson = config, tunRuntimeProfile = settings.runtimeProfile.toSdk(), tunMtu = settings.tunMtu)
+            return
+        }
+        pingFallbackConfig = config
+        pendingPingSession = session
+        try {
+            startXrayTunnel(configJson = session.configJson, tunRuntimeProfile = settings.runtimeProfile.toSdk(), tunMtu = settings.tunMtu)
+        } catch (error: Throwable) {
+            pingFallbackConfig = null
+            pendingPingSession = null
+            EventLog.warning("PING", "Ping unavailable")
+            startXrayTunnel(configJson = config, tunRuntimeProfile = settings.runtimeProfile.toSdk(), tunMtu = settings.tunMtu)
+        }
+    }
+
+    private fun startLivePing() {
+        stopLivePing()
+        if (!activeSettings.pingEnabled) return
+        val session = pendingPingSession ?: return
+        livePingRunner = LivePingRunner(this, session, activeSettings.pingUrl).also { it.start() }
+    }
+
+    private fun stopLivePing() {
+        livePingRunner?.stop()
+        livePingRunner = null
+        pendingPingSession = null
     }
 
     override fun buildTunnel(): Builder {
@@ -342,6 +381,7 @@ class AppVpnService : XrayVpnService() {
             return
         }
         EventLog.info("STOP", "Disconnecting")
+        stopLivePing()
         stopTrafficTicker()
         VpnState.stopping()
         syncExternalSurfaces()
@@ -364,6 +404,7 @@ class AppVpnService : XrayVpnService() {
             runCatching { setUnderlyingNetworks(null) }
         }
         VpnState.connected()
+        startLivePing()
         EventLog.info("XRAY", "Xray core started")
         EventLog.info("VPN", "VPN connected")
         syncExternalSurfaces()
@@ -378,6 +419,15 @@ class AppVpnService : XrayVpnService() {
     }
 
     override fun onXrayTunnelStartFailed(error: Throwable) {
+        val fallback = pingFallbackConfig
+        if (fallback != null) {
+            pingFallbackConfig = null
+            pendingPingSession = null
+            EventLog.warning("PING", "Ping unavailable")
+            runCatching { startXrayTunnel(configJson = fallback, tunRuntimeProfile = activeSettings.runtimeProfile.toSdk(), tunMtu = activeSettings.tunMtu) }
+                .onFailure { fail(startFailureMessage(it)) }
+            return
+        }
         fail(startFailureMessage(error))
     }
 
@@ -450,6 +500,7 @@ class AppVpnService : XrayVpnService() {
             .onFailure { EventLog.exception("VPN", "Tunnel cleanup after revoke failed", it, currentProfile?.isRrLocked == true) }
         RustSshBridge.stop()
         ShizukuCaptivePortal.restoreOnVpnStopAsync(this)
+        stopLivePing()
         stopTrafficTicker()
         if (wasActive) logDisconnectedOnce()
         VpnState.failed("VPN access was revoked")
@@ -465,6 +516,7 @@ class AppVpnService : XrayVpnService() {
             VpnState.phase == VpnPhase.CONNECTING || VpnState.phase == VpnPhase.STOPPING
         if (wasActive) EventLog.info("STOP", "Disconnecting")
         connectGeneration.incrementAndGet()
+        stopLivePing()
         stopTrafficTicker()
         RustSshBridge.stop()
         if (wasActive) logDisconnectedOnce()

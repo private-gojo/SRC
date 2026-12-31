@@ -47,6 +47,9 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var tvCaptiveState: TextView
     private lateinit var btnShizukuPerm: MaterialButton
     private lateinit var swShizukuAuto: MaterialSwitch
+    private lateinit var swPing: MaterialSwitch
+    private lateinit var etPingUrl: TextInputEditText
+    private lateinit var btnPingReset: MaterialButton
     private lateinit var btnCaptiveOff: MaterialButton
     private lateinit var btnCaptiveOn: MaterialButton
 
@@ -110,6 +113,7 @@ class SettingsActivity : AppCompatActivity() {
             if (!checked) swSniffingMetadata.isChecked = false
         }
         btnPickApps.setOnClickListener { showAppPicker() }
+        btnPingReset.setOnClickListener { etPingUrl.setText(AppSettings.DEFAULT_PING_URL) }
 
         runCatching {
             Shizuku.addRequestPermissionResultListener(shizukuPermListener)
@@ -157,6 +161,9 @@ class SettingsActivity : AppCompatActivity() {
         tvCaptiveState = findViewById(R.id.tvCaptiveState)
         btnShizukuPerm = findViewById(R.id.btnShizukuPerm)
         swShizukuAuto = findViewById(R.id.swShizukuAuto)
+        swPing = findViewById(R.id.swPing)
+        etPingUrl = findViewById(R.id.etPingUrl)
+        btnPingReset = findViewById(R.id.btnPingReset)
         btnCaptiveOff = findViewById(R.id.btnCaptiveOff)
         btnCaptiveOn = findViewById(R.id.btnCaptiveOn)
     }
@@ -236,6 +243,8 @@ class SettingsActivity : AppCompatActivity() {
         selectedApps.clear()
         selectedApps.addAll(settings.splitTunnelApps)
         updateSplitUi()
+        swPing.isChecked = settings.pingEnabled
+        etPingUrl.setText(settings.pingUrl)
     }
 
     private fun updateSplitUi() {
@@ -320,6 +329,13 @@ class SettingsActivity : AppCompatActivity() {
             return
         }
 
+        val pingUrl = etPingUrl.text?.toString()?.trim().orEmpty().ifBlank { AppSettings.DEFAULT_PING_URL }
+        val pingUri = runCatching { java.net.URI(pingUrl) }.getOrNull()
+        if (pingUri?.host.isNullOrBlank() || !(pingUri?.scheme.equals("http", true) || pingUri?.scheme.equals("https", true))) {
+            etPingUrl.error = getString(R.string.ping_url_invalid)
+            return
+        }
+        etPingUrl.error = null
         val updated = AppSettings(
             language = selectedLanguage,
             tunMtu = mtu,
@@ -336,6 +352,8 @@ class SettingsActivity : AppCompatActivity() {
             dnsQueryStrategy = selectedQueryStrategy,
             splitTunnelMode = selectedSplitMode,
             splitTunnelApps = selectedApps.toSet(),
+            pingEnabled = swPing.isChecked,
+            pingUrl = pingUrl,
         )
         store.save(updated)
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(selectedLanguage.tag))

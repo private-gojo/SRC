@@ -70,6 +70,7 @@ object EventLog {
                 RandomAccessFile(file, "rw").use { output ->
                     val lock = output.channel.lock()
                     try {
+                        if (safeTag == "PING") trimPingEntries(output)
                         output.seek(output.length())
                         output.write((line + "\n").toByteArray(StandardCharsets.UTF_8))
                         trimIfNeeded(output)
@@ -98,6 +99,17 @@ object EventLog {
         while (memoryFallback.size > MAX_FALLBACK_ENTRIES) {
             memoryFallback.removeFirst()
         }
+    }
+
+    private fun trimPingEntries(file: RandomAccessFile) {
+        val size = file.length().coerceAtMost(MAX_BYTES.toLong()).toInt()
+        file.seek((file.length() - size).coerceAtLeast(0L))
+        val data = ByteArray(size); file.readFully(data)
+        val lines = String(data, StandardCharsets.UTF_8).lineSequence().filter { it.isNotBlank() }.toList()
+        val keep = lines.filter { it.contains("[PING]") }.takeLast(19).toSet()
+        val retained = lines.filter { !it.contains("[PING]") || it in keep }.joinToString("\n")
+        file.setLength(0L); file.seek(0L)
+        if (retained.isNotEmpty()) file.write((retained + "\n").toByteArray(StandardCharsets.UTF_8))
     }
 
     private fun trimIfNeeded(file: RandomAccessFile) {

@@ -378,6 +378,17 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/section_ping" android:textAppearance="@style/TextAppearance.RustRay.Label" />
+                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/swPing" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/sw_ping" android:textColor="?attr/colorOnSurface" />
+                    <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:hint="@string/hint_ping_url">
+                        <com.google.android.material.textfield.TextInputEditText android:id="@+id/etPingUrl" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textUri" android:singleLine="true" />
+                    </com.google.android.material.textfield.TextInputLayout>
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnPingReset" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/ping_reset" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
             <!-- Card 5: Shizuku -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
