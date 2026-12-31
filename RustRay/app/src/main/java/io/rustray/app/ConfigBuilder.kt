@@ -202,11 +202,9 @@ object ConfigBuilder {
     }
 
     fun configFor(profile: Profile, settings: AppSettings = AppSettings()): String {
-        val root = profile.importedConfig
-            ?.takeIf { it.isNotBlank() }
-            ?.let { JSONObject(it) }
-            ?: build(profile)
-        applySettings(root, settings)
+        val importedConfig = profile.importedConfig?.takeIf { it.isNotBlank() }
+        val root = importedConfig?.let { JSONObject(it) } ?: build(profile)
+        applySettings(root, settings, preserveImportedConfig = importedConfig != null)
         return PlaintextVlessCompat.rewriteConfig(root.toString(2))
     }
 
@@ -300,7 +298,7 @@ object ConfigBuilder {
         return root.toString(2)
     }
 
-    private fun applySettings(root: JSONObject, settings: AppSettings) {
+    private fun applySettings(root: JSONObject, settings: AppSettings, preserveImportedConfig: Boolean = false) {
         val inbounds = root.optJSONArray("inbounds")
         if (inbounds != null) {
             for (index in 0 until inbounds.length()) {
@@ -322,15 +320,19 @@ object ConfigBuilder {
         dns.put("queryStrategy", settings.effectiveQueryStrategy())
 
         val servers = settings.parsedDnsServers()
+        val existingServers = dns.optJSONArray("servers")
+        val keepImportedServers = preserveImportedConfig && existingServers != null && existingServers.length() > 0
         if (settings.fakeIpEnabled) {
             val existingFakeIp = dns.optJSONObject("fakeIp") ?: JSONObject()
+            val importedPool = existingFakeIp.optString("ipv4Pool").takeIf { it.isNotBlank() }
+            val effectivePool = if (preserveImportedConfig && importedPool != null) importedPool else settings.effectiveFakeIpPool()
             existingFakeIp
                 .put("enabled", true)
-                .put("ipv4Pool", existingFakeIp.optString("ipv4Pool").ifBlank { "198.19.0.0/16" })
+                .put("ipv4Pool", effectivePool)
                 .put("poolSize", existingFakeIp.optInt("poolSize", 4096))
                 .put("ttl", existingFakeIp.optInt("ttl", 60))
             dns.put("fakeIp", existingFakeIp)
-            if (servers.isNotEmpty() && dns.has("servers")) {
+            if (!keepImportedServers && servers.isNotEmpty()) {
                 dns.put("servers", JSONArray(servers))
             }
         } else {
@@ -339,8 +341,10 @@ object ConfigBuilder {
                 existingFakeIp.put("enabled", false)
                 dns.put("fakeIp", existingFakeIp)
             }
-            val effectiveServers = servers.ifEmpty { listOf("1.1.1.1", "8.8.8.8") }
-            dns.put("servers", JSONArray(effectiveServers))
+            if (!keepImportedServers) {
+                val effectiveServers = servers.ifEmpty { listOf("1.1.1.1", "8.8.8.8") }
+                dns.put("servers", JSONArray(effectiveServers))
+            }
         }
         root.put("dns", dns)
     }

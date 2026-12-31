@@ -64,6 +64,8 @@ data class AppSettings(
     val sniffingEnabled: Boolean = true,
     val sniffingMetadataOnly: Boolean = false,
     val fakeIpEnabled: Boolean = true,
+    val fakeIpRange: String = FAKE_IP_RANGE_DEFAULT,
+    val fakeIpCustomCidr: String = "",
     val dnsServers: String = DEFAULT_DNS_SERVERS,
     val dnsQueryStrategy: String = "UseIPv4",
     val splitTunnelMode: SplitTunnelMode = SplitTunnelMode.ALL,
@@ -81,7 +83,20 @@ data class AppSettings(
     fun effectiveQueryStrategy(): String =
         if (fakeIpEnabled && dnsQueryStrategy == "UseIPv6") "UseIPv4" else dnsQueryStrategy
 
+    fun effectiveFakeIpPool(): String = when (fakeIpRange) {
+        FAKE_IP_RANGE_198_18_16 -> FAKE_IP_RANGE_198_18_16
+        FAKE_IP_RANGE_198_18_15 -> FAKE_IP_RANGE_198_18_15
+        FAKE_IP_RANGE_CUSTOM -> fakeIpCustomCidr.takeIf { FakeIpPool.isValidCustomCidr(it) }
+            ?: FAKE_IP_RANGE_DEFAULT
+        else -> FAKE_IP_RANGE_DEFAULT
+    }
+
     companion object {
+        const val FAKE_IP_RANGE_DEFAULT = "198.19.0.0/16"
+        const val FAKE_IP_RANGE_198_18_16 = "198.18.0.0/16"
+        const val FAKE_IP_RANGE_198_18_15 = "198.18.0.0/15"
+        const val FAKE_IP_RANGE_CUSTOM = "custom"
+        val FAKE_IP_RANGES = setOf(FAKE_IP_RANGE_DEFAULT, FAKE_IP_RANGE_198_18_16, FAKE_IP_RANGE_198_18_15, FAKE_IP_RANGE_CUSTOM)
         const val DEFAULT_DNS_SERVERS = "1.1.1.1, 8.8.8.8"
         const val DEFAULT_PING_URL = "https://www.gstatic.com/generate_204"
         const val GAMING_MTU = 1380
@@ -175,6 +190,9 @@ class SettingsStore(context: Context) {
                 sniffingEnabled = json.optBoolean(KEY_SNIFFING_ENABLED, true),
                 sniffingMetadataOnly = json.optBoolean(KEY_SNIFFING_METADATA_ONLY, false),
                 fakeIpEnabled = json.optBoolean(KEY_FAKE_IP_ENABLED, true),
+                fakeIpRange = json.optString(KEY_FAKE_IP_RANGE, AppSettings.FAKE_IP_RANGE_DEFAULT)
+                    .takeIf { it in AppSettings.FAKE_IP_RANGES } ?: AppSettings.FAKE_IP_RANGE_DEFAULT,
+                fakeIpCustomCidr = json.optString(KEY_FAKE_IP_CUSTOM_CIDR, ""),
                 dnsServers = json.optString(KEY_DNS_SERVERS, AppSettings.DEFAULT_DNS_SERVERS)
                     .ifBlank { AppSettings.DEFAULT_DNS_SERVERS },
                 dnsQueryStrategy = json.optString(KEY_DNS_STRATEGY, "UseIPv4")
@@ -205,6 +223,8 @@ class SettingsStore(context: Context) {
                 .put(KEY_SNIFFING_ENABLED, settings.sniffingEnabled)
                 .put(KEY_SNIFFING_METADATA_ONLY, settings.sniffingMetadataOnly)
                 .put(KEY_FAKE_IP_ENABLED, settings.fakeIpEnabled)
+                .put(KEY_FAKE_IP_RANGE, settings.fakeIpRange)
+                .put(KEY_FAKE_IP_CUSTOM_CIDR, settings.fakeIpCustomCidr.trim())
                 .put(KEY_DNS_SERVERS, settings.dnsServers.trim())
                 .put(KEY_DNS_STRATEGY, settings.effectiveQueryStrategy())
                 .put(KEY_SPLIT_MODE, settings.splitTunnelMode.wire)
@@ -232,6 +252,8 @@ class SettingsStore(context: Context) {
         private const val KEY_SNIFFING_ENABLED = "sniffing_enabled"
         private const val KEY_SNIFFING_METADATA_ONLY = "sniffing_metadata_only"
         private const val KEY_FAKE_IP_ENABLED = "fake_ip_enabled"
+        private const val KEY_FAKE_IP_RANGE = "fake_ip_range"
+        private const val KEY_FAKE_IP_CUSTOM_CIDR = "fake_ip_custom_cidr"
         private const val KEY_DNS_SERVERS = "dns_servers"
         private const val KEY_DNS_STRATEGY = "dns_strategy"
         private const val KEY_SPLIT_MODE = "split_mode"

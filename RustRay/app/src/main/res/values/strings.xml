@@ -173,6 +173,13 @@
     <string name="sw_sniffing_metadata">Metadata Only</string>
     <string name="sw_fake_ip">FakeIP</string>
     <string name="sw_fake_ip_desc">Disable if online games or voice calls have issues.</string>
+    <string name="hint_fake_ip_range">Fake IP Range</string>
+    <string name="fake_ip_range_default">198.19.0.0/16 (Default)</string>
+    <string name="fake_ip_range_custom">Custom</string>
+    <string name="hint_fake_ip_custom_cidr">Custom IPv4 CIDR</string>
+    <string name="helper_fake_ip_custom_cidr">IPv4 only, prefix /15 to /20, inside the allowed private or benchmarking ranges.</string>
+    <string name="error_fake_ip_cidr_invalid">Use a valid IPv4 network CIDR with prefix /15 to /20 in an allowed range.</string>
+    <string name="error_fake_ip_cidr_overlap">This range overlaps the VPN address or the current network subnet/DNS.</string>
     <string name="hint_dns_servers">DNS Servers</string>
     <string name="helper_dns_servers">Comma-separated, e.g. 1.1.1.1, 8.8.8.8</string>
     <string name="hint_query_strategy">DNS Strategy</string>

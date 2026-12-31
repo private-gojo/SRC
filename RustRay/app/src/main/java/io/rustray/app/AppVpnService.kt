@@ -48,6 +48,7 @@ class AppVpnService : XrayVpnService() {
     @Volatile private var selectedUnderlyingNetwork: Network? = null
     private var tunnelDnsForConnection: List<String> = emptyList()
     private var customDnsForConnection: List<String> = emptyList()
+    private var fakeIpPoolForConnection: String? = null
 
     private val trafficTicker = object : Runnable {
         override fun run() {
@@ -132,6 +133,7 @@ class AppVpnService : XrayVpnService() {
         selectedUnderlyingNetwork = null
         tunnelDnsForConnection = emptyList()
         customDnsForConnection = emptyList()
+        fakeIpPoolForConnection = null
         EventLog.info("CONNECT", "Starting service")
         val profile = ProfileStore(this).find(profileId)
         if (profile == null) {
@@ -144,7 +146,22 @@ class AppVpnService : XrayVpnService() {
             fail(getString(R.string.err_config_expired))
             return
         }
-        val settings = SettingsStore(this).load()
+        var settings = SettingsStore(this).load()
+        val importedFakeIpPool = runCatching {
+            org.json.JSONObject(profile.importedConfig.orEmpty())
+                .optJSONObject("dns")?.optJSONObject("fakeIp")?.optString("ipv4Pool")
+                ?.takeIf { it.isNotBlank() }
+        }.getOrNull()
+        if (settings.fakeIpEnabled && settings.fakeIpRange == AppSettings.FAKE_IP_RANGE_CUSTOM && importedFakeIpPool == null) {
+            val customPool = settings.fakeIpCustomCidr
+            if (!FakeIpPool.isValidCustomCidr(customPool) || FakeIpPool.overlapsCurrentNetwork(this, customPool)) {
+                EventLog.warning("DNS", "Custom Fake IP range conflicts with VPN or current network; using ${AppSettings.FAKE_IP_RANGE_DEFAULT}")
+                settings = settings.copy(
+                    fakeIpRange = AppSettings.FAKE_IP_RANGE_DEFAULT,
+                    fakeIpCustomCidr = "",
+                )
+            }
+        }
         activeSettings = settings
         val attemptGen = connectGeneration.incrementAndGet()
         currentProfile = profile
@@ -287,7 +304,13 @@ class AppVpnService : XrayVpnService() {
 
     private fun startTunnelWithPing(config: String, settings: AppSettings) {
         tunnelDnsForConnection = configuredTunnelDns(config)
-        customDnsForConnection = if (currentProfile?.isRrLocked == true) emptyList() else settings.parsedDnsServers()
+        val requestedDns = settings.parsedDnsServers()
+        customDnsForConnection = if (
+            currentProfile?.isRrLocked != true &&
+            requestedDns.isNotEmpty() &&
+            requestedDns.all { it in tunnelDnsForConnection }
+        ) requestedDns else emptyList()
+        fakeIpPoolForConnection = configuredFakeIpPool(config)
         if (!settings.pingEnabled) {
             pingFallbackConfig = null
             startXrayTunnel(configJson = config, tunRuntimeProfile = settings.runtimeProfile.toSdk(), tunMtu = settings.tunMtu)
@@ -368,35 +391,23 @@ class AppVpnService : XrayVpnService() {
     }
 
     private fun logConnectionDetails() {
-        EventLog.info("XRAY", "Core: xray-rust ${BuildConfig.XRAY_RUST_SDK_VERSION}")
-
-        if (currentProfile?.isRrLocked != true) {
-            if (customDnsForConnection.isNotEmpty()) {
-                val applied = customDnsForConnection == tunnelDnsForConnection
-                val importedConfig = currentProfile?.importedConfig?.isNotBlank() == true
-                val status = when {
-                    applied -> " (applied)"
-                    importedConfig && tunnelDnsForConnection.isNotEmpty() -> " (not applied; imported config DNS is used)"
-                    tunnelDnsForConnection.isNotEmpty() -> " (not applied; final config DNS is used)"
-                    else -> " (not applied; Android system resolver is used)"
-                }
-                EventLog.info("DNS", "Custom DNS: ${customDnsForConnection.joinToString(", ")}$status")
-            }
-            val tunnelDns = tunnelDnsForConnection.takeIf { it.isNotEmpty() }?.joinToString(", ")
-                ?: "Android system resolver (no DNS servers in final config)"
-            EventLog.info("DNS", "Tunnel DNS: $tunnelDns")
+        if (currentProfile?.isRrLocked == true) return
+        if (customDnsForConnection.isNotEmpty()) {
+            EventLog.info("DNS", "Custom DNS: ${customDnsForConnection.joinToString(", ")}")
         }
+        fakeIpPoolForConnection?.let { pool ->
+            EventLog.info("DNS", "Fake IP: $pool")
+        }
+    }
 
-        val settings = activeSettings
-        EventLog.info(
-            "VPN",
-            "VPN: IPv4 route · IPv6 ${if (settings.ipv6Route) "enabled" else "disabled"} · MTU ${settings.tunMtu} · ${settings.runtimeProfile.label}",
-        )
-        val splitMode = settings.splitTunnelMode.name.lowercase().replace('_', ' ')
-        EventLog.info(
-            "OPTIONS",
-            "Options: Sniffing ${if (settings.sniffingEnabled) "on" else "off"} · Metadata-only ${if (settings.sniffingMetadataOnly) "on" else "off"} · Fake IP ${if (settings.fakeIpEnabled) "on" else "off"} · DNS strategy ${settings.effectiveQueryStrategy()} · Network rebind ${if (settings.networkRebind) "on" else "off"} · Underlying binding ${if (settings.bindUnderlyingNetwork) "on" else "off"} · Split tunnel $splitMode",
-        )
+    private fun configuredFakeIpPool(config: String): String? {
+        return runCatching {
+            val fakeIp = org.json.JSONObject(config).optJSONObject("dns")?.optJSONObject("fakeIp")
+                ?: return@runCatching null
+            if (!fakeIp.optBoolean("enabled", false)) return@runCatching null
+            fakeIp.optString("ipv4Pool").takeIf { it.isNotBlank() }
+                ?: AppSettings.FAKE_IP_RANGE_DEFAULT
+        }.getOrNull()
     }
 
     private fun underlyingDnsServers(): List<String> {
@@ -478,6 +489,7 @@ class AppVpnService : XrayVpnService() {
         }
         VpnState.connected()
         pingFallbackConfig = null
+        EventLog.info("XRAY", "Core: xray-rust ${BuildConfig.XRAY_RUST_SDK_VERSION}")
         EventLog.info("XRAY", "Xray core started")
         EventLog.info("VPN", "VPN connected")
         logConnectionDetails()
