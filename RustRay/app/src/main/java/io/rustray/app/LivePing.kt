@@ -93,12 +93,12 @@ class LivePingRunner(private val context: Context, private val session: LivePing
                 ssl.soTimeout = 5_000
                 ssl.sslParameters = ssl.sslParameters.apply {
                     endpointIdentificationAlgorithm = "HTTPS"
-                    if (!host.matches(Regex("""\\d+\\.\\d+\\.\\d+\\.\\d+"""))) serverNames = listOf(SNIHostName(host))
+                    if (!host.matches(Regex("""\d+\.\d+\.\d+\.\d+"""))) serverNames = listOf(SNIHostName(host))
                 }
                 ssl.startHandshake(); ssl
             } else socket
             val path = (uri.rawPath?.takeIf { it.isNotEmpty() } ?: "/") + (uri.rawQuery?.let { "?$it" } ?: "")
-            transport.getOutputStream().write("HEAD $path HTTP/1.1\\r\\nHost: $host\\r\\nConnection: close\\r\\n\\r\\n".toByteArray(StandardCharsets.US_ASCII))
+            transport.getOutputStream().write("HEAD $path HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
             val status = BufferedReader(InputStreamReader(transport.getInputStream(), StandardCharsets.US_ASCII)).readLine()
             return status?.split(' ')?.getOrNull(1)?.toIntOrNull() ?: error("HTTP status")
         }

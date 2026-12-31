@@ -36,7 +36,7 @@ class LogEntryAdapter(private val context: Context, private val onLongPress: (St
     }
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val line = entries[position]; holder.text.text = line
-        val ms = Regex("""Ping: (\\d+) ms""").find(line)?.groupValues?.get(1)?.toLongOrNull()
+        val ms = Regex("""Ping: (\d+) ms""").find(line)?.groupValues?.get(1)?.toLongOrNull()
         val color = when {
             line.contains("Ping failed", true) -> ContextCompat.getColor(context, R.color.error)
             line.contains("[PING]") && ms != null && ms < 200 -> 0xFF6B8E23.toInt()

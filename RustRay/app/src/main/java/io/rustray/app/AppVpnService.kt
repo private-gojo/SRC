@@ -202,9 +202,6 @@ class AppVpnService : XrayVpnService() {
                 }
                 try {
                     startTunnelWithPing(config, settings)
-                        tunRuntimeProfile = settings.runtimeProfile.toSdk(),
-                        tunMtu = settings.tunMtu,
-                    )
                 } catch (error: Throwable) {
                     RustSshBridge.stop()
                     if (connectGeneration.get() == attemptGen) {
@@ -256,11 +253,7 @@ class AppVpnService : XrayVpnService() {
                     return@Thread
                 }
                 try {
-                    startXrayTunnel(
-                        configJson = config,
-                        tunRuntimeProfile = settings.runtimeProfile.toSdk(),
-                        tunMtu = settings.tunMtu,
-                    )
+                    startTunnelWithPing(config, settings)
                 } catch (error: Throwable) {
                     RustSshBridge.stop()
                     if (connectGeneration.get() == attemptGen) {
@@ -280,9 +273,6 @@ class AppVpnService : XrayVpnService() {
 
         try {
             startTunnelWithPing(config, settings)
-                tunRuntimeProfile = settings.runtimeProfile.toSdk(),
-                tunMtu = settings.tunMtu,
-            )
         } catch (error: Throwable) {
             fail("Cannot start tunnel: ${safeMessage(error)}")
         }
@@ -432,6 +422,7 @@ class AppVpnService : XrayVpnService() {
     }
 
     override fun onXrayTunnelStartCancelled() {
+        stopLivePing()
         if (VpnState.phase == VpnPhase.CONNECTING) {
             EventLog.warning("XRAY", "Tunnel startup cancelled")
             VpnState.stopped()
@@ -540,6 +531,7 @@ class AppVpnService : XrayVpnService() {
     fun snapshot(): XrayVpnRuntimeSnapshot = xrayVpnRuntimeSnapshot()
 
     private fun fail(message: String) {
+        stopLivePing()
         RustSshBridge.stop()
         ShizukuCaptivePortal.restoreOnVpnStopAsync(this)
         stopTrafficTicker()

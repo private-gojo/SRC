@@ -106,8 +106,8 @@ object EventLog {
         file.seek((file.length() - size).coerceAtLeast(0L))
         val data = ByteArray(size); file.readFully(data)
         val lines = String(data, StandardCharsets.UTF_8).lineSequence().filter { it.isNotBlank() }.toList()
-        val keep = lines.filter { it.contains("[PING]") }.takeLast(19).toSet()
-        val retained = lines.filter { !it.contains("[PING]") || it in keep }.joinToString("\n")
+        var pingRemaining = 19
+        val retained = lines.asReversed().filter { line -> if (!line.contains("[PING]")) true else if (pingRemaining > 0) { pingRemaining--; true } else false }.asReversed().joinToString("\n")
         file.setLength(0L); file.seek(0L)
         if (retained.isNotEmpty()) file.write((retained + "\n").toByteArray(StandardCharsets.UTF_8))
     }
