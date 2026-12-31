@@ -274,8 +274,14 @@ class LivePingRunner(private val context: Context, private val session: LivePing
     private fun resolveFakeIp(host: String, pool: String, ipv6First: Boolean): String {
         if (!active) error("Stopped")
         val queryTypes = if (ipv6First) listOf(DNS_TYPE_AAAA, DNS_TYPE_A) else listOf(DNS_TYPE_A)
+        var lastFailure: String? = null
         for (queryType in queryTypes) {
-            val dns = openConnection(DNS_ANCHOR, 53, false, DNS_ANCHOR, 3_000)
+            val dns = try {
+                openConnection(DNS_ANCHOR, 53, false, DNS_ANCHOR, 3_000)
+            } catch (error: Exception) {
+                lastFailure = error.message
+                continue
+            }
             try {
                 val id = SecureRandom().nextInt(0x10000)
                 val query = buildDnsQuery(host, id, queryType)
@@ -290,12 +296,15 @@ class LivePingRunner(private val context: Context, private val session: LivePing
                 val response = exact(dns.input, responseLength)
                 val address = parseFakeIpAnswer(response, id, host, pool, queryType)
                 if (address != null) return address
+            } catch (error: Exception) {
+                lastFailure = error.message
             } finally {
                 runCatching { dns.socket.close() }
                 if (activeSocket === dns.socket) activeSocket = null
             }
+            if (!active) error("Stopped")
         }
-        error("DNS AAAA/A answers are missing or outside the active IPv4 Fake-IP pool")
+        error(lastFailure ?: "DNS AAAA/A answers are missing or outside the active IPv4 Fake-IP pool")
     }
 
     private fun buildDnsQuery(host: String, id: Int, queryType: Int): ByteArray {
