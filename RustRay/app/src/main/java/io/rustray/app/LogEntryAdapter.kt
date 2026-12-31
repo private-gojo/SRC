@@ -24,7 +24,11 @@ class LogEntryAdapter(private val context: Context, private val onLongPress: (St
         entries = next.toList()
         diff.dispatchUpdatesTo(this)
     }
-    override fun getItemId(position: Int) = entries[position].hashCode().toLong()
+    override fun getItemId(position: Int): Long {
+        val line = entries[position]
+        val occurrence = entries.subList(0, position).count { it == line }
+        return (line.hashCode().toLong() shl 32) xor occurrence.toLong()
+    }
     override fun getItemCount() = entries.size
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val text = TextView(context).apply {
@@ -39,8 +43,8 @@ class LogEntryAdapter(private val context: Context, private val onLongPress: (St
         val ms = Regex("""Ping: (\d+) ms""").find(line)?.groupValues?.get(1)?.toLongOrNull()
         val color = when {
             line.contains("Ping failed", true) -> ContextCompat.getColor(context, R.color.error)
-            line.contains("[PING]") && ms != null && ms < 200 -> 0xFF6B8E23.toInt()
-            line.contains("[PING]") -> 0xFFA0660F.toInt()
+            line.contains("Ping:") && ms != null && ms < 200 -> 0xFF6B8E23.toInt()
+            line.contains("Ping:") -> 0xFFA0660F.toInt()
             else -> MaterialColors.getColor(holder.text, com.google.android.material.R.attr.colorOnSurface, ContextCompat.getColor(context, R.color.text))
         }
         holder.text.setTextColor(color)
