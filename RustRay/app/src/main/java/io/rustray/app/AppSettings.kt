@@ -228,7 +228,7 @@ class SettingsStore(context: Context) {
                 .put(KEY_FAKE_IP_RANGE, settings.fakeIpRange)
                 .put(KEY_FAKE_IP_CUSTOM_CIDR, settings.fakeIpCustomCidr.trim())
                 .put(KEY_DNS_SERVERS, settings.dnsServers.trim())
-                .put(KEY_DNS_STRATEGY, settings.effectiveQueryStrategy())
+                .put(KEY_DNS_STRATEGY, settings.dnsQueryStrategy)
                 .put(KEY_SPLIT_MODE, settings.splitTunnelMode.wire)
                 .put(KEY_SPLIT_APPS, JSONArray(settings.splitTunnelApps.toList()))
                 .put(KEY_PING_ENABLED, settings.pingEnabled)
