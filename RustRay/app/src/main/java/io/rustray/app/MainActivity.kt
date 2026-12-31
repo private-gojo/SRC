@@ -424,10 +424,11 @@ class MainActivity : AppCompatActivity() {
             clipToPadding = false
             addItemDecoration(androidx.recyclerview.widget.DividerItemDecoration(this@MainActivity, RecyclerView.VERTICAL).apply {
                 setDrawable(android.graphics.drawable.GradientDrawable().apply {
-                    setColor(com.google.android.material.color.MaterialColors.getColor(
-                        this@MainActivity, com.google.android.material.R.attr.colorOutlineVariant, ContextCompat.getColor(this@MainActivity, R.color.text_dim),
-                    ))
-                    setSize(dp(1), dp(1))
+                    val surfaceColor = com.google.android.material.color.MaterialColors.getColor(
+                        this@MainActivity, com.google.android.material.R.attr.colorOnSurface, ContextCompat.getColor(this@MainActivity, R.color.text_dim),
+                    )
+                    setColor((surfaceColor and 0x00FFFFFF) or (20 shl 24))
+                    setSize(1, 1)
                 })
             })
         }
