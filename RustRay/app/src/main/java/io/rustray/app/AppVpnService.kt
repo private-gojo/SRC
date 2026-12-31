@@ -395,9 +395,6 @@ class AppVpnService : XrayVpnService() {
         if (customDnsForConnection.isNotEmpty()) {
             EventLog.info("DNS", "Custom DNS: ${customDnsForConnection.joinToString(", ")}")
         }
-        fakeIpPoolForConnection?.let { pool ->
-            EventLog.info("DNS", "Fake IP: $pool")
-        }
     }
 
     private fun configuredFakeIpPool(config: String): String? {
@@ -490,6 +487,9 @@ class AppVpnService : XrayVpnService() {
         VpnState.connected()
         pingFallbackConfig = null
         EventLog.info("XRAY", "Core: xray-rust ${BuildConfig.XRAY_RUST_SDK_VERSION}")
+        if (activeSettings.ipv6Route) {
+            EventLog.info("VPN", "IPv6 enabled")
+        }
         EventLog.info("XRAY", "Xray core started")
         EventLog.info("VPN", "VPN connected")
         logConnectionDetails()
