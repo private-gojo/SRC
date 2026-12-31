@@ -423,9 +423,12 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(12), dp(8), dp(12), dp(16))
             clipToPadding = false
             addItemDecoration(androidx.recyclerview.widget.DividerItemDecoration(this@MainActivity, RecyclerView.VERTICAL).apply {
-                setDrawable(android.graphics.drawable.ColorDrawable(com.google.android.material.color.MaterialColors.getColor(
-                    this@MainActivity, com.google.android.material.R.attr.colorOutlineVariant, ContextCompat.getColor(this@MainActivity, R.color.text_dim),
-                )))
+                setDrawable(android.graphics.drawable.GradientDrawable().apply {
+                    setColor(com.google.android.material.color.MaterialColors.getColor(
+                        this@MainActivity, com.google.android.material.R.attr.colorOutlineVariant, ContextCompat.getColor(this@MainActivity, R.color.text_dim),
+                    ))
+                    setSize(dp(1), dp(1))
+                })
             })
         }
         content.addView(logsRecycler, FrameLayout.LayoutParams(-1, -1))

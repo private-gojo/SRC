@@ -394,6 +394,7 @@ class AppVpnService : XrayVpnService() {
             runCatching { setUnderlyingNetworks(null) }
         }
         VpnState.connected()
+        pingFallbackConfig = null
         startLivePing()
         EventLog.info("XRAY", "Xray core started")
         EventLog.info("VPN", "VPN connected")
