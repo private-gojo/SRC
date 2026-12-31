@@ -98,7 +98,11 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.2.3")
     implementation("androidx.camera:camera-view:1.2.3")
     implementation("com.google.zxing:core:3.5.4")
-    implementation("io.github.aimalygin:xray-rust-mobile:$xrayRustSdkVersion")
+    val xrayRustSdkAar = rootProject.file("libs/xray-rust-mobile.aar")
+    check(xrayRustSdkAar.isFile) {
+        "Missing custom Xray Rust AAR. Build it from the pinned private-gojo/xray-rust feature branch first."
+    }
+    implementation(files(xrayRustSdkAar))
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
 }
