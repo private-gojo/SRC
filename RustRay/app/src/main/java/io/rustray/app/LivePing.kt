@@ -6,7 +6,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.io.InputStream
 import java.io.OutputStream
+import java.net.IDN
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URI
@@ -16,7 +18,13 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.SNIHostName
 
-data class LivePingSession(val configJson: String, val port: Int, val username: String, val password: String)
+data class LivePingSession(
+    val configJson: String,
+    val port: Int,
+    val username: String,
+    val password: String,
+    val fakeIpPool: String? = null,
+)
 
 object LivePingConfig {
     fun inject(json: String): LivePingSession {
@@ -33,6 +41,24 @@ object LivePingConfig {
             }
         }
         val outboundTag = tag ?: error("Missing proxy outbound")
+        val fakeIpPool = root.optJSONObject("dns")?.optJSONObject("fakeIp")
+            ?.takeIf { it.optBoolean("enabled", false) }
+            ?.optString("ipv4Pool")
+            ?.takeIf { isValidIpv4Cidr(it) }
+        var dnsOutboundTag: String? = null
+        if (fakeIpPool != null) {
+            val usedTags = (0 until outbounds.length()).mapNotNull { outbounds.optJSONObject(it)?.optString("tag") }.toSet()
+            var candidate = "ping-dns"
+            var suffix = 1
+            while (candidate in usedTags) candidate = "ping-dns-${suffix++}"
+            dnsOutboundTag = candidate
+            outbounds.put(
+                JSONObject()
+                    .put("tag", candidate)
+                    .put("protocol", "dns")
+                    .put("settings", JSONObject().put("rules", JSONArray().put(JSONObject().put("action", "Hijack")))),
+            )
+        }
         val port = ServerSocket(0).use { it.localPort }
         val random = SecureRandom()
         fun secret() = ByteArray(20).also(random::nextBytes).joinToString("") { "%02x".format(it) }
@@ -42,15 +68,40 @@ object LivePingConfig {
             .put("settings", JSONObject().put("auth", "password").put("accounts", JSONArray().put(JSONObject().put("user", user).put("pass", pass))).put("udp", false)))
         val routing = root.optJSONObject("routing") ?: JSONObject().also { root.put("routing", it) }
         val rules = routing.optJSONArray("rules") ?: JSONArray().also { routing.put("rules", it) }
-        val ordered = JSONArray().put(JSONObject().put("type", "field").put("inboundTag", JSONArray().put("ping-in")).put("outboundTag", outboundTag))
+        val ordered = JSONArray()
+        if (dnsOutboundTag != null) {
+            ordered.put(
+                JSONObject()
+                    .put("type", "field")
+                    .put("inboundTag", JSONArray().put("ping-in"))
+                    .put("port", 53)
+                    .put("outboundTag", dnsOutboundTag),
+            )
+        }
+        ordered.put(JSONObject().put("type", "field").put("inboundTag", JSONArray().put("ping-in")).put("outboundTag", outboundTag))
         for (i in 0 until rules.length()) ordered.put(rules.get(i))
         routing.put("rules", ordered)
-        return LivePingSession(root.toString(), port, user, pass)
+        return LivePingSession(root.toString(), port, user, pass, fakeIpPool)
+    }
+
+    private fun isValidIpv4Cidr(value: String): Boolean {
+        val parts = value.split('/')
+        if (parts.size != 2 || ipv4ToLong(parts[0]) == null) return false
+        val prefix = parts[1].toIntOrNull() ?: return false
+        return prefix in 0..32
+    }
+
+    private fun ipv4ToLong(value: String): Long? {
+        val parts = value.split('.')
+        if (parts.size != 4) return null
+        val octets = parts.map { it.toIntOrNull()?.takeIf { octet -> octet in 0..255 } ?: return null }
+        return (octets[0].toLong() shl 24) or (octets[1].toLong() shl 16) or
+            (octets[2].toLong() shl 8) or octets[3].toLong()
     }
 }
 
 class LivePingRunner(private val context: Context, private val session: LivePingSession, private val url: String) {
-    private data class PingConnection(val socket: Socket, val reader: BufferedReader, val output: OutputStream)
+    private data class PingConnection(val socket: Socket, val input: InputStream, val reader: BufferedReader, val output: OutputStream)
     private data class PingResult(val ip: String?, val code: Int, val elapsedMs: Long, val close: Boolean)
 
     @Volatile private var active = false
@@ -59,6 +110,7 @@ class LivePingRunner(private val context: Context, private val session: LivePing
     private var connectionTarget: String? = null
     private var resolvedIp: String? = null
     private var resolutionAttempted = false
+    private var fakeIpFallbackLogged = false
     private var requestLogged = false
     private var thread: Thread? = null
 
@@ -149,9 +201,24 @@ class LivePingRunner(private val context: Context, private val session: LivePing
         if (isIpLiteral(host)) return null
         if (!resolutionAttempted) {
             resolutionAttempted = true
-            resolvedIp = runCatching { resolveHost(host) }.getOrNull()
+            resolvedIp = resolveTarget(host)
         }
         return resolvedIp
+    }
+
+    private fun resolveTarget(host: String): String? {
+        if (!active) return null
+        val pool = session.fakeIpPool
+        if (pool != null) {
+            val fakeIp = runCatching { resolveFakeIp(host, pool) }
+            fakeIp.getOrNull()?.let { return it }
+            if (!fakeIpFallbackLogged) {
+                fakeIpFallbackLogged = true
+                val reason = fakeIp.exceptionOrNull()?.message ?: "no valid A answer"
+                EventLog.warning("PING", "Fake IP lookup failed ($reason); using real IP")
+            }
+        }
+        return runCatching { resolveHost(host) }.getOrNull()
     }
 
     private fun resultIp(host: String): String? = if (VpnState.isProfileLocked) null else if (isIpLiteral(host)) host else resolvedIp
@@ -166,7 +233,7 @@ class LivePingRunner(private val context: Context, private val session: LivePing
             openConnection(host, port, tls, target ?: host) to target
         } catch (first: Exception) {
             if (target == null || isIpLiteral(host)) throw first
-            val refreshed = runCatching { resolveHost(host) }.getOrNull()
+            val refreshed = runCatching { resolveTarget(host) }.getOrNull()
             if (refreshed != null) resolvedIp = refreshed
             val actualTarget = refreshed ?: resolvedIp
             openConnection(host, port, tls, actualTarget ?: host) to actualTarget
@@ -195,6 +262,141 @@ class LivePingRunner(private val context: Context, private val session: LivePing
             closeConnection()
             throw error
         }
+    }
+
+    private fun resolveFakeIp(host: String, pool: String): String {
+        if (!active) error("Stopped")
+        val dns = openConnection(DNS_ANCHOR, 53, false, DNS_ANCHOR, 3_000)
+        try {
+            val id = SecureRandom().nextInt(0x10000)
+            val query = buildDnsAQuery(host, id)
+            dns.output.write((query.size shr 8) and 0xff)
+            dns.output.write(query.size and 0xff)
+            dns.output.write(query)
+            dns.output.flush()
+
+            val length = exact(dns.input, 2)
+            val responseLength = ((length[0].toInt() and 0xff) shl 8) or (length[1].toInt() and 0xff)
+            if (responseLength !in 12..4096) error("invalid DNS-over-TCP response length")
+            val response = exact(dns.input, responseLength)
+            return parseFakeIpAnswer(response, id, host, pool)
+                ?: error("DNS A answer is missing or outside the active Fake IP pool")
+        } finally {
+            runCatching { dns.socket.close() }
+            if (activeSocket === dns.socket) activeSocket = null
+        }
+    }
+
+    private fun buildDnsAQuery(host: String, id: Int): ByteArray {
+        val ascii = IDN.toASCII(host.trimEnd('.'), IDN.USE_STD3_ASCII_RULES)
+        if (ascii.isBlank() || ascii.length > 253) error("invalid ping hostname")
+        val bytes = java.io.ByteArrayOutputStream()
+        fun writeShort(value: Int) {
+            bytes.write((value shr 8) and 0xff)
+            bytes.write(value and 0xff)
+        }
+        writeShort(id)
+        writeShort(0x0100)
+        writeShort(1)
+        writeShort(0)
+        writeShort(0)
+        writeShort(0)
+        for (label in ascii.split('.')) {
+            val encoded = label.toByteArray(StandardCharsets.US_ASCII)
+            if (encoded.isEmpty() || encoded.size > 63) error("invalid DNS label")
+            bytes.write(encoded.size)
+            bytes.write(encoded)
+        }
+        bytes.write(0)
+        writeShort(1)
+        writeShort(1)
+        return bytes.toByteArray()
+    }
+
+    private fun parseFakeIpAnswer(message: ByteArray, id: Int, host: String, pool: String): String? {
+        if (message.size < 12) return null
+        fun u16(offset: Int): Int {
+            if (offset < 0 || offset + 1 >= message.size) error("truncated DNS response")
+            return ((message[offset].toInt() and 0xff) shl 8) or (message[offset + 1].toInt() and 0xff)
+        }
+        if (u16(0) != id) error("DNS response ID mismatch")
+        val flags = u16(2)
+        if ((flags and 0x8000) == 0 || (flags and 0x7800) != 0 || (flags and 0x0200) != 0) error("invalid DNS response flags")
+        if ((flags and 0x000f) != 0) error("DNS response error code ${flags and 0x000f}")
+        val questionCount = u16(4)
+        if (questionCount != 1) error("unexpected DNS question count")
+        val answerCount = u16(6)
+        val questionName = decodeDnsName(message, 12).first
+        var offset = decodeDnsName(message, 12).second
+        if (offset + 4 > message.size) error("truncated DNS question")
+        if (!questionName.equals(host.trimEnd('.'), ignoreCase = true) ||
+            u16(offset) != 1 || u16(offset + 2) != 1
+        ) error("DNS response question mismatch")
+        offset += 4
+
+        repeat(answerCount.coerceAtMost(256)) {
+            val next = decodeDnsName(message, offset).second
+            if (next + 10 > message.size) error("truncated DNS answer")
+            val type = u16(next)
+            val recordClass = u16(next + 2)
+            val dataLength = u16(next + 8)
+            val dataOffset = next + 10
+            if (dataOffset + dataLength > message.size) error("truncated DNS answer data")
+            if (type == 1 && recordClass == 1 && dataLength == 4) {
+                val address = (0..3).joinToString(".") { index ->
+                    (message[dataOffset + index].toInt() and 0xff).toString()
+                }
+                if (isInIpv4Pool(address, pool)) return address
+            }
+            offset = dataOffset + dataLength
+        }
+        return null
+    }
+
+    private fun decodeDnsName(message: ByteArray, start: Int): Pair<String, Int> {
+        val labels = mutableListOf<String>()
+        var cursor = start
+        var nextOffset = -1
+        var jumps = 0
+        while (true) {
+            if (cursor !in message.indices) error("truncated DNS name")
+            val length = message[cursor].toInt() and 0xff
+            when (length and 0xc0) {
+                0xc0 -> {
+                    if (cursor + 1 >= message.size) error("truncated DNS pointer")
+                    val pointer = ((length and 0x3f) shl 8) or (message[cursor + 1].toInt() and 0xff)
+                    if (pointer !in message.indices || ++jumps > 32) error("invalid DNS compression pointer")
+                    if (nextOffset < 0) nextOffset = cursor + 2
+                    cursor = pointer
+                }
+                0x00 -> {
+                    cursor++
+                    if (length == 0) return labels.joinToString(".") to if (nextOffset >= 0) nextOffset else cursor
+                    if (length > 63 || cursor + length > message.size) error("invalid DNS label length")
+                    labels += String(message, cursor, length, StandardCharsets.US_ASCII)
+                    cursor += length
+                }
+                else -> error("invalid DNS label type")
+            }
+        }
+    }
+
+    private fun isInIpv4Pool(address: String, pool: String): Boolean {
+        val addressValue = ipv4ToLong(address) ?: return false
+        val parts = pool.split('/')
+        if (parts.size != 2) return false
+        val network = ipv4ToLong(parts[0]) ?: return false
+        val prefix = parts[1].toIntOrNull()?.takeIf { it in 0..32 } ?: return false
+        val mask = if (prefix == 0) 0L else (0xffffffffL shl (32 - prefix)) and 0xffffffffL
+        return (addressValue and mask) == (network and mask)
+    }
+
+    private fun ipv4ToLong(value: String): Long? {
+        val parts = value.split('.')
+        if (parts.size != 4) return null
+        val octets = parts.map { it.toIntOrNull()?.takeIf { octet -> octet in 0..255 } ?: return null }
+        return (octets[0].toLong() shl 24) or (octets[1].toLong() shl 16) or
+            (octets[2].toLong() shl 8) or octets[3].toLong()
     }
 
     private fun resolveHost(host: String): String? {
@@ -322,6 +524,7 @@ class LivePingRunner(private val context: Context, private val session: LivePing
             activeSocket = transport
             return PingConnection(
                 transport,
+                transport.getInputStream(),
                 BufferedReader(InputStreamReader(transport.getInputStream(), StandardCharsets.US_ASCII)),
                 transport.getOutputStream(),
             )
@@ -379,7 +582,11 @@ class LivePingRunner(private val context: Context, private val session: LivePing
         return ByteArray(4) { numbers[it].toByte() }
     }
 
-    private fun exact(input: java.io.InputStream, size: Int): ByteArray {
+    companion object {
+        private const val DNS_ANCHOR = "198.18.0.1"
+    }
+
+    private fun exact(input: InputStream, size: Int): ByteArray {
         val bytes = ByteArray(size); var offset = 0
         while (offset < size) { val n = input.read(bytes, offset, size - offset); if (n < 0) throw java.io.EOFException(); offset += n }
         return bytes
