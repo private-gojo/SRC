@@ -11,7 +11,6 @@ import java.util.Locale
 object EventLog {
     private const val MAX_BYTES = 512 * 1024
     private const val MAX_FALLBACK_ENTRIES = 1000
-    private const val MAX_EXCEPTION_CHARS = 8000
 
     private val processLock = Any()
     private val memoryFallback = ArrayDeque<String>()
@@ -45,9 +44,14 @@ object EventLog {
 
     fun verbose(tag: String, message: String) = write("VERBOSE", tag, message)
 
-    fun exception(tag: String, message: String, error: Throwable) {
-        val stack = error.stackTraceToString().take(MAX_EXCEPTION_CHARS)
-        write("ERROR", tag, "$message · ${error.javaClass.simpleName}: ${error.message.orEmpty()}\n$stack")
+    fun exception(tag: String, message: String, error: Throwable, redactDetails: Boolean = false) {
+        val detail = if (redactDetails) {
+            ""
+        } else {
+            error.message?.lineSequence()?.firstOrNull()?.trim().orEmpty()
+        }
+        val reason = if (detail.isBlank() || message.contains(detail)) message else "$message · $detail"
+        write("ERROR", tag, reason.replace(Regex("[\\r\\n]+"), " "))
     }
 
     private fun write(level: String, tag: String, message: String) {

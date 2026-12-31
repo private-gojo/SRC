@@ -6,11 +6,20 @@ import java.util.concurrent.atomic.AtomicBoolean
 object RustSshBridge {
 
     private val logDrainActive = AtomicBoolean(false)
+    private val drainLock = Any()
+
+    @Volatile
+    private var lockedProfile = false
+
+    @Volatile
+    private var lastLockedNativeLine: String? = null
 
     @Volatile
     private var logDrainThread: Thread? = null
 
-    private fun startLogDrain() {
+    private fun startLogDrain(redactProfile: Boolean) {
+        lockedProfile = redactProfile
+        lastLockedNativeLine = null
         if (!logDrainActive.compareAndSet(false, true)) return
         val thread = Thread({
             while (logDrainActive.get()) {
@@ -37,19 +46,59 @@ object RustSshBridge {
         drainNativeLogsToEventLog()
     }
 
-    private fun drainNativeLogsToEventLog() {
-        val batch = runCatching { nativeDrainLogs() }.getOrDefault("")
-        if (batch.isBlank()) return
-        for (line in batch.lineSequence()) {
-            val fields = line.split('|', limit = 3)
-            if (fields.size != 3) continue
-            val message = fields[2]
-            when (fields[0]) {
-                "INFO" -> EventLog.info("SSH", message)
-                "WARN" -> EventLog.warning("SSH", message)
-                "ERROR" -> EventLog.error("SSH", message)
-                "DEBUG" -> EventLog.debug("SSH", message)
+    private fun drainNativeLogsToEventLog(redactProfile: Boolean = lockedProfile) {
+        synchronized(drainLock) {
+            val batch = runCatching { nativeDrainLogs() }.getOrDefault("")
+            if (batch.isBlank()) return
+            for (line in batch.lineSequence()) {
+                val fields = line.split('|', limit = 3)
+                if (fields.size != 3) continue
+                val level = fields[0]
+                val message = fields[2].trim()
+                if (redactProfile) {
+                    val safeStatus = safeLockedStatus(message)
+                    val output = when {
+                        safeStatus != null -> "INFO|$safeStatus"
+                        level == "WARN" -> "WARN|SSH bridge warning"
+                        level == "ERROR" -> "ERROR|SSH bridge error"
+                        else -> null
+                    } ?: continue
+                    if (output == lastLockedNativeLine) continue
+                    lastLockedNativeLine = output
+                    val parts = output.split('|', limit = 2)
+                    when (parts[0]) {
+                        "INFO" -> EventLog.info("SSH", parts[1])
+                        "WARN" -> EventLog.warning("SSH", parts[1])
+                        "ERROR" -> EventLog.error("SSH", parts[1])
+                    }
+                    continue
+                }
+                val lower = message.lowercase()
+                if (lower.contains("socks forwarding on") ||
+                    lower.contains("handshake attempts") ||
+                    lower.contains("transport failure detail")
+                ) continue
+                when (level) {
+                    "INFO" -> EventLog.info("SSH", message)
+                    "WARN" -> EventLog.warning("SSH", message)
+                    "ERROR" -> EventLog.error("SSH", message)
+                    "DEBUG" -> EventLog.debug("SSH", message)
+                }
             }
+        }
+    }
+
+    private fun safeLockedStatus(message: String): String? {
+        val status = message.lowercase()
+        return when {
+            Regex("""\bconnecting\b""").containsMatchIn(status) -> "Connecting"
+            Regex("""\btcp connected\b""").containsMatchIn(status) -> "TCP connected"
+            Regex("""\bauth(?:entication)? success(?:ful)?\b|\bauthenticated\b""").containsMatchIn(status) ->
+                "Authentication successful"
+            Regex("""\bauthenticating\b""").containsMatchIn(status) -> "Authenticating"
+            Regex("""\bsession ready\b""").containsMatchIn(status) -> "Session ready"
+            Regex("""\budpgw\b""").containsMatchIn(status) -> "UDPGW"
+            else -> null
         }
     }
 
@@ -97,14 +146,11 @@ object RustSshBridge {
             .put("rrBlobBase64", profile.rrBlobBase64)
             .toString()
 
-        startLogDrain()
+        startLogDrain(profile.isRrLocked)
         try {
             val port = nativeStart(payload, vpnService)
+            drainNativeLogsToEventLog(profile.isRrLocked)
             check(port in 1..65535) { "SSH bridge returned invalid local SOCKS port: $port" }
-            EventLog.info("SSH", "SOCKS forwarding on 127.0.0.1:$port")
-            nativeGetConnectInfo().takeIf { it.isNotBlank() }?.let {
-                EventLog.info("SSH", "Handshake $it")
-            }
             return port
         } catch (error: Throwable) {
             stopLogDrain()
@@ -129,9 +175,16 @@ object RustSshBridge {
             .put("enhanced", false)
             .toString()
 
-        val port = nativeStartPayloadBridge(payload, vpnService)
-        check(port in 1..65535) { "Payload bridge returned invalid local TCP port: $port" }
-        return port
+        startLogDrain(profile.isRrLocked)
+        try {
+            val port = nativeStartPayloadBridge(payload, vpnService)
+            drainNativeLogsToEventLog(profile.isRrLocked)
+            check(port in 1..65535) { "Payload bridge returned invalid local TCP port: $port" }
+            return port
+        } catch (error: Throwable) {
+            stopLogDrain()
+            throw error
+        }
     }
 
     fun stop() {
@@ -174,9 +227,6 @@ object RustSshBridge {
 
     @JvmStatic
     private external fun nativeRebind()
-
-    @JvmStatic
-    private external fun nativeGetConnectInfo(): String
 
     @JvmStatic
     private external fun nativeGetStats(): String

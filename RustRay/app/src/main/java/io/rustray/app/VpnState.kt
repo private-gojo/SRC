@@ -23,6 +23,9 @@ object VpnState {
     @Volatile var sshStats: String = ""
 
     @Volatile
+    private var profileLogsLocked = false
+
+    @Volatile
     private var stateFile: File? = null
 
     @Volatile
@@ -80,6 +83,7 @@ object VpnState {
         profileId = null
         profileName = ""
         server = ""
+        profileLogsLocked = false
         uplinkBytes = 0L
         downlinkBytes = 0L
         activeConnections = 0
@@ -93,6 +97,7 @@ object VpnState {
         profileId = profile.id
         profileName = profile.name
         server = profile.endpoint()
+        profileLogsLocked = profile.isRrLocked
         error = null
         startedAtElapsed = 0L
         uplinkBytes = 0L
@@ -124,6 +129,7 @@ object VpnState {
         profileId = null
         profileName = ""
         server = ""
+        profileLogsLocked = false
         uplinkBytes = 0L
         downlinkBytes = 0L
         activeConnections = 0
@@ -134,7 +140,7 @@ object VpnState {
     @Synchronized
     fun failed(message: String) {
         phase = VpnPhase.ERROR
-        error = message
+        error = if (profileLogsLocked) "Connection failed" else message
         startedAtElapsed = 0L
         uplinkBytes = 0L
         downlinkBytes = 0L
@@ -222,6 +228,7 @@ object VpnState {
         profileId = null
         profileName = ""
         server = ""
+        profileLogsLocked = false
         uplinkBytes = 0L
         downlinkBytes = 0L
         activeConnections = 0
