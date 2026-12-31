@@ -215,7 +215,7 @@ class AppVpnService : XrayVpnService() {
         val resolved = try {
             RrConfigCodec.resolveForConnect(profile)
         } catch (error: Throwable) {
-            fail("Cannot resolve config: ${safeMessage(error)}", error)
+            fail("Cannot resolve config: ${safeMessage(error)}")
             return
         }
 
