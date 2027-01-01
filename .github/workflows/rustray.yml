@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: private-gojo/xray-rust
-          dc9491c64774f93d3452589ae84015f917b5beed
+          ref: dc9491c64774f93d3452589ae84015f917b5beed
           path: RustRay/xray-rust-sdk
 
       - name: Setup Java
