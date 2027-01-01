@@ -21,7 +21,7 @@ android {
     }
 
     namespace = "io.rustray.app"
-    compileSdk = 33
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "io.rustray.app"
