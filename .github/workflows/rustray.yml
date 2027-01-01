@@ -37,6 +37,17 @@ jobs:
           ref: d6082267c1e20418bd8d10ad12207cf94ea32d0c
           path: RustRay/xray-rust-sdk
 
+      - name: Read SDK commit
+        id: sdk
+        run: echo "sha=$(git -C RustRay/xray-rust-sdk rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Xray AAR cache
+        id: aar
+        uses: actions/cache@v4
+        with:
+          path: RustRay/libs/xray-rust-mobile.aar
+          key: xray-aar-debugfast-ndk26.3-${{ steps.sdk.outputs.sha }}
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -90,13 +101,18 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Verify Xray Rust core tests
+        if: steps.aar.outputs.cache-hit != 'true'
         working-directory: RustRay/xray-rust-sdk
         run: |
           cargo fmt --all -- --check
           cargo test --locked -p xray-config -p xray-core-rs
 
       - name: Build Xray Rust Android AAR
+        if: steps.aar.outputs.cache-hit != 'true'
         working-directory: RustRay/xray-rust-sdk
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
         run: |
           ANDROID_NDK_HOME="$ANDROID_HOME/ndk/26.3.11579264" ./scripts/build-android-adapter.sh
           mkdir -p ../libs
