@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: private-gojo/xray-rust
-          ref: feature/dual-stack-fakedns-v0.13.0
+          ref: d6082267c1e20418bd8d10ad12207cf94ea32d0c
           path: RustRay/xray-rust-sdk
 
       - name: Setup Java
