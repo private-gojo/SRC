@@ -30,11 +30,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Checkout dual-stack Xray Rust SDK
+      - name: Checkout Xray Rust 0.13 migration branch
         uses: actions/checkout@v4
         with:
           repository: private-gojo/xray-rust
-          ref: 7732f70759334992606e87f7d5ce1d0d215f571a
+          ref: dbf2a5e72fd5b146683994d2fc56756de7bc4d61
           path: RustRay/xray-rust-sdk
 
       - name: Setup Java
@@ -87,13 +87,13 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Verify dual-stack SDK Rust tests
+      - name: Verify Xray Rust core tests
         working-directory: RustRay/xray-rust-sdk
         run: |
           cargo fmt --all -- --check
           cargo test --locked -p xray-config -p xray-core-rs
 
-      - name: Build dual-stack Xray Android AAR
+      - name: Build Xray Rust Android AAR
         working-directory: RustRay/xray-rust-sdk
         run: |
           ANDROID_NDK_HOME="$ANDROID_HOME/ndk/26.3.11579264" ./scripts/build-android-adapter.sh
