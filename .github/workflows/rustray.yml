@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: private-gojo/xray-rust
-          ref: dbf2a5e72fd5b146683994d2fc56756de7bc4d61
+          ref: feature/dual-stack-fakedns-v0.13.0
           path: RustRay/xray-rust-sdk
 
       - name: Setup Java
@@ -57,10 +57,12 @@ jobs:
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
 
-      - name: Cache Rust dependencies
+      - name: Cache Rust dependencies and build artifacts
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: RustRay/rustray-ssh
+          workspaces: |
+            RustRay/rustray-ssh -> target
+            RustRay/xray-rust-sdk -> target
 
       - name: Install pinned SDK Rust toolchain
         run: |
