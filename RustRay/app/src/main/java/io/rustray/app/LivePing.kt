@@ -25,6 +25,7 @@ data class LivePingSession(
     val password: String,
     val fakeIpPool: String? = null,
     val ipv6Enabled: Boolean = false,
+    val ipv6FakeIpPool: String? = null,
 )
 
 object LivePingConfig {
@@ -42,10 +43,14 @@ object LivePingConfig {
             }
         }
         val outboundTag = tag ?: error("Missing proxy outbound")
-        val fakeIpPool = root.optJSONObject("dns")?.optJSONObject("fakeIp")
+        val fakeIp = root.optJSONObject("dns")?.optJSONObject("fakeIp")
             ?.takeIf { it.optBoolean("enabled", false) }
+        val fakeIpPool = fakeIp
             ?.optString("ipv4Pool")
             ?.takeIf { isValidIpv4Cidr(it) }
+        val ipv6FakeIpPool = fakeIp
+            ?.optString("ipv6Pool")
+            ?.takeIf { isValidIpv6Cidr(it) }
         var dnsOutboundTag: String? = null
         if (fakeIpPool != null) {
             val usedTags = (0 until outbounds.length()).mapNotNull { outbounds.optJSONObject(it)?.optString("tag") }.toSet()
@@ -82,7 +87,20 @@ object LivePingConfig {
         ordered.put(JSONObject().put("type", "field").put("inboundTag", JSONArray().put("ping-in")).put("outboundTag", outboundTag))
         for (i in 0 until rules.length()) ordered.put(rules.get(i))
         routing.put("rules", ordered)
-        return LivePingSession(root.toString(), port, user, pass, fakeIpPool, ipv6Enabled)
+        return LivePingSession(
+            root.toString(), port, user, pass, fakeIpPool, ipv6Enabled, ipv6FakeIpPool,
+        )
+    }
+
+    private fun isValidIpv6Cidr(value: String): Boolean {
+        val parts = value.split('/')
+        if (parts.size != 2 || !parts[0].contains(':')) return false
+        val prefix = parts[1].toIntOrNull() ?: return false
+        if (prefix !in 0..128) return false
+        return runCatching {
+            val address = java.net.InetAddress.getByName(parts[0])
+            address is java.net.Inet6Address && address.address.size == 16
+        }.getOrDefault(false)
     }
 
     private fun isValidIpv4Cidr(value: String): Boolean {
@@ -294,7 +312,7 @@ class LivePingRunner(private val context: Context, private val session: LivePing
                 val responseLength = ((length[0].toInt() and 0xff) shl 8) or (length[1].toInt() and 0xff)
                 if (responseLength !in 12..4096) error("invalid DNS-over-TCP response length")
                 val response = exact(dns.input, responseLength)
-                val address = parseFakeIpAnswer(response, id, host, pool, queryType)
+                val address = parseFakeIpAnswer(response, id, host, pool, session.ipv6FakeIpPool, queryType)
                 if (address != null) return address
             } catch (error: Exception) {
                 lastFailure = error.message
@@ -304,7 +322,7 @@ class LivePingRunner(private val context: Context, private val session: LivePing
             }
             if (!active) error("Stopped")
         }
-        error(lastFailure ?: "DNS AAAA/A answers are missing or outside the active IPv4 Fake-IP pool")
+        error(lastFailure ?: "DNS A/AAAA answers are missing or outside the active Fake-IP pool")
     }
 
     private fun buildDnsQuery(host: String, id: Int, queryType: Int): ByteArray {
@@ -338,6 +356,7 @@ class LivePingRunner(private val context: Context, private val session: LivePing
         id: Int,
         host: String,
         pool: String,
+        ipv6Pool: String?,
         queryType: Int,
     ): String? {
         if (message.size < 12) return null
@@ -371,6 +390,14 @@ class LivePingRunner(private val context: Context, private val session: LivePing
                     (message[dataOffset + index].toInt() and 0xff).toString()
                 }
                 if (isInIpv4Pool(address, pool)) return address
+            } else if (
+                type == DNS_TYPE_AAAA && queryType == DNS_TYPE_AAAA &&
+                recordClass == 1 && dataLength == 16 && ipv6Pool != null
+            ) {
+                val addressBytes = message.copyOfRange(dataOffset, dataOffset + 16)
+                if (isInIpv6Pool(addressBytes, ipv6Pool)) {
+                    return java.net.InetAddress.getByAddress(addressBytes).hostAddress
+                }
             }
             offset = dataOffset + dataLength
         }
@@ -403,6 +430,20 @@ class LivePingRunner(private val context: Context, private val session: LivePing
                 else -> error("invalid DNS label type")
             }
         }
+    }
+
+    private fun isInIpv6Pool(address: ByteArray, pool: String): Boolean {
+        if (address.size != 16) return false
+        val parts = pool.split('/')
+        if (parts.size != 2) return false
+        val prefix = parts[1].toIntOrNull()?.takeIf { it in 0..128 } ?: return false
+        val network = parseIpv6(parts[0])?.takeIf { it.size == 16 } ?: return false
+        for (bit in 0 until prefix) {
+            val index = bit / 8
+            val mask = 1 shl (7 - bit % 8)
+            if ((address[index].toInt() and mask) != (network[index].toInt() and mask)) return false
+        }
+        return true
     }
 
     private fun isInIpv4Pool(address: String, pool: String): Boolean {

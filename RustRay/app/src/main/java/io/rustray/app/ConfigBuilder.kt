@@ -331,6 +331,17 @@ object ConfigBuilder {
                 .put("ipv4Pool", effectivePool)
                 .put("poolSize", existingFakeIp.optInt("poolSize", 4096))
                 .put("ttl", existingFakeIp.optInt("ttl", 60))
+            if (settings.ipv6Route) {
+                val importedIpv6Pool = existingFakeIp.optString("ipv6Pool").takeIf { it.isNotBlank() }
+                val effectiveIpv6Pool = if (preserveImportedConfig && importedIpv6Pool != null) {
+                    importedIpv6Pool
+                } else {
+                    "fd42:6a72:7261::/112"
+                }
+                existingFakeIp.put("ipv6Pool", effectiveIpv6Pool)
+            } else {
+                existingFakeIp.remove("ipv6Pool")
+            }
             dns.put("fakeIp", existingFakeIp)
             if (!keepImportedServers && servers.isNotEmpty()) {
                 dns.put("servers", JSONArray(servers))
@@ -339,6 +350,7 @@ object ConfigBuilder {
             val existingFakeIp = dns.optJSONObject("fakeIp")
             if (existingFakeIp != null) {
                 existingFakeIp.put("enabled", false)
+                existingFakeIp.remove("ipv6Pool")
                 dns.put("fakeIp", existingFakeIp)
             }
             if (!keepImportedServers) {
