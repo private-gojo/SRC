@@ -284,7 +284,7 @@ object ConfigBuilder {
                 "fakeIp",
                 JSONObject()
                     .put("enabled", true)
-                    .put("ipv4Pool", "198.19.0.0/16")
+                    .put("ipv4Pool", AppSettings.FAKE_IP_IPV4_DEFAULT)
                     .put("poolSize", 4096)
                     .put("ttl", 60),
             )
@@ -325,7 +325,7 @@ object ConfigBuilder {
         if (settings.fakeIpEnabled) {
             val existingFakeIp = dns.optJSONObject("fakeIp") ?: JSONObject()
             val importedPool = existingFakeIp.optString("ipv4Pool").takeIf { it.isNotBlank() }
-            val effectivePool = if (preserveImportedConfig && importedPool != null) importedPool else settings.effectiveFakeIpPool()
+            val effectivePool = if (preserveImportedConfig && importedPool != null) importedPool else settings.effectiveFakeIpv4Pool()
             existingFakeIp
                 .put("enabled", true)
                 .put("ipv4Pool", effectivePool)
@@ -336,7 +336,7 @@ object ConfigBuilder {
                 val effectiveIpv6Pool = if (preserveImportedConfig && importedIpv6Pool != null) {
                     importedIpv6Pool
                 } else {
-                    "2001:2::/48"
+                    settings.effectiveFakeIpv6Pool()
                 }
                 existingFakeIp.put("ipv6Pool", effectiveIpv6Pool)
             } else {
@@ -408,7 +408,7 @@ object ConfigBuilder {
                 "fakeIp",
                 JSONObject()
                     .put("enabled", true)
-                    .put("ipv4Pool", "198.19.0.0/16")
+                    .put("ipv4Pool", AppSettings.FAKE_IP_IPV4_DEFAULT)
                     .put("poolSize", 4096)
                     .put("ttl", 60),
             )
