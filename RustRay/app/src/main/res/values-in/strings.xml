@@ -48,7 +48,7 @@
     <string name="section_security">KEAMANAN</string>
     <string name="hint_name">Nama profil</string>
     <string name="hint_protocol">Protokol</string>
-    <string name="hint_server">Alamat server</string>
+    <string name="hint_server">Alamat</string>
     <string name="hint_port">Port</string>
     <string name="hint_username">Nama pengguna</string>
     <string name="hint_uuid">UUID</string>
@@ -75,7 +75,7 @@
     <string name="hint_public_key">Public key</string>
     <string name="hint_short_id">Short ID</string>
     <string name="hint_spider_x">SpiderX</string>
-    <string name="err_server_required">Alamat server wajib diisi</string>
+    <string name="err_server_required">Alamat wajib diisi</string>
     <string name="err_port_range">Port harus antara 1–65535</string>
     <string name="err_proxy_required">Remote proxy wajib diisi</string>
     <string name="err_username_required">Nama pengguna wajib diisi</string>
