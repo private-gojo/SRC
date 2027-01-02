@@ -1342,6 +1342,7 @@ class MainActivity : AppCompatActivity() {
                     R.id.action_add_vmess -> { openEditor(null, Protocol.VMESS); true }
                     R.id.action_add_trojan -> { openEditor(null, Protocol.TROJAN); true }
                     R.id.action_add_ssh -> { openEditor(null, Protocol.SSH); true }
+                    R.id.action_add_shadowsocks -> { openEditor(null, Protocol.SHADOWSOCKS); true }
                     else -> false
                 }
             }
@@ -1454,7 +1455,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun extractShareLink(text: String): String? =
-        Regex("(?:vless|vmess|trojan)://\\S+", RegexOption.IGNORE_CASE)
+        Regex("(?:vless|vmess|trojan|ss)://\\S+", RegexOption.IGNORE_CASE)
             .find(text)
             ?.value
             ?.trimEnd('.', ',', ';', ')', ']', '}', '"', '\'')
@@ -1542,7 +1543,7 @@ class MainActivity : AppCompatActivity() {
         val uri = intent?.data ?: return
         if (intent.action == Intent.ACTION_VIEW) {
             intent.data = null
-            importRrFromUri(uri)
+            if (uri.scheme.equals("ss", ignoreCase = true)) importLink(uri.toString()) else importRrFromUri(uri)
         }
     }
 
