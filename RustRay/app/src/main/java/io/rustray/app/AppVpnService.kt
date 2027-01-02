@@ -50,6 +50,7 @@ class AppVpnService : XrayVpnService() {
     @Volatile private var selectedUnderlyingNetwork: Network? = null
     private var tunnelDnsForConnection: List<String> = emptyList()
     private var customDnsForConnection: List<String> = emptyList()
+    private var localDnsForConnection: List<String> = emptyList()
     private var fakeIpPoolForConnection: String? = null
 
     private val trafficTicker = object : Runnable {
@@ -135,6 +136,7 @@ class AppVpnService : XrayVpnService() {
         selectedUnderlyingNetwork = null
         tunnelDnsForConnection = emptyList()
         customDnsForConnection = emptyList()
+        localDnsForConnection = emptyList()
         fakeIpPoolForConnection = null
         EventLog.info("CONNECT", "Starting service")
         val profile = ProfileStore(this).find(profileId)
@@ -176,6 +178,7 @@ class AppVpnService : XrayVpnService() {
                 fail("Local DNS is enabled, but the active network did not provide DNS servers")
                 return
             }
+            localDnsForConnection = systemDns
             settings.copy(dnsServers = systemDns.joinToString(","))
         } else settings
         val attemptGen = connectGeneration.incrementAndGet()
@@ -438,7 +441,7 @@ class AppVpnService : XrayVpnService() {
     private fun logConnectionDetails() {
         if (currentProfile?.isRrLocked == true) return
         if (activeSettings.localDns) {
-            EventLog.info("DNS", "Local DNS: ${underlyingDnsServers().joinToString(", ")}")
+            EventLog.info("DNS", "Local DNS: ${localDnsForConnection.joinToString(", ")}")
         } else if (customDnsForConnection.isNotEmpty()) {
             EventLog.info("DNS", "Custom DNS: ${customDnsForConnection.joinToString(", ")}")
         }
@@ -591,7 +594,7 @@ class AppVpnService : XrayVpnService() {
         fail("Tunnel stopped unexpectedly: ${safeMessage(error)}")
     }
 
-    override fun networkChangeRebindEnabled(): Boolean = activeSettings.networkRebind
+    override fun networkChangeRebindEnabled(): Boolean = activeSettings.networkRebind || activeSettings.localDns
 
     override fun selectUnderlyingNetwork(
         candidates: List<XrayUnderlyingNetwork>,
@@ -633,6 +636,19 @@ class AppVpnService : XrayVpnService() {
     override fun onXrayNetworkRebind(result: XrayNetworkRebindResult) {
         EventLog.info("NETWORK", "Network changed · rebind requested (generation ${result.sessionGeneration})")
         if (currentProfile?.protocol == Protocol.SSH) RustSshBridge.rebind()
+        if (activeSettings.localDns) {
+            val updatedDns = underlyingDnsServers()
+            if (updatedDns.isNotEmpty() && updatedDns != localDnsForConnection) {
+                localDnsForConnection = updatedDns
+                val profileId = currentProfile?.id
+                notifHandler.post {
+                    if (VpnState.phase == VpnPhase.CONNECTED && activeSettings.localDns && currentProfile?.id == profileId) {
+                        EventLog.info("DNS", "Local DNS changed · reconnecting with active network DNS")
+                        handleReconnect(profileId)
+                    }
+                }
+            }
+        }
     }
 
     override fun onXrayNetworkChangeError(error: Exception) {
