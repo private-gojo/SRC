@@ -365,7 +365,7 @@ class EditProfileActivity : AppCompatActivity() {
             val currentPort = etPort.text?.toString()?.trim()
             if (protocol == Protocol.SSH && currentPort == "443") {
                 etPort.setText("22")
-            } else if (protocol != Protocol.SSH && protocol != Protocol.SHADOWSOCKS && currentPort == "22") {
+            } else if (protocol != Protocol.SSH && currentPort == "22") {
                 etPort.setText("443")
             }
         }
