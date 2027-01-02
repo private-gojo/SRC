@@ -8,8 +8,8 @@ enum class Protocol(val wire: String, val label: String) {
     VLESS("vless", "VLESS"),
     VMESS("vmess", "VMess"),
     TROJAN("trojan", "Trojan"),
-    SSH("ssh", "SSH"),
-    SHADOWSOCKS("shadowsocks", "Shadowsocks");
+    SHADOWSOCKS("shadowsocks", "Shadowsocks"),
+    SSH("ssh", "SSH");
 
     companion object {
         fun fromWire(value: String?): Protocol =

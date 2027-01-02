@@ -3,6 +3,6 @@
     <item android:id="@+id/action_add_vless" android:title="@string/menu_add_vless" />
     <item android:id="@+id/action_add_vmess" android:title="@string/menu_add_vmess" />
     <item android:id="@+id/action_add_trojan" android:title="@string/menu_add_trojan" />
-    <item android:id="@+id/action_add_ssh" android:title="@string/menu_add_ssh" />
     <item android:id="@+id/action_add_shadowsocks" android:title="@string/menu_add_shadowsocks" />
+    <item android:id="@+id/action_add_ssh" android:title="@string/menu_add_ssh" />
 </menu>

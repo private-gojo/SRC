@@ -245,12 +245,11 @@ class EditProfileActivity : AppCompatActivity() {
         ddProtocol.setText(initialProtocol.label, false)
         ddSshTransport.setText(SshTransport.DIRECT.label, false)
         ddNetwork.setText(Network.TCP.label, false)
-        ddSecurity.setText(Security.TLS.label, false)
+        ddSecurity.setText(Security.NONE.label, false)
         ddShadowsocksMethod.setText("aes-128-gcm", false)
         ddFlow.setText("none", false)
         ddVmessSecurity.setText("auto", false)
         ddFingerprint.setText("chrome", false)
-        etPort.setText(if (initialProtocol == Protocol.SSH) "22" else "443")
         etAlterId.setText("0")
         etPath.setText("/")
         etSpiderX.setText("/")
@@ -357,18 +356,9 @@ class EditProfileActivity : AppCompatActivity() {
         Network.entries.firstOrNull { it.label == ddNetwork.text.toString() } ?: Network.TCP
 
     private fun selectedSecurity(): Security =
-        Security.entries.firstOrNull { it.label == ddSecurity.text.toString() } ?: Security.TLS
+        Security.entries.firstOrNull { it.label == ddSecurity.text.toString() } ?: Security.NONE
 
     private fun onProtocolChanged() {
-        val protocol = selectedProtocol()
-        if (editingId == null) {
-            val currentPort = etPort.text?.toString()?.trim()
-            if (protocol == Protocol.SSH && currentPort == "443") {
-                etPort.setText("22")
-            } else if (protocol != Protocol.SSH && currentPort == "22") {
-                etPort.setText("443")
-            }
-        }
         normalizeSelections()
     }
 

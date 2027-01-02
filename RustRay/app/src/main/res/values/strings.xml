@@ -108,7 +108,7 @@
     <string name="section_credentials">CREDENTIALS</string>
     <string name="section_transport">TRANSPORT</string>
     <string name="section_security">SECURITY</string>
-    <string name="hint_name">Profile name</string>
+    <string name="hint_name">Remarks</string>
     <string name="hint_protocol">Protocol</string>
     <string name="hint_server">Address</string>
     <string name="hint_port">Port</string>

@@ -42,6 +42,7 @@
                 android:textAppearance="@style/TextAppearance.RustRay.Label" />
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilName"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -59,6 +60,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilProtocol"
                 style="@style/Widget.RustRay.TextInput.Dropdown"
                 android:layout_width="match_parent"
@@ -73,37 +75,48 @@
                     android:inputType="none" />
             </com.google.android.material.textfield.TextInputLayout>
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/tilServer"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:hint="@string/hint_server">
+                android:orientation="horizontal">
 
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/etServer"
-                    android:layout_width="match_parent"
+                <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
+                    android:id="@+id/tilServer"
+                    style="@style/Widget.RustRay.TextInput.Flat"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:inputType="text|textNoSuggestions"
-                    android:maxLines="1"
-                    android:importantForAutofill="no"
-                />
-            </com.google.android.material.textfield.TextInputLayout>
+                    android:layout_weight="2.2"
+                    android:layout_marginEnd="10dp"
+                    android:hint="@string/hint_server">
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/tilPort"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:hint="@string/hint_port">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etServer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="text|textNoSuggestions"
+                        android:maxLines="1"
+                        android:importantForAutofill="no" />
+                </com.google.android.material.textfield.TextInputLayout>
 
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/etPort"
-                    android:layout_width="match_parent"
+                <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
+                    android:id="@+id/tilPort"
+                    style="@style/Widget.RustRay.TextInput.Flat"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:inputType="number"
-                    android:maxLines="1" />
-            </com.google.android.material.textfield.TextInputLayout>
+                    android:layout_weight="1">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etPort"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="number"
+                        android:maxLines="1"
+                        android:importantForAutofill="no" />
+                </com.google.android.material.textfield.TextInputLayout>
+            </LinearLayout>
 
             <TextView
                 android:layout_width="wrap_content"
@@ -113,6 +126,7 @@
                 android:textAppearance="@style/TextAppearance.RustRay.Label" />
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilSshUsername"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -130,6 +144,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilUuid"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -147,6 +162,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilPassword"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -163,6 +179,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilShadowsocksMethod"
                 style="@style/Widget.RustRay.TextInput.Dropdown"
                 android:layout_width="match_parent"
@@ -177,6 +194,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilFlow"
                 style="@style/Widget.RustRay.TextInput.Dropdown"
                 android:layout_width="match_parent"
@@ -192,6 +210,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilVmessSecurity"
                 style="@style/Widget.RustRay.TextInput.Dropdown"
                 android:layout_width="match_parent"
@@ -207,6 +226,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilAlterId"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -229,6 +249,7 @@
                 android:textAppearance="@style/TextAppearance.RustRay.Label" />
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilSshTransport"
                 style="@style/Widget.RustRay.TextInput.Dropdown"
                 android:layout_width="match_parent"
@@ -244,6 +265,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilSshUdpgwPort"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -259,6 +281,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilSshPoolSize"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -291,6 +314,7 @@
 
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilNetwork"
                 style="@style/Widget.RustRay.TextInput.Dropdown"
                 android:layout_width="match_parent"
@@ -306,6 +330,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilPath"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -323,6 +348,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilHost"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -357,6 +383,7 @@
                 android:textSize="12sp" />
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilSshProxy"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -375,6 +402,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilSshPayload"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -393,6 +421,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilServiceName"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -418,6 +447,7 @@
                 android:textAppearance="@style/TextAppearance.RustRay.Label" />
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilSecurity"
                 style="@style/Widget.RustRay.TextInput.Dropdown"
                 android:layout_width="match_parent"
@@ -433,6 +463,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilSni"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -450,6 +481,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilFingerprint"
                 style="@style/Widget.RustRay.TextInput.Dropdown"
                 android:layout_width="match_parent"
@@ -465,6 +497,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilAlpn"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -482,6 +515,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilPublicKey"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -499,6 +533,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilShortId"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -516,6 +551,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilSpiderX"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
