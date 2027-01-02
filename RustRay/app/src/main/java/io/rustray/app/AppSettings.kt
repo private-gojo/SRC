@@ -65,6 +65,7 @@ data class AppSettings(
     val sniffingMetadataOnly: Boolean = false,
     val fakeIpEnabled: Boolean = true,
     val fakeIpCustomCidr: String = "",
+    val localDns: Boolean = false,
     val dnsServers: String = DEFAULT_DNS_SERVERS,
     val dnsQueryStrategy: String = "UseIPv4",
     val splitTunnelMode: SplitTunnelMode = SplitTunnelMode.ALL,
@@ -146,6 +147,7 @@ class SettingsStore(context: Context) {
                 sniffingEnabled = prefs.getBoolean(KEY_SNIFFING_ENABLED, true),
                 sniffingMetadataOnly = prefs.getBoolean(KEY_SNIFFING_METADATA_ONLY, false),
                 fakeIpEnabled = prefs.getBoolean(KEY_FAKE_IP_ENABLED, true),
+                localDns = prefs.getBoolean(KEY_LOCAL_DNS, false),
                 dnsServers = prefs.getString(KEY_DNS_SERVERS, AppSettings.DEFAULT_DNS_SERVERS)
                     ?: AppSettings.DEFAULT_DNS_SERVERS,
                 dnsQueryStrategy = prefs.getString(KEY_DNS_STRATEGY, "UseIPv4")
@@ -188,6 +190,7 @@ class SettingsStore(context: Context) {
                         json.optInt(KEY_FAKE_IP_CIDR_VERSION, 0) >= 1 ||
                             json.optString(KEY_FAKE_IP_RANGE) == "custom"
                     }.orEmpty(),
+                localDns = json.optBoolean(KEY_LOCAL_DNS, false),
                 dnsServers = json.optString(KEY_DNS_SERVERS, AppSettings.DEFAULT_DNS_SERVERS)
                     .ifBlank { AppSettings.DEFAULT_DNS_SERVERS },
                 dnsQueryStrategy = json.optString(KEY_DNS_STRATEGY, "UseIPv4")
@@ -220,6 +223,7 @@ class SettingsStore(context: Context) {
                 .put(KEY_FAKE_IP_ENABLED, settings.fakeIpEnabled)
                 .put(KEY_FAKE_IP_CIDR_VERSION, 1)
                 .put(KEY_FAKE_IP_CUSTOM_CIDR, settings.fakeIpCustomCidr.trim())
+                .put(KEY_LOCAL_DNS, settings.localDns)
                 .put(KEY_DNS_SERVERS, settings.dnsServers.trim())
                 .put(KEY_DNS_STRATEGY, settings.dnsQueryStrategy)
                 .put(KEY_SPLIT_MODE, settings.splitTunnelMode.wire)
@@ -250,6 +254,7 @@ class SettingsStore(context: Context) {
         private const val KEY_FAKE_IP_RANGE = "fake_ip_range"
         private const val KEY_FAKE_IP_CIDR_VERSION = "fake_ip_cidr_version"
         private const val KEY_FAKE_IP_CUSTOM_CIDR = "fake_ip_custom_cidr"
+        private const val KEY_LOCAL_DNS = "local_dns"
         private const val KEY_DNS_SERVERS = "dns_servers"
         private const val KEY_DNS_STRATEGY = "dns_strategy"
         private const val KEY_SPLIT_MODE = "split_mode"

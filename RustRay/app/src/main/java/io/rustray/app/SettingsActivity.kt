@@ -41,6 +41,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var etFakeIpCustomCidr: TextInputEditText
     private lateinit var btnAddFakeIpCustom: MaterialButton
     private lateinit var etDnsServers: TextInputEditText
+    private lateinit var swLocalDns: MaterialSwitch
     private lateinit var ddQueryStrategy: MaterialAutoCompleteTextView
     private lateinit var ddSplitMode: MaterialAutoCompleteTextView
     private lateinit var btnPickApps: MaterialButton
@@ -163,6 +164,7 @@ class SettingsActivity : AppCompatActivity() {
         etFakeIpCustomCidr = findViewById(R.id.etFakeIpCustomCidr)
         btnAddFakeIpCustom = findViewById(R.id.btnAddFakeIpCustom)
         etDnsServers = findViewById(R.id.etDnsServers)
+        swLocalDns = findViewById(R.id.swLocalDns)
         ddQueryStrategy = findViewById(R.id.ddQueryStrategy)
         ddSplitMode = findViewById(R.id.ddSplitMode)
         btnPickApps = findViewById(R.id.btnPickApps)
@@ -244,6 +246,9 @@ class SettingsActivity : AppCompatActivity() {
         showFakeIpCustomCidr = settings.fakeIpCustomCidr.isNotBlank()
         updateFakeIpUi()
         etDnsServers.setText(settings.dnsServers)
+        swLocalDns.isChecked = settings.localDns
+        updateLocalDnsUi()
+        swLocalDns.setOnCheckedChangeListener { _, _ -> updateLocalDnsUi() }
         updateQueryStrategyUi()
         selectedSplitMode = settings.splitTunnelMode
         ddSplitMode.setText(getString(selectedSplitMode.labelRes), false)
@@ -256,6 +261,11 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun updateQueryStrategyUi() {
         ddQueryStrategy.setText(if (swIpv6.isChecked) "UseIP" else "UseIPv4", false)
+    }
+
+    private fun updateLocalDnsUi() {
+        etDnsServers.isEnabled = !swLocalDns.isChecked
+        findViewById<View>(R.id.tilDnsServers).alpha = if (swLocalDns.isChecked) 0.5f else 1f
     }
 
     private fun updateFakeIpUi() {
@@ -343,7 +353,7 @@ class SettingsActivity : AppCompatActivity() {
 
         val dnsRaw = etDnsServers.text?.toString()?.trim().orEmpty()
         val fakeIp = swFakeIp.isChecked
-        if (!fakeIp && dnsRaw.isBlank()) {
+        if (!swLocalDns.isChecked && !fakeIp && dnsRaw.isBlank()) {
             Toast.makeText(this, getString(R.string.toast_dns_required), Toast.LENGTH_SHORT).show()
             return
         }
@@ -381,6 +391,7 @@ class SettingsActivity : AppCompatActivity() {
             sniffingMetadataOnly = swSniffing.isChecked && swSniffingMetadata.isChecked,
             fakeIpEnabled = fakeIp,
             fakeIpCustomCidr = customFakeIpCidr,
+            localDns = swLocalDns.isChecked,
             dnsServers = dnsRaw.ifBlank { AppSettings.DEFAULT_DNS_SERVERS },
             dnsQueryStrategy = if (swIpv6.isChecked) "UseIP" else "UseIPv4",
             splitTunnelMode = selectedSplitMode,

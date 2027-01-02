@@ -170,6 +170,14 @@ class AppVpnService : XrayVpnService() {
             settings = settings.copy(fakeIpCustomCidr = "")
         }
         activeSettings = settings
+        val configSettings = if (settings.localDns) {
+            val systemDns = underlyingDnsServers()
+            if (systemDns.isEmpty()) {
+                fail("Local DNS is enabled, but the active network did not provide DNS servers")
+                return
+            }
+            settings.copy(dnsServers = systemDns.joinToString(","))
+        } else settings
         val attemptGen = connectGeneration.incrementAndGet()
         currentProfile = profile
         VpnState.connecting(profile)
@@ -216,7 +224,7 @@ class AppVpnService : XrayVpnService() {
                 }
                 EventLog.info("SSH", if (profile.isRrLocked) "SSH bridge ready" else "SSH bridge ready · SOCKS 127.0.0.1:$socksPort")
                 val config = try {
-                    ConfigBuilder.configForSsh(socksPort, settings)
+                    ConfigBuilder.configForSsh(socksPort, configSettings)
                 } catch (error: Throwable) {
                     RustSshBridge.stop()
                     if (connectGeneration.get() == attemptGen) {
@@ -268,7 +276,7 @@ class AppVpnService : XrayVpnService() {
                 }
                 EventLog.info("PAYLOAD", if (profile.isRrLocked) "HTTPUpgrade bridge ready" else "HTTPUpgrade bridge ready on 127.0.0.1:$bridgePort")
                 val config = try {
-                    ConfigBuilder.configForV2rayPayload(resolved, bridgePort, settings)
+                    ConfigBuilder.configForV2rayPayload(resolved, bridgePort, configSettings)
                 } catch (error: Throwable) {
                     RustSshBridge.stop()
                     if (connectGeneration.get() == attemptGen) {
@@ -293,7 +301,7 @@ class AppVpnService : XrayVpnService() {
         }
 
         val config = try {
-            ConfigBuilder.configFor(resolved, settings)
+            ConfigBuilder.configFor(resolved, configSettings)
         } catch (error: Throwable) {
             fail("Cannot build config: ${safeMessage(error)}")
             return
@@ -311,6 +319,7 @@ class AppVpnService : XrayVpnService() {
         tunnelDnsForConnection = configuredTunnelDns(config)
         val requestedDns = settings.parsedDnsServers()
         customDnsForConnection = if (
+            !settings.localDns &&
             currentProfile?.isRrLocked != true &&
             requestedDns.isNotEmpty() &&
             requestedDns.all { it in tunnelDnsForConnection }
@@ -428,7 +437,9 @@ class AppVpnService : XrayVpnService() {
 
     private fun logConnectionDetails() {
         if (currentProfile?.isRrLocked == true) return
-        if (customDnsForConnection.isNotEmpty()) {
+        if (activeSettings.localDns) {
+            EventLog.info("DNS", "Local DNS: ${underlyingDnsServers().joinToString(", ")}")
+        } else if (customDnsForConnection.isNotEmpty()) {
             EventLog.info("DNS", "Custom DNS: ${customDnsForConnection.joinToString(", ")}")
         }
     }

@@ -336,7 +336,7 @@ object ConfigBuilder {
 
         val servers = settings.parsedDnsServers()
         val existingServers = dns.optJSONArray("servers")
-        val keepImportedServers = preserveImportedConfig && existingServers != null && existingServers.length() > 0
+        val keepImportedServers = !settings.localDns && preserveImportedConfig && existingServers != null && existingServers.length() > 0
         if (settings.fakeIpEnabled) {
             val existingFakeIp = dns.optJSONObject("fakeIp") ?: JSONObject()
             val importedPool = existingFakeIp.optString("ipv4Pool").takeIf { it.isNotBlank() }

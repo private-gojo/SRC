@@ -178,6 +178,7 @@
     <string name="btn_add_custom_fake_ip">+ Add Custom</string>
     <string name="error_fake_ip_cidr_invalid">Use an aligned IPv4 CIDR (/15 to /20) in an allowed range, or an IPv6 CIDR (/48 to /116) inside fc00::/7 or 2001:2::/48.</string>
     <string name="error_fake_ip_cidr_overlap">This CIDR contains the VPN address or overlaps the current network subnet/DNS.</string>
+    <string name="sw_local_dns">Local DNS</string>
     <string name="hint_dns_servers">DNS Servers</string>
     <string name="helper_dns_servers">Comma-separated, e.g. 1.1.1.1, 8.8.8.8</string>
     <string name="hint_query_strategy">DNS Strategy</string>
