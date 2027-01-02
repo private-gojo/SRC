@@ -24,7 +24,7 @@ object ConfigBuilder {
             for (i in 0 until outbounds.length()) {
                 val ob = outbounds.optJSONObject(i) ?: continue
                 val proto = ob.optString("protocol").lowercase()
-                if (ob.optString("tag") == "proxy" || proto in listOf("vless", "vmess", "trojan")) {
+                if (ob.optString("tag") == "proxy" || proto in listOf("vless", "vmess", "trojan", "shadowsocks")) {
                     proxy = ob
                     break
                 }
@@ -35,6 +35,7 @@ object ConfigBuilder {
                 "vless" -> Protocol.VLESS
                 "vmess" -> Protocol.VMESS
                 "trojan" -> Protocol.TROJAN
+                "shadowsocks" -> Protocol.SHADOWSOCKS
                 else -> profile.protocol
             }
             val settings = proxy.optJSONObject("settings") ?: JSONObject()
@@ -45,6 +46,7 @@ object ConfigBuilder {
             var flow = profile.flow
             var vmessSecurity = profile.vmessSecurity
             var alterId = profile.alterId
+            var shadowsocksMethod = profile.shadowsocksMethod
 
             when (proto) {
                 Protocol.VLESS, Protocol.VMESS -> {
@@ -64,6 +66,18 @@ object ConfigBuilder {
                                 alterId = user.optInt("alterId", alterId)
                             }
                         }
+                    }
+                }
+
+                Protocol.SHADOWSOCKS -> {
+                    val srv = settings.optJSONArray("servers")?.optJSONObject(0)
+                    if (srv != null) {
+                        val addr = srv.optString("address")
+                        if (server.isBlank() && addr.isNotBlank()) server = addr
+                        val p = srv.optInt("port", 0)
+                        if (p in 1..65535) port = p
+                        credential = srv.optString("password").ifBlank { credential }
+                        shadowsocksMethod = srv.optString("method").ifBlank { shadowsocksMethod }
                     }
                 }
 
@@ -196,6 +210,7 @@ object ConfigBuilder {
                 path = path,
                 host = host,
                 serviceName = serviceName,
+                shadowsocksMethod = shadowsocksMethod,
                 plaintext = proto == Protocol.VLESS && security == Security.NONE,
             )
         }.getOrDefault(profile)
@@ -463,6 +478,12 @@ object ConfigBuilder {
                     .put("port", profile.port)
                     .put("password", profile.credential),
             ),
+        )
+
+        Protocol.SHADOWSOCKS -> JSONObject().put(
+            "servers", JSONArray().put(JSONObject().put("address", profile.server)
+                .put("port", profile.port).put("method", profile.shadowsocksMethod)
+                .put("password", profile.credential)),
         )
 
         Protocol.SSH -> throw IllegalStateException("Use ConfigBuilder.configForSsh for SSH profiles")
