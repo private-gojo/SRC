@@ -101,7 +101,7 @@ object FakeIpPool {
         if (parts.size != 2) return null
         val address = parseIpv6(parts[0]) ?: return null
         val prefix = parts[1].toIntOrNull()?.takeIf { it in 48..116 } ?: return null
-        val network = address and mask6(prefix)
+        val network = address.and(mask6(prefix))
         if (network != address) return null
         return Ipv6Cidr(network, prefix)
     }
