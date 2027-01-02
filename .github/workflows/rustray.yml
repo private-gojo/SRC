@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: private-gojo/xray-rust
-          ref: 941fad5dee0384c5b8fb99aff6aa522f3507403d
+          ref: dbf80ed8a1e2fec223917ed4825c442925bbb6f8
           path: RustRay/xray-rust-sdk
 
       - name: Read SDK commit
