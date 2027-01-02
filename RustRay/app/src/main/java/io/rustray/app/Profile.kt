@@ -8,7 +8,8 @@ enum class Protocol(val wire: String, val label: String) {
     VLESS("vless", "VLESS"),
     VMESS("vmess", "VMess"),
     TROJAN("trojan", "Trojan"),
-    SSH("ssh", "SSH");
+    SSH("ssh", "SSH"),
+    SHADOWSOCKS("shadowsocks", "Shadowsocks");
 
     companion object {
         fun fromWire(value: String?): Protocol =
@@ -96,6 +97,7 @@ data class Profile(
     val pingTested: Boolean = false,
     val pingStatus: String = "",
     val pingLatencyMs: Long? = null,
+    val shadowsocksMethod: String = "aes-128-gcm",
 ) {
     val isRrLocked: Boolean get() = rrLockServer || rrLockPayload
     fun isExpired(nowMs: Long = System.currentTimeMillis()): Boolean =
@@ -117,6 +119,7 @@ data class Profile(
         .put("server", server)
         .put("port", port)
         .put("credential", credential)
+        .put("shadowsocksMethod", shadowsocksMethod)
         .put("flow", flow)
         .put("vmessSecurity", vmessSecurity)
         .put("alterId", alterId)
@@ -160,6 +163,7 @@ data class Profile(
             server = json.optString("server"),
             port = json.optInt("port", 443),
             credential = json.optString("credential"),
+            shadowsocksMethod = json.optString("shadowsocksMethod", "aes-128-gcm"),
             flow = json.optString("flow"),
             vmessSecurity = json.optString("vmessSecurity", "auto"),
             alterId = json.optInt("alterId", 0),
