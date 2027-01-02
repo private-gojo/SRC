@@ -336,7 +336,7 @@ object ConfigBuilder {
                 val effectiveIpv6Pool = if (preserveImportedConfig && importedIpv6Pool != null) {
                     importedIpv6Pool
                 } else {
-                    "fd42:6a72:7261::/112"
+                    "2001:2::/48"
                 }
                 existingFakeIp.put("ipv6Pool", effectiveIpv6Pool)
             } else {
