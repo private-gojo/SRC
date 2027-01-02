@@ -161,6 +161,7 @@ class ProfileStore(context: Context) {
         profile.server.lowercase(),
         profile.port.toString(),
         profile.credential,
+        profile.shadowsocksMethod,
         profile.sshUsername,
         profile.sshTransport.wire,
         profile.network.wire,
