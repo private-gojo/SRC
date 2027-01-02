@@ -539,16 +539,6 @@ class AppVpnService : XrayVpnService() {
         fail(startFailureMessage(error))
     }
 
-    override fun onXrayTunnelStartCancelled() {
-        stopLivePing()
-        if (VpnState.phase == VpnPhase.CONNECTING) {
-            EventLog.warning("XRAY", "Tunnel startup cancelled")
-            VpnState.stopped()
-            stopForegroundCompat()
-            stopSelf()
-        }
-    }
-
     override fun onXrayTunnelFatalError(error: Throwable) {
         fail("Tunnel stopped unexpectedly: ${safeMessage(error)}")
     }
