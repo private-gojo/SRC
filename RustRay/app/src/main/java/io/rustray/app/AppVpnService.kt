@@ -325,11 +325,14 @@ class AppVpnService : XrayVpnService() {
             startTrackedXrayTunnel(config, settings)
             return
         }
-        pendingPingSession = session
         try {
-            startTrackedXrayTunnel(session.configJson, settings, pingFallbackConfig = config)
+            startTrackedXrayTunnel(
+                session.configJson,
+                settings,
+                pingFallbackConfig = config,
+                pingSession = session,
+            )
         } catch (error: Throwable) {
-            pendingPingSession = null
             EventLog.warning("PING", "Ping unavailable")
             startTrackedXrayTunnel(config, settings)
         }
@@ -339,10 +342,13 @@ class AppVpnService : XrayVpnService() {
         configJson: String,
         settings: AppSettings,
         pingFallbackConfig: String? = null,
+        pingSession: LivePingSession? = null,
     ) {
         val attempt = PendingXrayStart(nextXrayStartCallbackId.incrementAndGet(), pingFallbackConfig)
         val previous = pendingXrayStart
+        val previousPingSession = pendingPingSession
         pendingXrayStart = attempt
+        pendingPingSession = pingSession
         try {
             val accepted = startXrayTunnelWithCallbackId(
                 configJson = configJson,
@@ -352,10 +358,12 @@ class AppVpnService : XrayVpnService() {
             )
             if (!accepted && pendingXrayStart === attempt) {
                 pendingXrayStart = previous
+                pendingPingSession = previousPingSession
             }
         } catch (error: Throwable) {
             if (pendingXrayStart === attempt) {
                 pendingXrayStart = previous
+                pendingPingSession = previousPingSession
             }
             throw error
         }
