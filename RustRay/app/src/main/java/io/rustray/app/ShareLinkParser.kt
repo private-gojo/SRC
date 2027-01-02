@@ -191,6 +191,9 @@ object ShareLinkParser {
         if (password.isBlank()) throw IllegalArgumentException("Shadowsocks link missing password")
 
         val query = parseQuery(rawQuery)
+        if (query.containsKey("plugin")) {
+            throw IllegalArgumentException("Shadowsocks plugin links are not supported (SIP003).")
+        }
         val network = parseNetwork(query["type"].orEmpty())
         val security = when (query["security"]?.lowercase()) {
             "tls" -> Security.TLS
