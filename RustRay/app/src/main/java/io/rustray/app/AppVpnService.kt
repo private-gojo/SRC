@@ -42,7 +42,9 @@ class AppVpnService : XrayVpnService() {
     private var tickCount = 0
     private var ownsVpnStateLock = false
     private var disconnectedLogged = false
-    @Volatile private var pingFallbackConfig: String? = null
+    private data class PendingXrayStart(val callbackId: Long, val pingFallbackConfig: String?)
+    private val nextXrayStartCallbackId = AtomicLong(0L)
+    @Volatile private var pendingXrayStart: PendingXrayStart? = null
     @Volatile private var pendingPingSession: LivePingSession? = null
     private var livePingRunner: LivePingRunner? = null
     @Volatile private var selectedUnderlyingNetwork: Network? = null
@@ -315,24 +317,47 @@ class AppVpnService : XrayVpnService() {
         ) requestedDns else emptyList()
         fakeIpPoolForConnection = configuredFakeIpPool(config)
         if (!settings.pingEnabled) {
-            pingFallbackConfig = null
-            startXrayTunnel(configJson = config, tunRuntimeProfile = settings.runtimeProfile.toSdk(), tunMtu = settings.tunMtu)
+            startTrackedXrayTunnel(config, settings)
             return
         }
         val session = runCatching { LivePingConfig.inject(config, settings.ipv6Route) }.getOrElse {
             EventLog.warning("PING", "Ping unavailable")
-            startXrayTunnel(configJson = config, tunRuntimeProfile = settings.runtimeProfile.toSdk(), tunMtu = settings.tunMtu)
+            startTrackedXrayTunnel(config, settings)
             return
         }
-        pingFallbackConfig = config
         pendingPingSession = session
         try {
-            startXrayTunnel(configJson = session.configJson, tunRuntimeProfile = settings.runtimeProfile.toSdk(), tunMtu = settings.tunMtu)
+            startTrackedXrayTunnel(session.configJson, settings, pingFallbackConfig = config)
         } catch (error: Throwable) {
-            pingFallbackConfig = null
             pendingPingSession = null
             EventLog.warning("PING", "Ping unavailable")
-            startXrayTunnel(configJson = config, tunRuntimeProfile = settings.runtimeProfile.toSdk(), tunMtu = settings.tunMtu)
+            startTrackedXrayTunnel(config, settings)
+        }
+    }
+
+    private fun startTrackedXrayTunnel(
+        configJson: String,
+        settings: AppSettings,
+        pingFallbackConfig: String? = null,
+    ) {
+        val attempt = PendingXrayStart(nextXrayStartCallbackId.incrementAndGet(), pingFallbackConfig)
+        val previous = pendingXrayStart
+        pendingXrayStart = attempt
+        try {
+            val accepted = startXrayTunnelWithCallbackId(
+                configJson = configJson,
+                tunRuntimeProfile = settings.runtimeProfile.toSdk(),
+                tunMtu = settings.tunMtu,
+                callbackId = attempt.callbackId,
+            )
+            if (!accepted && pendingXrayStart === attempt) {
+                pendingXrayStart = previous
+            }
+        } catch (error: Throwable) {
+            if (pendingXrayStart === attempt) {
+                pendingXrayStart = previous
+            }
+            throw error
         }
     }
 
@@ -492,14 +517,16 @@ class AppVpnService : XrayVpnService() {
         stopSelf()
     }
 
-    override fun onXrayTunnelStarted() {
+    override fun onXrayTunnelStarted(callbackId: Long) {
+        val attempt = pendingXrayStart ?: return
+        if (attempt.callbackId != callbackId) return
+        pendingXrayStart = null
         if (activeSettings.bindUnderlyingNetwork) {
             bindActiveUnderlyingNetwork()
         } else {
             runCatching { setUnderlyingNetworks(null) }
         }
         VpnState.connected()
-        pingFallbackConfig = null
         val profile = currentProfile
         if (profile?.isRrLocked != true && profile != null && !isIpLiteral(profile.server)) {
             val dnsServers = underlyingDnsServers()
@@ -526,13 +553,15 @@ class AppVpnService : XrayVpnService() {
         notifyCompat(NOTIFICATION_ID, notification)
     }
 
-    override fun onXrayTunnelStartFailed(error: Throwable) {
-        val fallback = pingFallbackConfig
+    override fun onXrayTunnelStartFailed(callbackId: Long, error: Throwable) {
+        val attempt = pendingXrayStart ?: return
+        if (attempt.callbackId != callbackId) return
+        pendingXrayStart = null
+        val fallback = attempt.pingFallbackConfig
         if (fallback != null) {
-            pingFallbackConfig = null
             pendingPingSession = null
             EventLog.warning("PING", "Ping unavailable")
-            runCatching { startXrayTunnel(configJson = fallback, tunRuntimeProfile = activeSettings.runtimeProfile.toSdk(), tunMtu = activeSettings.tunMtu) }
+            runCatching { startTrackedXrayTunnel(fallback, activeSettings) }
                 .onFailure { fail(startFailureMessage(it)) }
             return
         }
