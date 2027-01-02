@@ -147,20 +147,25 @@ class AppVpnService : XrayVpnService() {
             return
         }
         var settings = SettingsStore(this).load()
-        val importedFakeIpPool = runCatching {
-            org.json.JSONObject(profile.importedConfig.orEmpty())
-                .optJSONObject("dns")?.optJSONObject("fakeIp")?.optString("ipv4Pool")
-                ?.takeIf { it.isNotBlank() }
-        }.getOrNull()
-        if (settings.fakeIpEnabled && settings.fakeIpRange == AppSettings.FAKE_IP_RANGE_CUSTOM && importedFakeIpPool == null) {
-            val customPool = settings.fakeIpCustomCidr
-            if (!FakeIpPool.isValidCustomCidr(customPool) || FakeIpPool.overlapsCurrentNetwork(this, customPool)) {
-                EventLog.warning("DNS", "Custom Fake IP range conflicts with VPN or current network; using ${AppSettings.FAKE_IP_RANGE_DEFAULT}")
-                settings = settings.copy(
-                    fakeIpRange = AppSettings.FAKE_IP_RANGE_DEFAULT,
-                    fakeIpCustomCidr = "",
-                )
-            }
+        val importedFakeIpPools = runCatching {
+            val fakeIp = org.json.JSONObject(profile.importedConfig.orEmpty())
+                .optJSONObject("dns")?.optJSONObject("fakeIp")
+            val ipv4 = fakeIp?.optString("ipv4Pool")?.takeIf { it.isNotBlank() }
+            val ipv6 = fakeIp?.optString("ipv6Pool")?.takeIf { it.isNotBlank() }
+            ipv4 to ipv6
+        }.getOrDefault(null to null)
+        val customPool = settings.fakeIpCustomCidr
+        val customPoolWillBeUsed = when {
+            FakeIpPool.isValidIpv4Cidr(customPool) -> importedFakeIpPools.first == null
+            FakeIpPool.isValidIpv6Cidr(customPool) -> settings.ipv6Route && importedFakeIpPools.second == null
+            else -> importedFakeIpPools.first == null &&
+                (!settings.ipv6Route || importedFakeIpPools.second == null)
+        }
+        if (settings.fakeIpEnabled && customPool.isNotBlank() && customPoolWillBeUsed &&
+            (!FakeIpPool.isValidCustomCidr(customPool) || FakeIpPool.overlapsCurrentNetwork(this, customPool))
+        ) {
+            EventLog.warning("DNS", "Custom FakeIP CIDR conflicts with the VPN or current network; using the default pool")
+            settings = settings.copy(fakeIpCustomCidr = "")
         }
         activeSettings = settings
         val attemptGen = connectGeneration.incrementAndGet()
@@ -403,7 +408,7 @@ class AppVpnService : XrayVpnService() {
                 ?: return@runCatching null
             if (!fakeIp.optBoolean("enabled", false)) return@runCatching null
             fakeIp.optString("ipv4Pool").takeIf { it.isNotBlank() }
-                ?: AppSettings.FAKE_IP_RANGE_DEFAULT
+                ?: AppSettings.FAKE_IP_IPV4_DEFAULT
         }.getOrNull()
     }
 
