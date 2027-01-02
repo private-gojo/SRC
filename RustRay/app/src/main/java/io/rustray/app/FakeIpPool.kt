@@ -38,9 +38,9 @@ object FakeIpPool {
         val uniqueLocal = parseIpv6("fc00::") ?: return false
         val benchmark = parseIpv6("2001:2::") ?: return false
         val inUniqueLocal = candidate.prefix >= 7 &&
-            (candidate.network and mask6(7)) == (uniqueLocal and mask6(7))
+            candidate.network.and(mask6(7)) == uniqueLocal.and(mask6(7))
         val inBenchmark = candidate.prefix >= 48 &&
-            (candidate.network and mask6(48)) == (benchmark and mask6(48))
+            candidate.network.and(mask6(48)) == benchmark.and(mask6(48))
         if (!inUniqueLocal && !inBenchmark) return false
         val reservedAddress = parseIpv6(XrayTunInterface.IPV6_ADDRESS) ?: return false
         return !contains(candidate, reservedAddress)
@@ -132,7 +132,7 @@ object FakeIpPool {
         (address and mask4(cidr.prefix)) == cidr.network
 
     private fun contains(cidr: Ipv6Cidr, address: BigInteger): Boolean =
-        (address and mask6(cidr.prefix)) == cidr.network
+        address.and(mask6(cidr.prefix)) == cidr.network
 
     private fun overlaps(first: Ipv4Cidr, second: Ipv4Cidr): Boolean =
         contains(first, second.network) || contains(second, first.network)
