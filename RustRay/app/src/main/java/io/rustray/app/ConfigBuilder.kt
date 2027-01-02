@@ -148,7 +148,7 @@ object ConfigBuilder {
             }
 
             val secWire = stream.optString("security").lowercase()
-            val security = when (secWire) {
+            val security = if (proto == Protocol.SHADOWSOCKS) Security.NONE else when (secWire) {
                 "tls" -> Security.TLS
                 "reality" -> Security.REALITY
                 "none", "" -> if (stream.has("security")) Security.NONE else profile.security
