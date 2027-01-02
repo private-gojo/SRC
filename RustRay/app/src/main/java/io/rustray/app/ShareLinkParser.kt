@@ -13,6 +13,7 @@ object ShareLinkParser {
             link.startsWith("vmess://", ignoreCase = true) -> parseVmess(link)
             link.startsWith("vless://", ignoreCase = true) -> parseVlessOrTrojan(link, Protocol.VLESS)
             link.startsWith("trojan://", ignoreCase = true) -> parseVlessOrTrojan(link, Protocol.TROJAN)
+            link.startsWith("ss://", ignoreCase = true) -> parseShadowsocks(link)
             else -> throw IllegalArgumentException("Unsupported link scheme")
         }
     }
@@ -143,6 +144,63 @@ object ShareLinkParser {
         )
     }
 
+    private fun parseShadowsocks(link: String): Profile {
+        val body = link.substringAfter("://").trim()
+        val uri = runCatching { URI(link) }.getOrNull()
+        if (parseQuery(uri?.rawQuery).containsKey("plugin")) {
+            throw IllegalArgumentException("Shadowsocks plugin links are not supported (SIP003).")
+        }
+        var host = uri?.host?.removeSurrounding("[", "]")?.trim().orEmpty()
+        var port = uri?.port ?: -1
+        var method: String
+        var password: String
+        val rawUser = uri?.rawUserInfo
+        if (rawUser != null) {
+            val user = decodeUrl(rawUser)
+            val decoded = decodeBase64Text(user) ?: user
+            val split = decoded.indexOf(':')
+            if (split <= 0) throw IllegalArgumentException("Invalid Shadowsocks userinfo")
+            method = decoded.substring(0, split)
+            password = decoded.substring(split + 1)
+        } else {
+            val payload = body.substringBefore('#').substringBefore('?')
+            val decoded = decodeBase64Text(payload)
+                ?: throw IllegalArgumentException("Invalid Shadowsocks Base64 payload")
+            val at = decoded.lastIndexOf('@')
+            if (at <= 0) throw IllegalArgumentException("Invalid legacy Shadowsocks link")
+            val user = decoded.substring(0, at)
+            val split = user.indexOf(':')
+            if (split <= 0) throw IllegalArgumentException("Invalid Shadowsocks credentials")
+            method = user.substring(0, split)
+            password = user.substring(split + 1)
+            val endpoint = runCatching { URI("ss://" + decoded.substring(at + 1)) }.getOrNull()
+            host = endpoint?.host?.removeSurrounding("[", "]").orEmpty()
+            port = endpoint?.port ?: -1
+        }
+        if (host.isBlank()) throw IllegalArgumentException("Shadowsocks link missing server")
+        if (port !in 1..65535) throw IllegalArgumentException("Invalid Shadowsocks port: $port")
+        if (password.isBlank()) throw IllegalArgumentException("Shadowsocks link missing password")
+        val supported = setOf("2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm",
+            "2022-blake3-chacha20-poly1305", "aes-128-gcm", "aes-256-gcm",
+            "chacha20-poly1305", "chacha20-ietf-poly1305", "xchacha20-poly1305")
+        if (method.lowercase() !in supported) throw IllegalArgumentException("Unsupported Shadowsocks method: $method")
+        val name = uri?.rawFragment?.let { decodeUrl(it) }?.trim()?.ifBlank { null } ?: "$host:$port"
+        return Profile(name = name, protocol = Protocol.SHADOWSOCKS, server = host, port = port,
+            credential = password, shadowsocksMethod = method.lowercase(), security = Security.NONE,
+            network = Network.TCP, plaintext = false)
+    }
+
+    private fun decodeBase64Text(input: String): String? {
+        val cleaned = input.trim()
+        val flags = listOf(Base64.DEFAULT, Base64.NO_WRAP, Base64.URL_SAFE or Base64.NO_WRAP,
+            Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+        for (flag in flags) {
+            val decoded = runCatching { String(Base64.decode(cleaned, flag), Charsets.UTF_8) }.getOrNull()
+            if (!decoded.isNullOrBlank() && decoded.contains(':')) return decoded
+        }
+        return null
+    }
+
     private fun parseNetwork(wire: String): Network = when (wire.lowercase()) {
         "ws", "websocket" -> Network.WS
         "httpupgrade" -> Network.HTTPUPGRADE
@@ -184,5 +242,5 @@ object ShareLinkParser {
     }
 
     private fun decodeUrl(value: String): String =
-        runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
+        runCatching { URLDecoder.decode(value.replace("+", "%2B"), "UTF-8") }.getOrDefault(value)
 }
