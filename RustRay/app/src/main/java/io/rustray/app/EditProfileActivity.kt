@@ -374,6 +374,9 @@ class EditProfileActivity : AppCompatActivity() {
     }
 
     private fun normalizeSelections() {
+        if (selectedProtocol() == Protocol.SHADOWSOCKS) {
+            ddSecurity.setText(Security.NONE.label, false)
+        }
         if (selectedProtocol() != Protocol.SSH) {
             val security = selectedSecurity()
             val network = selectedNetwork()
@@ -405,6 +408,7 @@ class EditProfileActivity : AppCompatActivity() {
 
             tilSshUsername.visibility = View.VISIBLE
             tilPassword.visibility = View.VISIBLE
+            tilShadowsocksMethod.visibility = View.GONE
             tilUuid.visibility = View.GONE
             tilFlow.visibility = View.GONE
             tilVmessSecurity.visibility = View.GONE
@@ -437,7 +441,8 @@ class EditProfileActivity : AppCompatActivity() {
         }
 
         val network = selectedNetwork()
-        val security = selectedSecurity()
+        val security = if (isShadowsocks) Security.NONE else selectedSecurity()
+        if (isShadowsocks) ddSecurity.setText(Security.NONE.label, false)
         val tlsLike = security != Security.NONE
         val framed = network == Network.WS || network == Network.HTTPUPGRADE || network == Network.XHTTP
 
@@ -467,13 +472,13 @@ class EditProfileActivity : AppCompatActivity() {
         tilHost.visibility = if (framed) View.VISIBLE else View.GONE
         tilServiceName.visibility = if (network == Network.GRPC) View.VISIBLE else View.GONE
 
-        tvSecurityHeader.visibility = View.VISIBLE
-        tilSecurity.visibility = View.VISIBLE
-        tilSni.visibility = if (tlsLike) View.VISIBLE else View.GONE
-        tilFingerprint.visibility = if (tlsLike) View.VISIBLE else View.GONE
-        tilAlpn.visibility = if (security == Security.TLS) View.VISIBLE else View.GONE
+        tvSecurityHeader.visibility = if (isShadowsocks) View.GONE else View.VISIBLE
+        tilSecurity.visibility = if (isShadowsocks) View.GONE else View.VISIBLE
+        tilSni.visibility = if (tlsLike && !isShadowsocks) View.VISIBLE else View.GONE
+        tilFingerprint.visibility = if (tlsLike && !isShadowsocks) View.VISIBLE else View.GONE
+        tilAlpn.visibility = if (security == Security.TLS && !isShadowsocks) View.VISIBLE else View.GONE
 
-        val reality = security == Security.REALITY
+        val reality = security == Security.REALITY && !isShadowsocks
         tilPublicKey.visibility = if (reality) View.VISIBLE else View.GONE
         tilShortId.visibility = if (reality) View.VISIBLE else View.GONE
         tilSpiderX.visibility = if (reality) View.VISIBLE else View.GONE
