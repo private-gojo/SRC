@@ -38,7 +38,6 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var swSniffing: MaterialSwitch
     private lateinit var swSniffingMetadata: MaterialSwitch
     private lateinit var swFakeIp: MaterialSwitch
-    private lateinit var ddFakeIpRange: MaterialAutoCompleteTextView
     private lateinit var etFakeIpCustomCidr: TextInputEditText
     private lateinit var etDnsServers: TextInputEditText
     private lateinit var ddQueryStrategy: MaterialAutoCompleteTextView
@@ -57,7 +56,6 @@ class SettingsActivity : AppCompatActivity() {
 
     private var selectedLanguage: AppLanguage = AppLanguage.EN
     private var selectedProfile: TunProfileOption = TunProfileOption.MOBILE_PLUS
-    private var selectedFakeIpRange: String = AppSettings.FAKE_IP_RANGE_DEFAULT
     private var selectedSplitMode: SplitTunnelMode = SplitTunnelMode.ALL
     private val selectedApps = linkedSetOf<String>()
 
@@ -156,7 +154,6 @@ class SettingsActivity : AppCompatActivity() {
         swSniffing = findViewById(R.id.swSniffing)
         swSniffingMetadata = findViewById(R.id.swSniffingMetadata)
         swFakeIp = findViewById(R.id.swFakeIp)
-        ddFakeIpRange = findViewById(R.id.ddFakeIpRange)
         etFakeIpCustomCidr = findViewById(R.id.etFakeIpCustomCidr)
         etDnsServers = findViewById(R.id.etDnsServers)
         ddQueryStrategy = findViewById(R.id.ddQueryStrategy)
@@ -208,20 +205,6 @@ class SettingsActivity : AppCompatActivity() {
             selectedProfile = profiles[position]
         }
 
-        val fakeIpRanges = listOf(
-            AppSettings.FAKE_IP_RANGE_DEFAULT,
-            AppSettings.FAKE_IP_RANGE_198_18_16,
-            AppSettings.FAKE_IP_RANGE_198_18_15,
-            AppSettings.FAKE_IP_RANGE_CUSTOM,
-        )
-        ddFakeIpRange.setAdapter(
-            ArrayAdapter(this, android.R.layout.simple_list_item_1, fakeIpRanges.map(::fakeIpRangeLabel)),
-        )
-        ddFakeIpRange.setOnItemClickListener { _, _, position, _ ->
-            selectedFakeIpRange = fakeIpRanges[position]
-            updateFakeIpUi()
-        }
-
         ddQueryStrategy.isEnabled = false
         findViewById<View>(R.id.tilQueryStrategy).isEnabled = false
 
@@ -250,8 +233,6 @@ class SettingsActivity : AppCompatActivity() {
         swSniffingMetadata.visibility = if (settings.sniffingEnabled) View.VISIBLE else View.GONE
         swSniffingMetadata.isChecked = settings.sniffingEnabled && settings.sniffingMetadataOnly
         swFakeIp.isChecked = settings.fakeIpEnabled
-        selectedFakeIpRange = settings.fakeIpRange.takeIf { it in AppSettings.FAKE_IP_RANGES } ?: AppSettings.FAKE_IP_RANGE_DEFAULT
-        ddFakeIpRange.setText(fakeIpRangeLabel(selectedFakeIpRange), false)
         etFakeIpCustomCidr.setText(settings.fakeIpCustomCidr)
         updateFakeIpUi()
         etDnsServers.setText(settings.dnsServers)
@@ -265,23 +246,14 @@ class SettingsActivity : AppCompatActivity() {
         etPingUrl.setText(settings.pingUrl)
     }
 
-    private fun fakeIpRangeLabel(value: String): String = when (value) {
-        AppSettings.FAKE_IP_RANGE_DEFAULT -> getString(R.string.fake_ip_range_default)
-        AppSettings.FAKE_IP_RANGE_198_18_16 -> AppSettings.FAKE_IP_RANGE_198_18_16
-        AppSettings.FAKE_IP_RANGE_198_18_15 -> AppSettings.FAKE_IP_RANGE_198_18_15
-        AppSettings.FAKE_IP_RANGE_CUSTOM -> getString(R.string.fake_ip_range_custom)
-        else -> getString(R.string.fake_ip_range_default)
-    }
-
     private fun updateQueryStrategyUi() {
         ddQueryStrategy.setText(if (swIpv6.isChecked) "UseIP" else "UseIPv4", false)
     }
 
     private fun updateFakeIpUi() {
         val enabled = swFakeIp.isChecked
-        findViewById<View>(R.id.tilFakeIpRange).visibility = if (enabled) View.VISIBLE else View.GONE
         findViewById<View>(R.id.tilFakeIpCustomCidr).visibility =
-            if (enabled && selectedFakeIpRange == AppSettings.FAKE_IP_RANGE_CUSTOM) View.VISIBLE else View.GONE
+            if (enabled) View.VISIBLE else View.GONE
     }
 
     private fun updateSplitUi() {
@@ -368,7 +340,7 @@ class SettingsActivity : AppCompatActivity() {
 
         val customFakeIpCidr = etFakeIpCustomCidr.text?.toString()?.trim().orEmpty()
         etFakeIpCustomCidr.error = null
-        if (fakeIp && selectedFakeIpRange == AppSettings.FAKE_IP_RANGE_CUSTOM) {
+        if (fakeIp && customFakeIpCidr.isNotBlank()) {
             if (!FakeIpPool.isValidCustomCidr(customFakeIpCidr)) {
                 etFakeIpCustomCidr.error = getString(R.string.error_fake_ip_cidr_invalid)
                 return
@@ -398,7 +370,6 @@ class SettingsActivity : AppCompatActivity() {
             sniffingEnabled = swSniffing.isChecked,
             sniffingMetadataOnly = swSniffing.isChecked && swSniffingMetadata.isChecked,
             fakeIpEnabled = fakeIp,
-            fakeIpRange = selectedFakeIpRange,
             fakeIpCustomCidr = customFakeIpCidr,
             dnsServers = dnsRaw.ifBlank { AppSettings.DEFAULT_DNS_SERVERS },
             dnsQueryStrategy = if (swIpv6.isChecked) "UseIP" else "UseIPv4",
