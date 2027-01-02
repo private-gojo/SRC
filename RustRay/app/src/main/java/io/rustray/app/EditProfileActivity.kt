@@ -570,7 +570,7 @@ class EditProfileActivity : AppCompatActivity() {
         val profile = Profile(
             id = editingId ?: UUID.randomUUID().toString(),
             groupId = editingGroupId,
-            name = name.ifBlank { if (rrLockServer) "RustRay Config" else server },
+            name = name,
             protocol = protocol,
             server = if (rrLockServer) "" else server,
             port = if (rrLockServer) 0 else (port ?: 443),

@@ -32,7 +32,7 @@ object ShareLinkParser {
         if (uuid.isBlank()) throw IllegalArgumentException("VMess link missing UUID (id)")
         if (port !in 1..65535) throw IllegalArgumentException("Invalid VMess port: $port")
 
-        val name = json.optString("ps").trim().ifBlank { "$server:$port" }
+        val name = json.optString("ps").trim()
         val alterId = json.optString("aid").trim().toIntOrNull() ?: json.optInt("aid", 0)
         val vmessSecurity = json.optString("scy").trim()
             .ifBlank { json.optString("security").trim() }
@@ -94,7 +94,7 @@ object ShareLinkParser {
             ?.let { decodeUrl(it) }
             ?.trim()
             ?.ifBlank { null }
-            ?: "$host:$port"
+            ?: ""
 
         val network = parseNetwork(query["type"].orEmpty())
         val defaultSec = if (protocol == Protocol.TROJAN) "tls" else "none"
@@ -210,7 +210,7 @@ object ShareLinkParser {
             .takeIf { it.isNotEmpty() }
             ?.let { decodeUrl(it).trim() }
             ?.ifBlank { null }
-            ?: "$host:$port"
+            ?: ""
 
         return Profile(
             name = name,

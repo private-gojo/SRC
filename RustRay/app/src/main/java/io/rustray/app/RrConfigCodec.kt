@@ -56,7 +56,7 @@ object RrConfigCodec {
         val notesHtml = root.optString("notesHtml", "").trim()
         val rawProfileJson = root.getJSONObject("profile")
         val rawProfile = Profile.fromJson(rawProfileJson)
-        val baseName = rawProfile.name.ifBlank { fallbackName.removeSuffix(".rr") }.ifBlank { "RustRay Config" }
+        val baseName = rawProfile.name
 
         val blobBase64 = if (lockServer || lockPayload || expiry > 0L) {
             Base64.encodeToString(blob, Base64.NO_WRAP)
