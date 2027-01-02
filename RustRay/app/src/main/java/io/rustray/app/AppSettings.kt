@@ -80,10 +80,7 @@ data class AppSettings(
         .distinct()
         .take(8)
 
-    fun effectiveQueryStrategy(): String =
-        if (ipv6Route) "UseIP"
-        else if (fakeIpEnabled && dnsQueryStrategy == "UseIPv6") "UseIPv4"
-        else dnsQueryStrategy
+    fun effectiveQueryStrategy(): String = if (ipv6Route) "UseIP" else "UseIPv4"
 
     fun effectiveFakeIpPool(): String = when (fakeIpRange) {
         FAKE_IP_RANGE_198_18_16 -> FAKE_IP_RANGE_198_18_16

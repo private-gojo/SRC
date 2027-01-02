@@ -57,7 +57,6 @@ class SettingsActivity : AppCompatActivity() {
 
     private var selectedLanguage: AppLanguage = AppLanguage.EN
     private var selectedProfile: TunProfileOption = TunProfileOption.MOBILE_PLUS
-    private var selectedQueryStrategy: String = "UseIPv4"
     private var selectedFakeIpRange: String = AppSettings.FAKE_IP_RANGE_DEFAULT
     private var selectedSplitMode: SplitTunnelMode = SplitTunnelMode.ALL
     private val selectedApps = linkedSetOf<String>()
@@ -115,6 +114,7 @@ class SettingsActivity : AppCompatActivity() {
             swSniffingMetadata.visibility = if (checked) View.VISIBLE else View.GONE
             if (!checked) swSniffingMetadata.isChecked = false
         }
+        swIpv6.setOnCheckedChangeListener { _, _ -> updateQueryStrategyUi() }
         swFakeIp.setOnCheckedChangeListener { _, _ -> updateFakeIpUi() }
         btnPickApps.setOnClickListener { showAppPicker() }
         btnPingReset.setOnClickListener { etPingUrl.setText(AppSettings.DEFAULT_PING_URL) }
@@ -222,13 +222,8 @@ class SettingsActivity : AppCompatActivity() {
             updateFakeIpUi()
         }
 
-        val strategies = AppSettings.QUERY_STRATEGIES
-        ddQueryStrategy.setAdapter(
-            ArrayAdapter(this, android.R.layout.simple_list_item_1, strategies),
-        )
-        ddQueryStrategy.setOnItemClickListener { _, _, position, _ ->
-            selectedQueryStrategy = strategies[position]
-        }
+        ddQueryStrategy.isEnabled = false
+        findViewById<View>(R.id.tilQueryStrategy).isEnabled = false
 
         val splitModes = SplitTunnelMode.entries
         ddSplitMode.setAdapter(
@@ -260,8 +255,7 @@ class SettingsActivity : AppCompatActivity() {
         etFakeIpCustomCidr.setText(settings.fakeIpCustomCidr)
         updateFakeIpUi()
         etDnsServers.setText(settings.dnsServers)
-        selectedQueryStrategy = settings.dnsQueryStrategy
-        ddQueryStrategy.setText(selectedQueryStrategy, false)
+        updateQueryStrategyUi()
         selectedSplitMode = settings.splitTunnelMode
         ddSplitMode.setText(getString(selectedSplitMode.labelRes), false)
         selectedApps.clear()
@@ -277,6 +271,10 @@ class SettingsActivity : AppCompatActivity() {
         AppSettings.FAKE_IP_RANGE_198_18_15 -> AppSettings.FAKE_IP_RANGE_198_18_15
         AppSettings.FAKE_IP_RANGE_CUSTOM -> getString(R.string.fake_ip_range_custom)
         else -> getString(R.string.fake_ip_range_default)
+    }
+
+    private fun updateQueryStrategyUi() {
+        ddQueryStrategy.setText(if (swIpv6.isChecked) "UseIP" else "UseIPv4", false)
     }
 
     private fun updateFakeIpUi() {
@@ -403,7 +401,7 @@ class SettingsActivity : AppCompatActivity() {
             fakeIpRange = selectedFakeIpRange,
             fakeIpCustomCidr = customFakeIpCidr,
             dnsServers = dnsRaw.ifBlank { AppSettings.DEFAULT_DNS_SERVERS },
-            dnsQueryStrategy = selectedQueryStrategy,
+            dnsQueryStrategy = if (swIpv6.isChecked) "UseIP" else "UseIPv4",
             splitTunnelMode = selectedSplitMode,
             splitTunnelApps = selectedApps.toSet(),
             pingEnabled = swPing.isChecked,

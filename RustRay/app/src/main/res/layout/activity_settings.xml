@@ -347,7 +347,9 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
-                        android:hint="@string/hint_query_strategy">
+                        android:hint="@string/hint_query_strategy"
+                        app:helperText="@string/helper_query_strategy"
+                        app:helperTextTextColor="?attr/colorOnSurfaceVariant">
 
                         <com.google.android.material.textfield.MaterialAutoCompleteTextView
                             android:id="@+id/ddQueryStrategy"

@@ -183,6 +183,7 @@
     <string name="hint_dns_servers">DNS Servers</string>
     <string name="helper_dns_servers">Comma-separated, e.g. 1.1.1.1, 8.8.8.8</string>
     <string name="hint_query_strategy">DNS Strategy</string>
+    <string name="helper_query_strategy">Auto: follows IPv6 route</string>
     <string name="section_apps">APPS</string>
     <string name="hint_split_mode">App Filter</string>
     <string name="split_all">All apps</string>
