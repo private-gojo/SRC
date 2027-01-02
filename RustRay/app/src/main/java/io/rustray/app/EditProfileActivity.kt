@@ -47,6 +47,8 @@ class EditProfileActivity : AppCompatActivity() {
     private lateinit var etUuid: TextInputEditText
     private lateinit var tilPassword: TextInputLayout
     private lateinit var etPassword: TextInputEditText
+    private lateinit var tilShadowsocksMethod: TextInputLayout
+    private lateinit var ddShadowsocksMethod: MaterialAutoCompleteTextView
     private lateinit var tilFlow: TextInputLayout
     private lateinit var ddFlow: MaterialAutoCompleteTextView
     private lateinit var tilVmessSecurity: TextInputLayout
@@ -94,6 +96,7 @@ class EditProfileActivity : AppCompatActivity() {
     private val flowOptions = listOf("none", "xtls-rprx-vision", "xtls-rprx-vision-udp443")
     private val fingerprintOptions = listOf("chrome", "random", "firefox", "safari", "ios", "android", "edge")
     private val vmessSecurities = listOf("auto", "aes-128-gcm", "chacha20-poly1305")
+    private val shadowsocksMethods = listOf("2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm", "2022-blake3-chacha20-poly1305", "aes-128-gcm", "aes-256-gcm", "chacha20-poly1305", "chacha20-ietf-poly1305", "xchacha20-poly1305")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AppearancePrefs.applyMode(this)
@@ -135,6 +138,7 @@ class EditProfileActivity : AppCompatActivity() {
         setupDropdown(ddSecurity, Security.entries.map { it.label }) { normalizeSelections() }
         setupDropdown(ddFlow, flowOptions) { updateVisibility() }
         setupDropdown(ddVmessSecurity, vmessSecurities) { updateVisibility() }
+        setupDropdown(ddShadowsocksMethod, shadowsocksMethods) { updateVisibility() }
         setupDropdown(ddFingerprint, fingerprintOptions) { updateVisibility() }
 
         if (existing != null) {
@@ -164,6 +168,8 @@ class EditProfileActivity : AppCompatActivity() {
         etUuid = findViewById(R.id.etUuid)
         tilPassword = findViewById(R.id.tilPassword)
         etPassword = findViewById(R.id.etPassword)
+        tilShadowsocksMethod = findViewById(R.id.tilShadowsocksMethod)
+        ddShadowsocksMethod = findViewById(R.id.ddShadowsocksMethod)
         tilFlow = findViewById(R.id.tilFlow)
         ddFlow = findViewById(R.id.ddFlow)
         tilVmessSecurity = findViewById(R.id.tilVmessSecurity)
@@ -239,7 +245,8 @@ class EditProfileActivity : AppCompatActivity() {
         ddProtocol.setText(initialProtocol.label, false)
         ddSshTransport.setText(SshTransport.DIRECT.label, false)
         ddNetwork.setText(Network.TCP.label, false)
-        ddSecurity.setText(Security.TLS.label, false)
+        ddSecurity.setText(if (initialProtocol == Protocol.SHADOWSOCKS) Security.NONE.label else Security.TLS.label, false)
+        ddShadowsocksMethod.setText("aes-128-gcm", false)
         ddFlow.setText("none", false)
         ddVmessSecurity.setText("auto", false)
         ddFingerprint.setText("chrome", false)
@@ -267,12 +274,13 @@ class EditProfileActivity : AppCompatActivity() {
             },
         )
         etPassword.setText(
-            if (profile.protocol == Protocol.TROJAN || profile.protocol == Protocol.SSH) {
+            if (profile.protocol == Protocol.TROJAN || profile.protocol == Protocol.SSH || profile.protocol == Protocol.SHADOWSOCKS) {
                 profile.credential
             } else {
                 ""
             },
         )
+        ddShadowsocksMethod.setText(profile.shadowsocksMethod.ifBlank { "aes-128-gcm" }, false)
         ddFlow.setText(profile.flow.ifBlank { "none" }, false)
         ddVmessSecurity.setText(profile.vmessSecurity.ifBlank { "auto" }, false)
         etAlterId.setText(profile.alterId.toString())
@@ -311,6 +319,7 @@ class EditProfileActivity : AppCompatActivity() {
             etUuid.isEnabled = false
             etPassword.setText(masked)
             etPassword.isEnabled = false
+            ddShadowsocksMethod.isEnabled = false
         }
         if (rrLockPayload) {
             ddSshTransport.isEnabled = false
@@ -356,10 +365,11 @@ class EditProfileActivity : AppCompatActivity() {
             val currentPort = etPort.text?.toString()?.trim()
             if (protocol == Protocol.SSH && currentPort == "443") {
                 etPort.setText("22")
-            } else if (protocol != Protocol.SSH && currentPort == "22") {
+            } else if (protocol != Protocol.SSH && protocol != Protocol.SHADOWSOCKS && currentPort == "22") {
                 etPort.setText("443")
             }
         }
+        if (protocol == Protocol.SHADOWSOCKS) ddSecurity.setText(Security.NONE.label, false)
         normalizeSelections()
     }
 
@@ -378,6 +388,7 @@ class EditProfileActivity : AppCompatActivity() {
     private fun updateVisibility() {
         val protocol = selectedProtocol()
         val isSsh = protocol == Protocol.SSH
+        val isShadowsocks = protocol == Protocol.SHADOWSOCKS
 
         if (isSsh) {
             val sshMode = selectedSshTransport()
@@ -444,8 +455,9 @@ class EditProfileActivity : AppCompatActivity() {
         swSshEnhanced.visibility = View.GONE
         tvSshEnhancedDesc.visibility = View.GONE
 
-        tilUuid.visibility = if (protocol == Protocol.TROJAN) View.GONE else View.VISIBLE
-        tilPassword.visibility = if (protocol == Protocol.TROJAN) View.VISIBLE else View.GONE
+        tilUuid.visibility = if (protocol == Protocol.TROJAN || isShadowsocks) View.GONE else View.VISIBLE
+        tilPassword.visibility = if (protocol == Protocol.TROJAN || isShadowsocks) View.VISIBLE else View.GONE
+        tilShadowsocksMethod.visibility = if (isShadowsocks) View.VISIBLE else View.GONE
         tilFlow.visibility = if (protocol == Protocol.VLESS) View.VISIBLE else View.GONE
         tilVmessSecurity.visibility = if (protocol == Protocol.VMESS) View.VISIBLE else View.GONE
         tilAlterId.visibility = if (protocol == Protocol.VMESS) View.VISIBLE else View.GONE
@@ -477,7 +489,7 @@ class EditProfileActivity : AppCompatActivity() {
         val server = etServer.text?.toString()?.trim().orEmpty()
         val port = etPort.text?.toString()?.trim()?.toIntOrNull()
         val sshUsername = etSshUsername.text?.toString()?.trim().orEmpty()
-        val credential = if (protocol == Protocol.TROJAN || protocol == Protocol.SSH) {
+        val credential = if (protocol == Protocol.TROJAN || protocol == Protocol.SSH || protocol == Protocol.SHADOWSOCKS) {
             etPassword.text?.toString().orEmpty()
         } else {
             etUuid.text?.toString()?.trim().orEmpty()
@@ -534,7 +546,7 @@ class EditProfileActivity : AppCompatActivity() {
                 valid = false
             }
             if (!rrLockServer && credential.isBlank()) {
-                if (protocol == Protocol.TROJAN) showError(tilPassword, getString(R.string.err_password_required))
+                if (protocol == Protocol.TROJAN || protocol == Protocol.SHADOWSOCKS) showError(tilPassword, getString(R.string.err_password_required))
                 else showError(tilUuid, getString(R.string.err_uuid_required))
                 valid = false
             }
@@ -563,6 +575,7 @@ class EditProfileActivity : AppCompatActivity() {
             server = if (rrLockServer) "" else server,
             port = if (rrLockServer) 0 else (port ?: 443),
             credential = if (rrLockServer) "" else credential,
+            shadowsocksMethod = ddShadowsocksMethod.text.toString().ifBlank { "aes-128-gcm" },
             flow = flow,
             vmessSecurity = ddVmessSecurity.text.toString().ifBlank { "auto" },
             alterId = alterId ?: 0,
@@ -586,7 +599,7 @@ class EditProfileActivity : AppCompatActivity() {
             sshEnhanced = swSshEnhanced.isChecked,
             v2rayCustomPayload = if (rrLockPayload) false else (protocol != Protocol.SSH && network == Network.HTTPUPGRADE && swV2rayCustomPayload.isChecked),
             importedConfig = null,
-            plaintext = protocol != Protocol.SSH && security == Security.NONE,
+            plaintext = protocol != Protocol.SSH && protocol != Protocol.SHADOWSOCKS && security == Security.NONE,
             rrBlobBase64 = rrBlobBase64,
             rrLockServer = rrLockServer,
             rrLockPayload = rrLockPayload,
@@ -606,7 +619,7 @@ class EditProfileActivity : AppCompatActivity() {
     private fun clearErrors() {
         listOf(
             tilName, tilServer, tilPort, tilSshUsername, tilUuid, tilPassword, tilFlow,
-            tilVmessSecurity, tilAlterId, tilSshTransport, tilSshProxy, tilSshPayload, tilSshUdpgwPort,
+            tilVmessSecurity, tilAlterId, tilShadowsocksMethod, tilSshTransport, tilSshProxy, tilSshPayload, tilSshUdpgwPort,
             tilSshPoolSize, tilNetwork, tilPath, tilHost, tilServiceName,
             tilSecurity, tilSni, tilFingerprint, tilAlpn, tilPublicKey,
             tilShortId, tilSpiderX,
