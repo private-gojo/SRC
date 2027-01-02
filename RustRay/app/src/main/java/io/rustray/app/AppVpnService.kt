@@ -172,23 +172,21 @@ class AppVpnService : XrayVpnService() {
         currentProfile = profile
         VpnState.connecting(profile)
         syncExternalSurfaces()
-        val configName = if (profile.isRrLocked) "Locked profile" else profile.name
-        val configDescription = if (profile.protocol == Protocol.SSH) {
-            "$configName · SSH · ${profile.sshTransport.label}"
-        } else {
-            "$configName · ${profile.protocol.label} · ${profile.network.label} · ${profile.security.label}"
+        val profileFields = buildList {
+            add("remarks: ${if (profile.isRrLocked) "Locked profile" else profile.name}")
+            if (!profile.isRrLocked) {
+                add("address: ${profile.endpoint()}")
+                add("protocol: ${profile.protocol.wire}")
+                val transport = if (profile.protocol == Protocol.SSH) profile.sshTransport.wire else profile.network.wire
+                if (transport.isNotBlank()) add("transport protocol: $transport")
+                if (profile.host.isNotBlank()) add("host: ${profile.host}")
+                if (profile.security.wire.isNotBlank()) add("security type: ${profile.security.wire}")
+                if (profile.sni.isNotBlank()) add("sni: ${profile.sni}")
+            }
         }
-        EventLog.info("PROFILE", "Config: $configDescription")
-        if (!profile.isRrLocked) {
-            EventLog.info("PROFILE", "Server: ${profile.endpoint()}")
-            if (profile.sni.isNotBlank()) EventLog.debug("PROFILE", "SNI: ${profile.sni}")
-            if (profile.host.isNotBlank()) EventLog.debug("PROFILE", "Host: ${profile.host}")
-            if (profile.path.isNotBlank() && !(profile.protocol == Protocol.SSH && profile.path == "/")) {
-                EventLog.debug("PROFILE", "Path: ${profile.path}")
-            }
-            if (profile.protocol == Protocol.SSH && profile.sshProxy.isNotBlank()) {
-                EventLog.info("SSH", "Remote proxy configured · authentication values masked")
-            }
+        EventLog.info("PROFILE", "Using profile ${profileFields.joinToString(", ")}")
+        if (!profile.isRrLocked && profile.protocol == Protocol.SSH && profile.sshProxy.isNotBlank()) {
+            EventLog.info("SSH", "Remote proxy configured · authentication values masked")
         }
         if (settings.shizukuAutoCaptivePortal) {
             ShizukuCaptivePortal.applyOnVpnStartAsync(this)
@@ -402,6 +400,17 @@ class AppVpnService : XrayVpnService() {
         }
     }
 
+    private fun isIpLiteral(value: String): Boolean {
+        val address = value.trim().removePrefix("[").removeSuffix("]")
+        val ipv4 = address.split('.')
+        if (ipv4.size == 4 && ipv4.all { part ->
+                part.isNotEmpty() && part.all(Char::isDigit) && part.toIntOrNull() in 0..255
+            }
+        ) return true
+        return address.contains(':') &&
+            runCatching { java.net.InetAddress.getByName(address) is java.net.Inet6Address }.getOrDefault(false)
+    }
+
     private fun configuredFakeIpPool(config: String): String? {
         return runCatching {
             val fakeIp = org.json.JSONObject(config).optJSONObject("dns")?.optJSONObject("fakeIp")
@@ -491,13 +500,20 @@ class AppVpnService : XrayVpnService() {
         }
         VpnState.connected()
         pingFallbackConfig = null
+        val profile = currentProfile
+        if (profile?.isRrLocked != true && profile != null && !isIpLiteral(profile.server)) {
+            val dnsServers = underlyingDnsServers()
+            if (dnsServers.isNotEmpty()) {
+                EventLog.info("DNS", "DNS resolution of ${profile.server} via system DNS (${dnsServers.joinToString(", ")})")
+            }
+        }
         EventLog.info("XRAY", "Core: xray-rust ${BuildConfig.XRAY_RUST_SDK_VERSION}")
+        EventLog.info("XRAY", "Xray core started")
         if (activeSettings.ipv6Route) {
             EventLog.info("VPN", "IPv6 enabled")
         }
-        EventLog.info("XRAY", "Xray core started")
-        EventLog.info("VPN", "VPN connected")
         logConnectionDetails()
+        EventLog.info("VPN", "VPN connected")
         startLivePing()
         syncExternalSurfaces()
         startTrafficTicker()
