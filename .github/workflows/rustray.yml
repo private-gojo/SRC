@@ -105,7 +105,12 @@ jobs:
         working-directory: RustRay/xray-rust-sdk
         run: |
           cargo fmt --all -- --check
-          cargo test --locked -p xray-config -p xray-core-rs
+          cargo test --locked -p xray-config -p xray-core-rs -p xray-proxy
+
+      - name: Verify classic Shadowsocks short-record regression
+        if: steps.aar.outputs.cache-hit == 'true'
+        working-directory: RustRay/xray-rust-sdk
+        run: cargo test --locked -p xray-proxy a_short_payload_cut_by_a_read_is_not_taken_for_a_length
 
       - name: Build Xray Rust Android AAR
         if: steps.aar.outputs.cache-hit != 'true'
