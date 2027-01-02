@@ -289,14 +289,21 @@
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="12sp" />
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnAddFakeIpCustom"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/btn_add_custom_fake_ip" />
+
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/tilFakeIpCustomCidr"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:hint="@string/hint_fake_ip_custom_cidr"
-                        app:helperText="@string/helper_fake_ip_custom_cidr"
-                        app:helperTextTextColor="?attr/colorOnSurfaceVariant">
+                        android:visibility="gone">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etFakeIpCustomCidr"

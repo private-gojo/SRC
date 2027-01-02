@@ -39,6 +39,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var swSniffingMetadata: MaterialSwitch
     private lateinit var swFakeIp: MaterialSwitch
     private lateinit var etFakeIpCustomCidr: TextInputEditText
+    private lateinit var btnAddFakeIpCustom: MaterialButton
     private lateinit var etDnsServers: TextInputEditText
     private lateinit var ddQueryStrategy: MaterialAutoCompleteTextView
     private lateinit var ddSplitMode: MaterialAutoCompleteTextView
@@ -57,6 +58,7 @@ class SettingsActivity : AppCompatActivity() {
     private var selectedLanguage: AppLanguage = AppLanguage.EN
     private var selectedProfile: TunProfileOption = TunProfileOption.MOBILE_PLUS
     private var selectedSplitMode: SplitTunnelMode = SplitTunnelMode.ALL
+    private var showFakeIpCustomCidr = false
     private val selectedApps = linkedSetOf<String>()
 
     private val shizukuPermListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
@@ -114,6 +116,10 @@ class SettingsActivity : AppCompatActivity() {
         }
         swIpv6.setOnCheckedChangeListener { _, _ -> updateQueryStrategyUi() }
         swFakeIp.setOnCheckedChangeListener { _, _ -> updateFakeIpUi() }
+        btnAddFakeIpCustom.setOnClickListener {
+            showFakeIpCustomCidr = true
+            updateFakeIpUi()
+        }
         btnPickApps.setOnClickListener { showAppPicker() }
         btnPingReset.setOnClickListener { etPingUrl.setText(AppSettings.DEFAULT_PING_URL) }
 
@@ -155,6 +161,7 @@ class SettingsActivity : AppCompatActivity() {
         swSniffingMetadata = findViewById(R.id.swSniffingMetadata)
         swFakeIp = findViewById(R.id.swFakeIp)
         etFakeIpCustomCidr = findViewById(R.id.etFakeIpCustomCidr)
+        btnAddFakeIpCustom = findViewById(R.id.btnAddFakeIpCustom)
         etDnsServers = findViewById(R.id.etDnsServers)
         ddQueryStrategy = findViewById(R.id.ddQueryStrategy)
         ddSplitMode = findViewById(R.id.ddSplitMode)
@@ -234,6 +241,7 @@ class SettingsActivity : AppCompatActivity() {
         swSniffingMetadata.isChecked = settings.sniffingEnabled && settings.sniffingMetadataOnly
         swFakeIp.isChecked = settings.fakeIpEnabled
         etFakeIpCustomCidr.setText(settings.fakeIpCustomCidr)
+        showFakeIpCustomCidr = settings.fakeIpCustomCidr.isNotBlank()
         updateFakeIpUi()
         etDnsServers.setText(settings.dnsServers)
         updateQueryStrategyUi()
@@ -253,7 +261,9 @@ class SettingsActivity : AppCompatActivity() {
     private fun updateFakeIpUi() {
         val enabled = swFakeIp.isChecked
         findViewById<View>(R.id.tilFakeIpCustomCidr).visibility =
-            if (enabled) View.VISIBLE else View.GONE
+            if (enabled && showFakeIpCustomCidr) View.VISIBLE else View.GONE
+        btnAddFakeIpCustom.visibility =
+            if (enabled && !showFakeIpCustomCidr) View.VISIBLE else View.GONE
     }
 
     private fun updateSplitUi() {
