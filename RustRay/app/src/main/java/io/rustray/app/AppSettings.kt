@@ -184,7 +184,10 @@ class SettingsStore(context: Context) {
                 sniffingMetadataOnly = json.optBoolean(KEY_SNIFFING_METADATA_ONLY, false),
                 fakeIpEnabled = json.optBoolean(KEY_FAKE_IP_ENABLED, true),
                 fakeIpCustomCidr = json.optString(KEY_FAKE_IP_CUSTOM_CIDR, "")
-                    .takeIf { json.optString(KEY_FAKE_IP_RANGE) == "custom" }.orEmpty(),
+                    .takeIf {
+                        json.optInt(KEY_FAKE_IP_CIDR_VERSION, 0) >= 1 ||
+                            json.optString(KEY_FAKE_IP_RANGE) == "custom"
+                    }.orEmpty(),
                 dnsServers = json.optString(KEY_DNS_SERVERS, AppSettings.DEFAULT_DNS_SERVERS)
                     .ifBlank { AppSettings.DEFAULT_DNS_SERVERS },
                 dnsQueryStrategy = json.optString(KEY_DNS_STRATEGY, "UseIPv4")
@@ -215,6 +218,7 @@ class SettingsStore(context: Context) {
                 .put(KEY_SNIFFING_ENABLED, settings.sniffingEnabled)
                 .put(KEY_SNIFFING_METADATA_ONLY, settings.sniffingMetadataOnly)
                 .put(KEY_FAKE_IP_ENABLED, settings.fakeIpEnabled)
+                .put(KEY_FAKE_IP_CIDR_VERSION, 1)
                 .put(KEY_FAKE_IP_CUSTOM_CIDR, settings.fakeIpCustomCidr.trim())
                 .put(KEY_DNS_SERVERS, settings.dnsServers.trim())
                 .put(KEY_DNS_STRATEGY, settings.dnsQueryStrategy)
@@ -244,6 +248,7 @@ class SettingsStore(context: Context) {
         private const val KEY_SNIFFING_METADATA_ONLY = "sniffing_metadata_only"
         private const val KEY_FAKE_IP_ENABLED = "fake_ip_enabled"
         private const val KEY_FAKE_IP_RANGE = "fake_ip_range"
+        private const val KEY_FAKE_IP_CIDR_VERSION = "fake_ip_cidr_version"
         private const val KEY_FAKE_IP_CUSTOM_CIDR = "fake_ip_custom_cidr"
         private const val KEY_DNS_SERVERS = "dns_servers"
         private const val KEY_DNS_STRATEGY = "dns_strategy"
