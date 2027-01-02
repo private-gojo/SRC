@@ -245,7 +245,7 @@ class EditProfileActivity : AppCompatActivity() {
         ddProtocol.setText(initialProtocol.label, false)
         ddSshTransport.setText(SshTransport.DIRECT.label, false)
         ddNetwork.setText(Network.TCP.label, false)
-        ddSecurity.setText(if (initialProtocol == Protocol.SHADOWSOCKS) Security.NONE.label else Security.TLS.label, false)
+        ddSecurity.setText(Security.TLS.label, false)
         ddShadowsocksMethod.setText("aes-128-gcm", false)
         ddFlow.setText("none", false)
         ddVmessSecurity.setText("auto", false)
@@ -369,14 +369,10 @@ class EditProfileActivity : AppCompatActivity() {
                 etPort.setText("443")
             }
         }
-        if (protocol == Protocol.SHADOWSOCKS) ddSecurity.setText(Security.NONE.label, false)
         normalizeSelections()
     }
 
     private fun normalizeSelections() {
-        if (selectedProtocol() == Protocol.SHADOWSOCKS) {
-            ddSecurity.setText(Security.NONE.label, false)
-        }
         if (selectedProtocol() != Protocol.SSH) {
             val security = selectedSecurity()
             val network = selectedNetwork()
@@ -441,8 +437,7 @@ class EditProfileActivity : AppCompatActivity() {
         }
 
         val network = selectedNetwork()
-        val security = if (isShadowsocks) Security.NONE else selectedSecurity()
-        if (isShadowsocks) ddSecurity.setText(Security.NONE.label, false)
+        val security = selectedSecurity()
         val tlsLike = security != Security.NONE
         val framed = network == Network.WS || network == Network.HTTPUPGRADE || network == Network.XHTTP
 
@@ -472,13 +467,13 @@ class EditProfileActivity : AppCompatActivity() {
         tilHost.visibility = if (framed) View.VISIBLE else View.GONE
         tilServiceName.visibility = if (network == Network.GRPC) View.VISIBLE else View.GONE
 
-        tvSecurityHeader.visibility = if (isShadowsocks) View.GONE else View.VISIBLE
-        tilSecurity.visibility = if (isShadowsocks) View.GONE else View.VISIBLE
-        tilSni.visibility = if (tlsLike && !isShadowsocks) View.VISIBLE else View.GONE
-        tilFingerprint.visibility = if (tlsLike && !isShadowsocks) View.VISIBLE else View.GONE
-        tilAlpn.visibility = if (security == Security.TLS && !isShadowsocks) View.VISIBLE else View.GONE
+        tvSecurityHeader.visibility = View.VISIBLE
+        tilSecurity.visibility = View.VISIBLE
+        tilSni.visibility = if (tlsLike) View.VISIBLE else View.GONE
+        tilFingerprint.visibility = if (tlsLike) View.VISIBLE else View.GONE
+        tilAlpn.visibility = if (security == Security.TLS) View.VISIBLE else View.GONE
 
-        val reality = security == Security.REALITY && !isShadowsocks
+        val reality = security == Security.REALITY
         tilPublicKey.visibility = if (reality) View.VISIBLE else View.GONE
         tilShortId.visibility = if (reality) View.VISIBLE else View.GONE
         tilSpiderX.visibility = if (reality) View.VISIBLE else View.GONE
