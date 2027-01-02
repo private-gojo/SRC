@@ -163,6 +163,20 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/tilShadowsocksMethod"
+                style="@style/Widget.RustRay.TextInput.Dropdown"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:hint="@string/hint_shadowsocks_method">
+                <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                    android:id="@+id/ddShadowsocksMethod"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="none" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/tilFlow"
                 style="@style/Widget.RustRay.TextInput.Dropdown"
                 android:layout_width="match_parent"
