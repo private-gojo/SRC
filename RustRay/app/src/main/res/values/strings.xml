@@ -93,7 +93,7 @@
     <string name="toast_disconnect_before_delete">Disconnect before deleting the active profile</string>
     <string name="dialog_delete_title">Delete profile?</string>
     <string name="toast_add_profile_first">Add or import a profile first</string>
-    <string name="toast_clipboard_no_link">Clipboard does not contain a vless://, vmess:// or trojan:// link</string>
+    <string name="toast_clipboard_no_link">Clipboard does not contain a vless://, vmess://, trojan:// or ss:// link</string>
     <string name="toast_imported">Imported %1$s</string>
     <string name="toast_imported_active">Imported %1$s, active profile unchanged</string>
     <string name="toast_import_failed">Import failed: %1$s</string>
@@ -115,6 +115,7 @@
     <string name="hint_username">Username</string>
     <string name="hint_uuid">UUID</string>
     <string name="hint_password">Password</string>
+    <string name="hint_shadowsocks_method">Encryption method</string>
     <string name="hint_flow">Flow</string>
     <string name="hint_vmess_security">Security</string>
     <string name="hint_alter_id">Alter ID</string>
@@ -264,21 +265,22 @@
     <string name="menu_add_vmess">VMess</string>
     <string name="menu_add_trojan">Trojan</string>
     <string name="menu_add_ssh">SSH</string>
+    <string name="menu_add_shadowsocks">Shadowsocks</string>
     <string name="menu_import_file">Import from File</string>
     <string name="menu_import_qr">Import from QR code</string>
     <string name="clipboard_import_title">Import from clipboard</string>
     <string name="clipboard_uri_label">URI/Link Config</string>
     <string name="clipboard_paste">Paste from clipboard</string>
-    <string name="clipboard_uri_hint">vless://..., vmess://..., trojan://...</string>
+    <string name="clipboard_uri_hint">vless://..., vmess://..., trojan://..., ss://...</string>
     <string name="import_action">Import</string>
-    <string name="clipboard_link_required">Enter a VLESS, VMess, or Trojan link.</string>
+    <string name="clipboard_link_required">Enter a VLESS, VMess, Trojan, or Shadowsocks link.</string>
 
     <string name="group_edit_title">Edit Config Group</string>
     <string name="group_delete_title">Delete Config Group</string>
     <string name="group_delete_message">Permanently delete all configs in “%1$s” and delete this group?</string>
     <string name="group_subscription_label">Subscription Link (optional)</string>
     <string name="group_subscription_hint">https://example.com/mysub</string>
-    <string name="group_subscription_info">The link must return a list of vless://, vmess://, trojan:// or any supported link configs. Base64 is also accepted.</string>
+    <string name="group_subscription_info">The link must return a list of vless://, vmess://, trojan://, ss:// or any supported link configs. Base64 is also accepted.</string>
     <string name="group_update_subscription">Update subscription</string>
     <string name="group_subscription_updating">Updating subscription…</string>
     <string name="group_subscription_updated">%1$d subscription profiles updated.</string>
