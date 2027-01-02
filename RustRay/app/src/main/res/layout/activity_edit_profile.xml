@@ -60,7 +60,6 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilProtocol"
                 style="@style/Widget.RustRay.TextInput.Dropdown"
                 android:layout_width="match_parent"
@@ -82,7 +81,6 @@
                 android:orientation="horizontal">
 
                 <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.RustRay.TextInput.Flat"
                     android:id="@+id/tilServer"
                     style="@style/Widget.RustRay.TextInput.Flat"
                     android:layout_width="0dp"
@@ -101,7 +99,6 @@
                 </com.google.android.material.textfield.TextInputLayout>
 
                 <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.RustRay.TextInput.Flat"
                     android:id="@+id/tilPort"
                     style="@style/Widget.RustRay.TextInput.Flat"
                     android:layout_width="0dp"
@@ -179,7 +176,6 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilShadowsocksMethod"
                 style="@style/Widget.RustRay.TextInput.Dropdown"
                 android:layout_width="match_parent"
@@ -194,7 +190,6 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilFlow"
                 style="@style/Widget.RustRay.TextInput.Dropdown"
                 android:layout_width="match_parent"
@@ -210,7 +205,6 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilVmessSecurity"
                 style="@style/Widget.RustRay.TextInput.Dropdown"
                 android:layout_width="match_parent"
@@ -249,7 +243,6 @@
                 android:textAppearance="@style/TextAppearance.RustRay.Label" />
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilSshTransport"
                 style="@style/Widget.RustRay.TextInput.Dropdown"
                 android:layout_width="match_parent"
@@ -314,7 +307,6 @@
 
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilNetwork"
                 style="@style/Widget.RustRay.TextInput.Dropdown"
                 android:layout_width="match_parent"
@@ -447,7 +439,6 @@
                 android:textAppearance="@style/TextAppearance.RustRay.Label" />
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilSecurity"
                 style="@style/Widget.RustRay.TextInput.Dropdown"
                 android:layout_width="match_parent"
@@ -481,7 +472,6 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.RustRay.TextInput.Flat"
                 android:id="@+id/tilFingerprint"
                 style="@style/Widget.RustRay.TextInput.Dropdown"
                 android:layout_width="match_parent"
